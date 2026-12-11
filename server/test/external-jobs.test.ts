@@ -36,6 +36,7 @@ function feedFetch(responses: Record<string, unknown | "fail">): typeof fetch {
     const url = String(input);
     const body = responses[url];
     if (body === "fail") throw new Error("network unavailable");
+    if (body === undefined) return new Response("not found", { status: 404 });
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { "content-type": "application/json" },

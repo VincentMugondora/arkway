@@ -120,8 +120,13 @@ function toDate(value: unknown): Date | null {
     const date = new Date(value * 1000);
     return Number.isNaN(date.getTime()) ? null : date;
   }
-  if (typeof value === "string") {
-    const date = new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
+  if (typeof value === "string" && value.trim()) {
+    // Timestamps without a timezone are treated as UTC. Other formats (such as RFC 822 in RSS) are read as written.
+    let text = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(text) && !/(Z|[+-]\d{2}:?\d{2})$/.test(text)) {
+      text = `${text.replace(" ", "T")}Z`;
+    }
+    const date = new Date(text);
     return Number.isNaN(date.getTime()) ? null : date;
   }
   return null;
@@ -242,7 +247,238 @@ export const arbeitnowFeed: FeedAdapter = {
   },
 };
 
-export const FEEDS: FeedAdapter[] = [remotiveFeed, arbeitnowFeed];
+/** Text inside an XML element, with CDATA wrappers removed. */
+function xmlTag(block: string, name: string): string | null {
+  const match = block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`));
+  if (!match) return null;
+  const value = match[1].replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1").trim();
+  return value || null;
+}
+
+/** RemoteOK: remote jobs from remoteok.com/api. The first array item is a legal notice, so it is skipped. */
+export const remoteOkFeed: FeedAdapter = {
+  source: "RemoteOK",
+  async fetchJobs(fetchImpl) {
+    const response = await fetchImpl("https://remoteok.com/api", {
+      headers: { "user-agent": ARCWAY_USER_AGENT },
+    });
+    if (!response.ok) throw new Error(`RemoteOK responded with ${response.status}`);
+    const body = (await response.json()) as unknown;
+    if (!Array.isArray(body)) throw new Error("RemoteOK returned an unexpected format");
+    const jobs: FeedJob[] = [];
+    for (const raw of body.slice(1) as Record<string, unknown>[]) {
+      const title = str(raw.position);
+      const company = str(raw.company);
+      const externalId = str(raw.id);
+      if (!title || !company || !externalId) continue;
+      const job = build({
+        source: "RemoteOK",
+        externalId,
+        title,
+        company,
+        location: str(raw.location) ?? "Remote",
+        employmentType: null,
+        workMode: "Remote",
+        experienceLevel: levelFrom(title),
+        categoryText: `${title} ${toSkills(raw.tags).join(" ")}`,
+        description: raw.description,
+        // RemoteOK asks for a link back to its own listing page, so that is used rather than the employer's site.
+        applyUrl: raw.url,
+        skills: raw.tags,
+        postedAt: raw.epoch ?? raw.date,
+      });
+      if (job) jobs.push(job);
+      if (jobs.length >= MAX_PER_FEED) break;
+    }
+    return jobs;
+  },
+};
+
+/** We Work Remotely: remote jobs from its public RSS feed. Titles read "Company: Job title". */
+export const weWorkRemotelyFeed: FeedAdapter = {
+  source: "We Work Remotely",
+  async fetchJobs(fetchImpl) {
+    const response = await fetchImpl("https://weworkremotely.com/remote-jobs.rss", {
+      headers: { "user-agent": ARCWAY_USER_AGENT },
+    });
+    if (!response.ok) throw new Error(`We Work Remotely responded with ${response.status}`);
+    const xml = await response.text();
+    const items = xml.match(/<item>[\s\S]*?<\/item>/g);
+    if (!items) throw new Error("We Work Remotely returned an unexpected format");
+    const jobs: FeedJob[] = [];
+    for (const item of items) {
+      const headline = xmlTag(item, "title") ?? "";
+      const split = headline.indexOf(": ");
+      if (split <= 0) continue;
+      const company = headline.slice(0, split).trim();
+      const title = headline.slice(split + 2).trim();
+      const guid = xmlTag(item, "guid") ?? xmlTag(item, "link");
+      if (!title || !company || !guid) continue;
+      const job = build({
+        source: "We Work Remotely",
+        externalId: guid,
+        title,
+        company,
+        location: xmlTag(item, "region") ?? "Anywhere",
+        employmentType: employmentFrom(xmlTag(item, "type") ?? ""),
+        workMode: "Remote",
+        experienceLevel: levelFrom(title),
+        categoryText: `${title} ${xmlTag(item, "category") ?? ""}`,
+        description: xmlTag(item, "description"),
+        applyUrl: xmlTag(item, "link") ?? guid,
+        skills: [],
+        postedAt: xmlTag(item, "pubDate"),
+      });
+      if (job) jobs.push(job);
+      if (jobs.length >= MAX_PER_FEED) break;
+    }
+    return jobs;
+  },
+};
+
+/** Jobicy: remote jobs from jobicy.com/api. No key needed. */
+export const jobicyFeed: FeedAdapter = {
+  source: "Jobicy",
+  async fetchJobs(fetchImpl) {
+    const response = await fetchImpl("https://jobicy.com/api/v2/remote-jobs?count=100", {
+      headers: { "user-agent": ARCWAY_USER_AGENT },
+    });
+    if (!response.ok) throw new Error(`Jobicy responded with ${response.status}`);
+    const body = (await response.json()) as { jobs?: unknown };
+    if (!Array.isArray(body.jobs)) throw new Error("Jobicy returned an unexpected format");
+    const jobs: FeedJob[] = [];
+    for (const raw of body.jobs as Record<string, unknown>[]) {
+      const title = str(raw.jobTitle);
+      const company = str(raw.companyName);
+      const externalId = raw.id === undefined || raw.id === null ? null : String(raw.id);
+      if (!title || !company || !externalId) continue;
+      const industry = str(raw.jobIndustry) ?? "";
+      const job = build({
+        source: "Jobicy",
+        externalId,
+        title,
+        company,
+        location: str(raw.jobGeo) ?? "Anywhere",
+        employmentType: employmentFrom(str(raw.jobType) ?? ""),
+        workMode: "Remote",
+        experienceLevel: levelFrom(`${str(raw.jobLevel) ?? ""} ${title}`),
+        categoryText: `${title} ${industry}`,
+        description: raw.jobDescription ?? raw.jobExcerpt,
+        applyUrl: raw.url,
+        skills: [],
+        postedAt: raw.pubDate,
+      });
+      if (job) jobs.push(job);
+      if (jobs.length >= MAX_PER_FEED) break;
+    }
+    return jobs;
+  },
+};
+
+/** Himalayas: remote jobs from himalayas.app/jobs/api. No key needed. */
+export const himalayasFeed: FeedAdapter = {
+  source: "Himalayas",
+  async fetchJobs(fetchImpl) {
+    const response = await fetchImpl("https://himalayas.app/jobs/api?limit=100", {
+      headers: { "user-agent": ARCWAY_USER_AGENT },
+    });
+    if (!response.ok) throw new Error(`Himalayas responded with ${response.status}`);
+    const body = (await response.json()) as { jobs?: unknown };
+    if (!Array.isArray(body.jobs)) throw new Error("Himalayas returned an unexpected format");
+    const jobs: FeedJob[] = [];
+    for (const raw of body.jobs as Record<string, unknown>[]) {
+      const title = str(raw.title);
+      const company = str(raw.companyName);
+      const guid = str(raw.guid);
+      if (!title || !company || !guid) continue;
+      const seniority = str(raw.seniority) ?? "";
+      const job = build({
+        source: "Himalayas",
+        externalId: guid,
+        title,
+        company,
+        location: str(raw.locationRestrictions) ?? "Anywhere",
+        employmentType: employmentFrom(str(raw.employmentType) ?? ""),
+        workMode: "Remote",
+        experienceLevel: levelFrom(`${seniority} ${title}`),
+        categoryText: `${title} ${Array.isArray(raw.parentCategories) ? raw.parentCategories.join(" ") : ""}`,
+        description: raw.description ?? raw.excerpt,
+        applyUrl: guid,
+        skills: [],
+        postedAt: raw.pubDate,
+      });
+      if (job) jobs.push(job);
+      if (jobs.length >= MAX_PER_FEED) break;
+    }
+    return jobs;
+  },
+};
+
+/**
+ * Adzuna: job search API covering South Africa, Kenya and Nigeria, the nearest markets to Zimbabwe
+ * it covers. Free keys come from developer.adzuna.com. Until ADZUNA_APP_ID and ADZUNA_APP_KEY are set, this feed is skipped.
+ */
+export const adzunaFeed: FeedAdapter = {
+  source: "Adzuna",
+  enabled: () => Boolean(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY),
+  async fetchJobs(fetchImpl) {
+    const appId = process.env.ADZUNA_APP_ID ?? "";
+    const appKey = process.env.ADZUNA_APP_KEY ?? "";
+    const jobs: FeedJob[] = [];
+    for (const country of ["za", "ke", "ng"]) {
+      const query = new URLSearchParams({
+        app_id: appId,
+        app_key: appKey,
+        results_per_page: "50",
+        "content-type": "application/json",
+      });
+      const response = await fetchImpl(
+        `https://api.adzuna.com/v1/api/jobs/${country}/search/1?${query}`,
+        { headers: { "user-agent": ARCWAY_USER_AGENT } },
+      );
+      if (!response.ok) throw new Error(`Adzuna responded with ${response.status} for ${country}`);
+      const body = (await response.json()) as { results?: unknown };
+      if (!Array.isArray(body.results)) throw new Error("Adzuna returned an unexpected format");
+      for (const raw of body.results as Record<string, any>[]) {
+        const title = str(raw.title);
+        const company = str(raw.company?.display_name);
+        const externalId = raw.id === undefined || raw.id === null ? null : `${country}-${raw.id}`;
+        if (!title || !company || !externalId) continue;
+        const contract = str(raw.contract_time) ?? "";
+        const job = build({
+          source: "Adzuna",
+          externalId,
+          title,
+          company,
+          location: str(raw.location?.display_name) ?? country.toUpperCase(),
+          employmentType: employmentFrom(contract.replace("_", " ")),
+          workMode: null,
+          experienceLevel: levelFrom(title),
+          categoryText: `${title} ${str(raw.category?.label) ?? ""}`,
+          description: raw.description,
+          applyUrl: raw.redirect_url,
+          skills: [],
+          postedAt: raw.created,
+        });
+        if (job) jobs.push(job);
+      }
+    }
+    return jobs.slice(0, MAX_PER_FEED);
+  },
+};
+
+const ARCWAY_USER_AGENT = "ArcwayJobsFeed/1.0";
+
+/** Every feed the sync reads. Feeds marked as needing keys are skipped until those keys are set. */
+export const FEEDS: FeedAdapter[] = [
+  remotiveFeed,
+  arbeitnowFeed,
+  remoteOkFeed,
+  weWorkRemotelyFeed,
+  jobicyFeed,
+  himalayasFeed,
+  adzunaFeed,
+];
 
 /**
  * Imports every feed into external_jobs. A listing that a feed no longer returns is closed,
@@ -258,6 +494,17 @@ export async function syncExternalJobs(
   const reports: SyncReport[] = [];
 
   for (const adapter of adapters) {
+    if (adapter.enabled && !adapter.enabled()) {
+      reports.push({
+        source: adapter.source,
+        ok: false,
+        skipped: true,
+        imported: 0,
+        closed: 0,
+        error: "not set up (missing settings)",
+      });
+      continue;
+    }
     let jobs: FeedJob[];
     try {
       jobs = await adapter.fetchJobs(fetchImpl);

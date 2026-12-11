@@ -13,11 +13,13 @@ try {
   for (const report of reports) {
     if (report.ok) {
       console.log(`${report.source}: imported ${report.imported}, closed ${report.closed}.`);
+    } else if (report.skipped) {
+      console.log(`${report.source}: not set up, skipped (${report.error}).`);
     } else {
-      console.log(`${report.source}: skipped (${report.error}). Existing listings were kept.`);
+      console.log(`${report.source}: failed (${report.error}). Existing listings were kept.`);
     }
   }
-  if (reports.some((report) => !report.ok)) process.exitCode = 1;
+  if (reports.some((report) => !report.ok && !report.skipped)) process.exitCode = 1;
 } finally {
   await pool.end();
 }
