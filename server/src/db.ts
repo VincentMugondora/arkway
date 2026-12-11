@@ -5,8 +5,14 @@ import { Pool, type PoolClient } from "pg";
 
 const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../migrations");
 
+/**
+ * Creates the connection pool. Set `DATABASE_SSL=true` for hosted databases such as Supabase.
+ * Certificates are always verified; if verification fails, supply the provider's CA certificate
+ * rather than turning verification off.
+ */
 export function createPool(connectionString: string): Pool {
-  return new Pool({ connectionString });
+  const ssl = process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined;
+  return new Pool({ connectionString, ssl });
 }
 
 /** Runs `fn` inside a transaction. Commits on success, rolls back on any error. */

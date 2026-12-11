@@ -38,6 +38,7 @@ Environment variables:
 | Variable       | Default                 | Purpose                                                                 |
 | -------------- | ----------------------- | ----------------------------------------------------------------------- |
 | `DATABASE_URL` | none (required)         | PostgreSQL connection string                                            |
+| `DATABASE_SSL` | off                     | Set to `true` for hosted databases such as Supabase (certificates are verified) |
 | `API_PORT`     | `4000`                  | Port for the API server                                                 |
 | `APP_ORIGIN`   | `http://localhost:8443` | Front-end address used in links inside emails                           |
 | `PORT`         | `8443`                  | Port for the Vite dev server                                            |
