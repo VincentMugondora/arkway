@@ -79,8 +79,22 @@ Environment variables:
 | POST   | `/api/auth/resend-verification` | Signed in     | Send a new verification email                |
 | POST   | `/api/auth/forgot-password`     | Public        | Send a reset link (same reply for every email) |
 | POST   | `/api/auth/reset-password`      | Public (token)| Set a new password and sign out all sessions |
+| GET    | `/api/onboarding`               | Professional  | Saved onboarding progress and account details |
+| PUT    | `/api/onboarding`               | Professional  | Save answers for one step (`{ step, data }`) |
+| POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
+| GET    | `/api/employer/organisation`    | Employer      | The organisation saved at sign-up            |
 | GET    | `/api/professional/status`      | Professional  | Role-gate check (placeholder for later steps)|
 | GET    | `/api/employer/status`          | Employer      | Role-gate check (placeholder for later steps)|
+
+Employer registration (`POST /api/auth/register` with `role: "employer"`) requires an `organisation` object: `name`, `industry`, `size`, `location`, `accountType` and an optional `website` (http or https). The organisation is saved unverified, in the same transaction as the account.
+
+## Onboarding (step 2)
+
+- Professionals work through five steps: account details, professional background, professional information (CV upload or manual), career preferences and a review.
+- Each Continue saves that step's answers. "Save and continue later" saves and leaves; the next sign-in resumes at the saved step.
+- Answers are checked on the server against a fixed list of fields and options. Unknown fields or values are rejected.
+- Completion requires a profession, a location and an experience level. The server records the completion time, and sign-in reports `onboardingCompleted`. Professionals who have not finished go to onboarding when they sign in.
+- CV upload is recorded as a choice only. Reading the CV is part of the profile step (step 3).
 
 ## Project structure
 
@@ -133,7 +147,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 ### Professional workspace
 
 - [Built] Registration, sign-in, sign-out, email verification and password reset (step 1, backed by the API and PostgreSQL).
-- [Built] Role selection and separate onboarding (5-step professional flow).
+- [Built] Role selection and onboarding (5-step professional flow). Answers are saved on the server and resume at sign-in. CV upload is not read yet.
 - [Partial] Profile creation and editing: static data, not saved.
 - [Partial] CV upload: accepts PDF, DOC and DOCX, but the file is not read or parsed.
 - [Partial] CV creation and editing: sections, rename, duplicate and delete; edits are not saved between visits.
@@ -149,7 +163,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ### Employer workspace
 
-- [Partial] Employer registration and organisation profile: the account is saved and signs in, but the organisation details entered at sign-up are not stored yet (step 2).
+- [Partial] Employer registration and organisation profile: the account and organisation are saved at sign-up (step 2). There is no screen yet to view or edit the organisation profile (step 7).
 - [Partial] Employer verification: "Verification not completed" state only; no review process.
 - [Built] Employer dashboard (mock data).
 - [Partial] Discover Talent directory: cards, filters and sorting over mock profiles.
@@ -179,7 +193,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 ### Next steps (PRD build order)
 
 1. ~~Shared architecture and authentication.~~ Done: API, PostgreSQL, sign-up, sign-in, verification, password reset and role gates. Still to do: production email provider and rate limits in a shared store.
-2. Role selection and onboarding (employer organisation details are the first item here).
+2. ~~Role selection and onboarding.~~ Done: professional onboarding is saved on the server with tests (34 API tests), and employer organisation details are stored at sign-up. Still to do: CV reading in the profile step (step 3).
 3. Professional profile system.
 4. CV management.
 5. Job listings and discovery.
@@ -208,3 +222,9 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
   - The sign-in, sign-up, verification, forgot-password and reset screens now call the API. Sign-out is in both sidebars.
   - Vite now forwards `/api` to the API server. Added the `Button` `disabled` prop.
   - Added the scripts `api`, `db:migrate`, `test:api` and `typecheck:api`. The API tests empty the authentication tables, so point them at a disposable database.
+- **Step 2, role selection and onboarding:**
+  - Migration `002_onboarding.sql` adds `professional_onboarding` (step, saved answers, completion time) and `organisations`.
+  - New endpoints: `GET` and `PUT /api/onboarding`, `POST /api/onboarding/complete`, `GET /api/employer/organisation`. Employer sign-up now requires organisation details, and sign-in reports onboarding status.
+  - The onboarding screens load and save answers through the API, and the review shows the saved answers. Professionals go to onboarding after sign-in until it is finished.
+  - The employer sign-up form sends the organisation details. Added `apiRequest` method support for PUT.
+  - `test:api` now runs `server/test/onboarding.test.ts` as well (34 tests in total).
