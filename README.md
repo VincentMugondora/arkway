@@ -229,3 +229,4 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
   - The onboarding screens load and save answers through the API, and the review shows the saved answers. Professionals go to onboarding after sign-in until it is finished.
   - The employer sign-up form sends the organisation details. Added `apiRequest` method support for PUT.
   - `test:api` now runs `server/test/onboarding.test.ts` as well (34 tests in total).
+- **Supabase connection support:** the database pool reads `DATABASE_SSL=true` and verifies the server certificate, so hosted PostgreSQL such as Supabase can be used through `DATABASE_URL`.
