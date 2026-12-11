@@ -1241,6 +1241,12 @@ footer small {
   justify-content: space-between;
 }
 
+.step-loading {
+  margin: 0 0 20px;
+  color: var(--slate);
+  font-size: 13px;
+}
+
 /* App shell */
 .app-shell {
   min-height: 100vh;

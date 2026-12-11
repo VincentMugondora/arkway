@@ -1453,15 +1453,21 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
           </>
         )}
 
-        {step === 2 && (
+        {!loading && step === 2 && (
           <div className="onboard-fields">
             <label>
               Current profession
-              <input defaultValue="Product Designer" />
+              <input
+                value={text("profession")}
+                maxLength={120}
+                placeholder="e.g. Product Designer"
+                onChange={(event) => setField("profession", event.target.value)}
+              />
             </label>
             <label>
               Industry
-              <select defaultValue="Financial technology">
+              <select value={text("industry")} onChange={(event) => setField("industry", event.target.value)}>
+                <option value="">Select an industry</option>
                 <option>Financial technology</option>
                 <option>Technology</option>
                 <option>Professional services</option>
@@ -1470,7 +1476,11 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
             </label>
             <label>
               Experience level
-              <select defaultValue="Mid-level">
+              <select
+                value={text("experienceLevel")}
+                onChange={(event) => setField("experienceLevel", event.target.value)}
+              >
+                <option value="">Select a level</option>
                 <option>Entry level</option>
                 <option>Mid-level</option>
                 <option>Senior</option>
@@ -1479,11 +1489,20 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
             </label>
             <label>
               Current location
-              <input defaultValue="Harare, Zimbabwe" />
+              <input
+                value={text("location")}
+                maxLength={120}
+                placeholder="e.g. Harare, Zimbabwe"
+                onChange={(event) => setField("location", event.target.value)}
+              />
             </label>
             <label>
               Education level
-              <select defaultValue="Bachelor's degree">
+              <select
+                value={text("educationLevel")}
+                onChange={(event) => setField("educationLevel", event.target.value)}
+              >
+                <option value="">Select a level</option>
                 <option>Secondary school</option>
                 <option>Certificate or diploma</option>
                 <option>Bachelor&apos;s degree</option>
@@ -1498,7 +1517,7 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
             <div className="choice-grid">
               <button
                 className={profileMethod === "upload" ? "choice-card selected" : "choice-card"}
-                onClick={() => setProfileMethod("upload")}
+                onClick={() => setField("profileMethod", "upload")}
               >
                 <Upload size={21} />
                 <strong>Upload an existing CV</strong>
@@ -1507,7 +1526,7 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
               </button>
               <button
                 className={profileMethod === "manual" ? "choice-card selected" : "choice-card"}
-                onClick={() => setProfileMethod("manual")}
+                onClick={() => setField("profileMethod", "manual")}
               >
                 <FilePenLine size={21} />
                 <strong>Build my profile manually</strong>
@@ -1566,16 +1585,25 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
           </>
         )}
 
-        {step === 4 && (
+        {!loading && step === 4 && (
           <>
             <div className="onboard-fields">
               <label>
                 Desired job titles
-                <input defaultValue="Product Designer, UX Designer" />
+                <input
+                  value={text("desiredTitles")}
+                  maxLength={200}
+                  placeholder="e.g. Product Designer, UX Designer"
+                  onChange={(event) => setField("desiredTitles", event.target.value)}
+                />
               </label>
               <label>
                 Preferred industries
-                <select defaultValue="Technology and fintech">
+                <select
+                  value={text("preferredIndustries")}
+                  onChange={(event) => setField("preferredIndustries", event.target.value)}
+                >
+                  <option value="">Select an option</option>
                   <option>Technology and fintech</option>
                   <option>Professional services</option>
                   <option>Education</option>
@@ -1584,11 +1612,20 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
               </label>
               <label>
                 Preferred locations
-                <input defaultValue="Harare, Remote" />
+                <input
+                  value={text("preferredLocations")}
+                  maxLength={200}
+                  placeholder="e.g. Harare, Remote"
+                  onChange={(event) => setField("preferredLocations", event.target.value)}
+                />
               </label>
               <label>
                 Preferred experience level
-                <select defaultValue="Mid-level and senior">
+                <select
+                  value={text("preferredExperience")}
+                  onChange={(event) => setField("preferredExperience", event.target.value)}
+                >
+                  <option value="">Select a level</option>
                   <option>Entry level</option>
                   <option>Mid-level and senior</option>
                   <option>Leadership</option>
@@ -1602,10 +1639,10 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
                   (item) => (
                     <button
                       key={item}
-                      className={preferences.includes(item) ? "selected" : ""}
+                      className={list("workPreferences").includes(item) ? "selected" : ""}
                       onClick={() => togglePreference(item)}
                     >
-                      {preferences.includes(item) && <Check size={13} />}
+                      {list("workPreferences").includes(item) && <Check size={13} />}
                       {item}
                     </button>
                   ),
@@ -1615,16 +1652,23 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
           </>
         )}
 
-        {step === 5 && (
+        {!loading && step === 5 && (
           <div className="review-list">
             {[
-              ["Account", "Farai Moyo · farai@example.com"],
-              ["Background", "Product Designer · Mid-level · Harare"],
+              ["Account", `${account?.fullName ?? ""} · ${account?.email ?? ""}`],
+              [
+                "Background",
+                [text("profession"), text("experienceLevel"), text("location")]
+                  .filter(Boolean)
+                  .join(" · ") || "Not added yet",
+              ],
               [
                 "Professional information",
-                profileMethod === "upload" ? "CV information ready to review" : "Complete manually",
+                profileMethod === "upload"
+                  ? "CV upload selected. Reading CVs is coming with the profile step."
+                  : "Build manually from your profile",
               ],
-              ["Preferences", preferences.join(" · ")],
+              ["Preferences", list("workPreferences").join(" · ") || "Not set"],
             ].map(([label, value], index) => (
               <article key={label}>
                 <span>
@@ -1650,7 +1694,10 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
               </>
             )}
           </Button>
-          <Button onClick={() => (step < 5 ? setStep(step + 1) : go("overview"))}>
+          <Button
+            disabled={busy || loading}
+            onClick={() => (step < 5 ? continueStep() : finish())}
+          >
             {step < 5 ? "Continue" : "Go to dashboard"} <ArrowRight size={16} />
           </Button>
         </div>
