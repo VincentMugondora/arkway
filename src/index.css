@@ -1,5 +1,132 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block");
 @import "tailwindcss";
+
+/* Home page design tokens (Tailwind v4 theme). Use them as utilities, e.g. bg-light-surface, text-display-xl. */
+@theme {
+  --color-accent-emerald: #34d399;
+  --color-hero-blob: #f0f5fe;
+  --color-mint-ring: #ccf1e5;
+  --color-light-primary: #3730a3;
+  --color-light-on-primary: #ffffff;
+  --color-light-primary-container: #e0e7ff;
+  --color-light-on-primary-container: #3730a3;
+  --color-light-secondary: #172033;
+  --color-light-on-secondary: #ffffff;
+  --color-light-tertiary: #087c5a;
+  --color-light-on-tertiary: #ffffff;
+  --color-light-surface: #ffffff;
+  --color-light-on-surface: #172033;
+  --color-light-surface-container-low: #fbfbff;
+  --color-light-on-surface-container-low: #172033;
+  --color-light-surface-container: #f4f4ff;
+  --color-light-on-surface-container: #172033;
+  --color-light-surface-mint: #f5fbf9;
+  --color-light-on-surface-mint: #172033;
+  --color-light-surface-mint-badge: #ccf1e5;
+  --color-light-on-surface-mint-badge: #087857;
+  --color-light-on-surface-muted: #58687e;
+  --color-light-outline: #e2e8f0;
+  --color-light-outline-subtle: #eef2f6;
+  --color-dark-surface: #172033;
+  --color-dark-on-surface: #ffffff;
+  --color-dark-on-surface-muted: #94a3b8;
+  --color-dark-outline: #263147;
+  --color-dark-primary: #34d399;
+  --color-dark-on-primary: #172033;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  --font-display: "Space Grotesk", sans-serif;
+  --font-headline: "Space Grotesk", sans-serif;
+  --font-title: "Inter", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-label: "Inter", sans-serif;
+
+  --text-display-xl: 64px;
+  --text-display-xl--line-height: 68px;
+  --text-display-xl--letter-spacing: -1.8px;
+  --text-display-xl--font-weight: 400;
+  --text-display-xl-mobile: 32px;
+  --text-display-xl-mobile--line-height: 38px;
+  --text-display-xl-mobile--letter-spacing: -0.8px;
+  --text-display-xl-mobile--font-weight: 400;
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 52px;
+  --text-display-lg--letter-spacing: -1.2px;
+  --text-display-lg--font-weight: 400;
+  --text-display-lg-mobile: 30px;
+  --text-display-lg-mobile--line-height: 36px;
+  --text-display-lg-mobile--letter-spacing: -0.6px;
+  --text-display-lg-mobile--font-weight: 400;
+  --text-headline-lg: 36px;
+  --text-headline-lg--line-height: 42px;
+  --text-headline-lg--letter-spacing: -0.8px;
+  --text-headline-lg--font-weight: 400;
+  --text-headline-lg-mobile: 28px;
+  --text-headline-lg-mobile--line-height: 34px;
+  --text-headline-lg-mobile--letter-spacing: -0.5px;
+  --text-headline-lg-mobile--font-weight: 400;
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.3px;
+  --text-headline-md--font-weight: 400;
+  --text-title-lg: 20px;
+  --text-title-lg--line-height: 28px;
+  --text-title-lg--letter-spacing: -0.2px;
+  --text-title-lg--font-weight: 500;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-title-md--letter-spacing: -0.1px;
+  --text-title-md--font-weight: 600;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 28px;
+  --text-body-lg--font-weight: 400;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+  --text-body-md--font-weight: 400;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--font-weight: 400;
+  --text-label-md: 13px;
+  --text-label-md--line-height: 18px;
+  --text-label-md--font-weight: 600;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.8px;
+  --text-label-sm--font-weight: 600;
+
+  --duration-state-change: 150ms;
+  --duration-surface-enter: 250ms;
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Material Symbols icons used on the home page. */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  -webkit-font-feature-settings: "liga";
+  font-feature-settings: "liga";
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
 
 :root {
   --indigo: #3730a3;
@@ -53,14 +180,16 @@
   }
 }
 
-button,
-a {
-  transition: 0.18s ease;
-}
-button {
-  border: 0;
-  background: none;
-  cursor: pointer;
+@layer base {
+  button,
+  a {
+    transition: 0.18s ease;
+  }
+  button {
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
 }
 button:focus-visible,
 a:focus-visible,
@@ -808,33 +937,6 @@ textarea:focus-visible {
 .final-cta p {
   margin-bottom: 28px;
   color: #c7d2fe;
-}
-footer {
-  padding: 70px max(38px, calc((100% - 1324px)/2)) 30px;
-  color: #cbd5e1;
-  background: #0f172a;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 25px;
-  align-items: center;
-}
-footer > p {
-  font-size: 13px;
-}
-footer > div {
-  display: flex;
-  justify-content: flex-end;
-  gap: 25px;
-}
-footer button {
-  color: #94a3b8;
-  font-size: 12px;
-}
-footer small {
-  grid-column: span 2;
-  padding-top: 25px;
-  border-top: 1px solid #263248;
-  color: #64748b;
 }
 
 /* Authentication and onboarding */

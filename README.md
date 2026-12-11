@@ -138,6 +138,8 @@ Navigation is handled in `src/App.tsx` through a `Page` type, so there is no rou
 - Use Tailwind utility classes in JSX. Shared component styles live in `src/index.css`.
 - Global element styles (resets and defaults for `body`, headings, `button`, `input`) go inside `@layer base { ... }`.
 - Brand colours are CSS variables in `:root` in `src/index.css`.
+- Home page design tokens (colours, type scale, radii, transitions) are defined in an `@theme` block in `src/index.css`, so they work as Tailwind utilities such as `bg-light-surface`, `text-display-xl` and `duration-state-change`.
+- Material Symbols icons use the `material-symbols-outlined` class; the font is loaded in `src/index.css`.
 
 ## Roadmap
 
@@ -229,4 +231,6 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
   - The onboarding screens load and save answers through the API, and the review shows the saved answers. Professionals go to onboarding after sign-in until it is finished.
   - The employer sign-up form sends the organisation details. Added `apiRequest` method support for PUT.
   - `test:api` now runs `server/test/onboarding.test.ts` as well (34 tests in total).
+- **Home page redesign:** the public home page now follows the new design (hero with product preview, value band, "one professional home" section, how it works, FAQ with native `details` elements, closing call to action, footer). The design tokens moved into an `@theme` block in `src/index.css`. The footer no longer uses global `footer` styles, and the global `button` rules sit in `@layer base` so utility classes apply to buttons. The footer keeps the designer and developer credits.
+- **Footer simplified:** one row with the logo and three links (Explore jobs, For employers, Privacy), then a small line with the copyright and credits.
 - **Supabase connection support:** the database pool reads `DATABASE_SSL=true` and verifies the server certificate, so hosted PostgreSQL such as Supabase can be used through `DATABASE_URL`.

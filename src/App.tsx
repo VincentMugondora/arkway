@@ -454,327 +454,539 @@ function Brand({ light = false, onClick }: { light?: boolean; onClick?: () => vo
   );
 }
 
-function Landing({ go }: { go: (page: Page) => void }) {
-  const [openFaq, setOpenFaq] = useState(0);
+function MaterialIcon({ name, className = "" }: { name: string; className?: string }) {
   return (
-    <main className="landing">
-      <nav className="public-nav">
-        <Brand />
-        <div className="public-links">
-          <button onClick={() => go("jobs")}>Explore jobs</button>
-          <a href="#how">How it works</a>
-          <a href="#features">CV builder</a>
-          <button onClick={() => go("auth")}>For employers</button>
-        </div>
-        <div className="nav-actions">
-          <Button variant="quiet" onClick={() => go("auth")}>
-            Sign in
-          </Button>
-          <Button onClick={() => go("auth")}>
-            Get started <ArrowRight size={16} />
-          </Button>
-        </div>
-      </nav>
+    <span className={`material-symbols-outlined ${className}`} aria-hidden="true">
+      {name}
+    </span>
+  );
+}
 
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">
-            <Sparkles size={14} /> Your career, clearly connected
-          </span>
-          <h1>
-            Your skills deserve the <em>right opportunities.</em>
-          </h1>
-          <p>
-            Build your professional profile, create standout CVs and discover career opportunities
-            that match your abilities. Everything you need to move forward.
-          </p>
-          <div className="hero-actions">
-            <Button onClick={() => go("auth")}>
-              Create your profile <ArrowRight size={17} />
-            </Button>
-            <Button variant="secondary" onClick={() => go("jobs")}>
-              Explore opportunities
-            </Button>
+function ArcwayMark({ small = false }: { small?: boolean }) {
+  return (
+    <span
+      className={`flex items-center justify-center rounded bg-light-secondary ${small ? "h-6 w-6" : "h-7 w-7"}`}
+      aria-hidden="true"
+    >
+      <svg
+        width={small ? 12 : 14}
+        height={small ? 12 : 14}
+        viewBox="0 0 14 14"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <rect x="2" y="6" width="2" height="6" rx="1" fill="#FFFFFF" />
+        <rect x="6" y="3" width="2" height="9" rx="1" fill="#FFFFFF" />
+        <rect x="10" y="5" width="2" height="7" rx="1" fill="#FFFFFF" />
+      </svg>
+    </span>
+  );
+}
+
+const navLinkClass =
+  "font-body text-body-sm font-medium text-light-on-surface-muted transition-colors duration-state-change ease-state-change hover:text-light-on-surface";
+const headerButtonClass =
+  "inline-flex items-center justify-center gap-1.5 rounded bg-light-secondary px-4 py-2 text-body-sm font-semibold text-light-on-secondary transition-colors duration-state-change ease-state-change hover:opacity-90";
+const heroPrimaryClass =
+  "inline-flex items-center justify-center gap-2 rounded bg-light-secondary px-5 py-3 text-label-md text-light-on-secondary transition-colors duration-state-change ease-state-change hover:opacity-90";
+const heroSecondaryClass =
+  "inline-flex items-center justify-center gap-2 rounded border border-light-outline bg-light-surface px-5 py-3 text-label-md text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low";
+
+const promiseBand = [
+  ["01", "Know where you stand", "See what strengthens your profile and what to improve next."],
+  ["02", "Understand every match", "Clear reasons explain why each opportunity is relevant."],
+  ["03", "Stay in control", "You review every suggestion before it changes your CV."],
+];
+
+const journeySteps = [
+  ["01", "Create your profile", "Tell us about your experience, skills and goals, or start with an existing CV."],
+  ["02", "Prepare your story", "Create a strong CV and adapt it for specific roles without changing your source profile."],
+  ["03", "Find the right fit", "Explore personalised opportunities and understand what makes each one relevant."],
+  ["04", "Move with confidence", "Apply through verified routes and keep every application organised."],
+];
+
+const faqItems = [
+  [
+    "Does Arcway change my CV automatically?",
+    "No. Suggestions are always presented for your review, and nothing is added without your approval.",
+  ],
+  [
+    "Are my profile and CVs private?",
+    "Yes. Your profile and CVs are private by default, and you stay in control of what you share.",
+  ],
+  [
+    "Can I explore roles outside my profession?",
+    "Yes. Explore opportunities across industries and see how your existing skills transfer.",
+  ],
+];
+
+function Landing({ go }: { go: (page: Page) => void }) {
+  return (
+    <div className="flex min-h-[1024px] w-full flex-col overflow-x-hidden bg-light-surface font-body text-light-on-surface antialiased selection:bg-light-primary-container selection:text-light-primary">
+      <div className="relative overflow-hidden bg-light-surface">
+        {/* Subtle top-right ambient circle */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-24 h-[620px] w-[620px] rounded-full bg-hero-blob opacity-90 blur-2xl"
+        />
+
+        <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-6 md:px-10">
+          <a href="#" className="inline-flex items-center gap-2.5 text-light-on-surface">
+            <ArcwayMark />
+            <span className="font-title text-title-md text-light-on-surface">Arcway</span>
+          </a>
+
+          <nav aria-label="Primary navigation" className="hidden items-center gap-8 md:flex">
+            <button type="button" className={navLinkClass} onClick={() => go("jobs")}>
+              Explore jobs
+            </button>
+            <a href="#how-it-works" className={navLinkClass}>
+              How it works
+            </a>
+            <a href="#cv-builder" className={navLinkClass}>
+              CV builder
+            </a>
+            <button type="button" className={navLinkClass} onClick={() => go("auth")}>
+              For employers
+            </button>
+          </nav>
+
+          <div className="flex items-center gap-5">
+            <button
+              type="button"
+              className="font-body text-body-sm font-medium text-light-on-surface transition-colors duration-state-change ease-state-change hover:text-light-primary"
+              onClick={() => go("auth")}
+            >
+              Sign in
+            </button>
+            <button type="button" className={headerButtonClass} onClick={() => go("auth")}>
+              <span>Get started</span>
+              <MaterialIcon name="arrow_forward" className="text-body-md" />
+            </button>
           </div>
-          <div className="trust-row">
-            <ShieldCheck size={18} />
-            <span>Private by default</span>
-            <span className="dot" />
-            <span>You approve every AI suggestion</span>
-          </div>
-        </div>
-        <div className="hero-board" aria-label="Product dashboard preview">
-          <div className="preview-top">
-            <div>
-              <small>Good morning,</small>
-              <strong>Farai.</strong>
+        </header>
+
+        <main>
+          <section className="relative z-10 mx-auto max-w-4xl px-6 pt-12 pb-16 text-center">
+            <div className="mb-5 inline-flex items-center justify-center gap-1.5">
+              <MaterialIcon name="auto_awesome" className="text-body-md text-light-primary" />
+              <span className="font-label text-label-sm uppercase text-light-primary">
+                Your career, clearly connected
+              </span>
             </div>
-            <div className="preview-avatar">FM</div>
-          </div>
-          <div className="preview-grid">
-            <div className="preview-profile">
-              <span className="mini-label">PROFILE STRENGTH</span>
-              <div className="score-ring">
-                <strong>82</strong>
-                <span>%</span>
-              </div>
-              <h3>Looking strong</h3>
-              <p>Add two recent projects to stand out.</p>
-              <div className="progress">
-                <span style={{ width: "82%" }} />
-              </div>
+
+            <h1 className="mx-auto font-headline text-display-xl-mobile text-light-on-surface text-balance md:text-display-xl">
+              <span className="block">Your skills deserve the</span>
+              <span className="block text-light-primary">right opportunities.</span>
+            </h1>
+
+            <p className="mx-auto mt-6 max-w-2xl font-body text-body-lg text-light-on-surface-muted text-pretty">
+              Build your professional profile, create standout CVs and discover career opportunities
+              that match your abilities. Everything you need to move forward.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <button type="button" className={heroPrimaryClass} onClick={() => go("auth")}>
+                <span>Create your profile</span>
+                <MaterialIcon name="arrow_forward" className="text-body-md" />
+              </button>
+              <button type="button" className={heroSecondaryClass} onClick={() => go("jobs")}>
+                <span>Explore opportunities</span>
+              </button>
             </div>
-            <div className="preview-jobs">
-              <div className="card-title">
-                <span>Top matches</span>
-                <small>View all</small>
-              </div>
-              {jobs.slice(0, 2).map((job) => (
-                <div className="preview-job" key={job.id}>
-                  <span className="company-logo" style={{ background: job.color }}>
-                    {job.initials}
-                  </span>
-                  <div>
-                    <strong>{job.title}</strong>
-                    <small>
-                      {job.company} · {job.mode}
-                    </small>
-                  </div>
-                  <span className="match">{job.match}%</span>
+
+            <div className="mt-5 flex items-center justify-center gap-2 text-body-sm text-light-on-surface-muted">
+              <MaterialIcon name="verified_user" className="text-body-md text-light-on-surface-mint-badge" />
+              <span>Private by default</span>
+              <span aria-hidden="true">·</span>
+              <span>You approve every AI suggestion</span>
+            </div>
+
+            {/* Product preview card */}
+            <div
+              aria-label="Product dashboard preview"
+              className="relative mx-auto mt-12 max-w-4xl overflow-hidden rounded-xl border border-light-outline-subtle bg-light-surface-container-low p-6 text-left shadow-xl md:p-8"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-16 -right-16 h-56 w-56 rounded-full bg-hero-blob opacity-70 blur-2xl"
+              />
+
+              <div className="relative z-10 mb-6 flex items-center justify-between">
+                <div>
+                  <p className="font-body text-body-sm text-light-on-surface-muted">Good morning,</p>
+                  <p className="font-title text-title-lg font-semibold text-light-on-surface">Farai.</p>
                 </div>
-              ))}
-            </div>
-            <div className="preview-cv">
-              <FileText size={24} />
-              <div>
-                <small>RECENT CV</small>
-                <strong>Product Designer</strong>
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-light-primary-container text-light-on-primary-container">
+                  <span className="font-body text-body-sm font-semibold">FM</span>
+                </div>
               </div>
-              <span>Updated today</span>
+
+              <div className="relative z-10 grid grid-cols-1 items-stretch gap-4 md:grid-cols-12">
+                <div className="flex flex-col items-center justify-between rounded-lg border border-light-outline-subtle bg-light-surface p-6 text-center md:col-span-5">
+                  <span className="font-label text-label-sm uppercase text-light-on-surface-muted">
+                    PROFILE STRENGTH
+                  </span>
+                  <div className="my-5 flex h-24 w-24 flex-col items-center justify-center rounded-full border-[6px] border-light-primary-container">
+                    <span className="font-title text-title-lg leading-none font-bold text-light-primary tabular-nums">
+                      82
+                    </span>
+                    <span className="mt-0.5 font-body text-body-sm text-light-primary">%</span>
+                  </div>
+                  <div>
+                    <p className="font-title text-title-md text-light-on-surface">Looking strong</p>
+                    <p className="mt-1 font-body text-body-sm text-light-on-surface-muted">
+                      Add two recent projects to stand out.
+                    </p>
+                  </div>
+                  <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-light-outline-subtle">
+                    <div className="h-full w-4/5 rounded-full bg-light-tertiary" />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-4 md:col-span-7">
+                  <div className="rounded-lg border border-light-outline-subtle bg-light-surface p-5">
+                    <div className="mb-4 flex items-center justify-between">
+                      <span className="font-body text-body-md font-semibold text-light-on-surface">
+                        Top matches
+                      </span>
+                      <button
+                        type="button"
+                        className="font-body text-body-sm font-medium text-light-primary"
+                        onClick={() => go("jobs")}
+                      >
+                        View all
+                      </button>
+                    </div>
+
+                    <div className="divide-y divide-light-outline-subtle">
+                      <div className="flex items-center justify-between gap-3 pb-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-light-surface-container text-light-on-surface">
+                            <span className="font-body text-body-sm font-semibold">MK</span>
+                          </div>
+                          <div>
+                            <p className="font-body text-body-md leading-snug font-semibold text-light-on-surface">
+                              Senior Product Designer
+                            </p>
+                            <p className="font-body text-body-sm text-light-on-surface-muted">Mukuru · Hybrid</p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded bg-light-surface-mint-badge px-2.5 py-1 font-body text-body-sm font-semibold tabular-nums text-light-on-surface-mint-badge">
+                          94%
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-light-surface-mint-badge text-light-on-surface">
+                            <span className="font-body text-body-sm font-semibold">CT</span>
+                          </div>
+                          <div>
+                            <p className="font-body text-body-md leading-snug font-semibold text-light-on-surface">
+                              UX / UI Designer
+                            </p>
+                            <p className="font-body text-body-sm text-light-on-surface-muted">
+                              Cassava Technologies · On-site
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded bg-light-surface-mint-badge px-2.5 py-1 font-body text-body-sm font-semibold tabular-nums text-light-on-surface-mint-badge">
+                          89%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-lg border border-light-outline-subtle bg-light-surface p-5">
+                    <MaterialIcon name="description" className="mt-0.5 text-title-lg text-light-primary" />
+                    <div>
+                      <span className="block font-label text-label-sm uppercase text-light-on-surface-muted">
+                        RECENT CV
+                      </span>
+                      <p className="mt-0.5 font-body text-body-md font-semibold text-light-on-surface">
+                        Product Designer
+                      </p>
+                      <p className="mt-1 font-body text-body-sm text-light-on-surface-muted">Updated today</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="preview-track">
-              <small>APPLICATIONS</small>
-              <strong>4</strong>
-              <span>2 moving forward</span>
+          </section>
+        </main>
+      </div>
+
+      {/* Dark value-prop band */}
+      <section className="bg-dark-surface py-12 text-dark-on-surface">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 divide-y divide-dark-outline px-6 md:grid-cols-3 md:divide-x md:divide-y-0 md:px-10">
+          {promiseBand.map(([number, title, text], index) => (
+            <div
+              key={number}
+              className={`flex items-start gap-3 py-4 md:py-2 ${
+                index === 0 ? "md:pr-8" : index === 1 ? "md:px-8" : "md:pl-8"
+              }`}
+            >
+              <span className="mt-1 font-body text-body-sm font-semibold tabular-nums text-dark-primary">
+                {number}
+              </span>
+              <div>
+                <h2 className="font-headline text-headline-md text-dark-on-surface">{title}</h2>
+                <p className="mt-1.5 font-body text-body-md text-dark-on-surface-muted">{text}</p>
+              </div>
             </div>
-          </div>
-          <div className="float-note">
-            <CheckCircle2 size={18} />
-            <span>
-              <strong>CV saved</strong>Your changes are up to date
+          ))}
+        </div>
+      </section>
+
+      {/* One professional home */}
+      <section id="cv-builder" className="bg-light-surface py-20 md:py-24">
+        <div className="mx-auto max-w-5xl px-6 md:px-10">
+          <span className="block font-label text-label-sm uppercase text-light-primary">ONE PROFESSIONAL HOME</span>
+          <h2 className="mt-2 font-headline text-display-lg-mobile text-light-on-surface text-balance md:text-display-lg">
+            <span className="block">Everything works better</span>
+            <span className="block">
+              when it works <span className="text-light-primary">together.</span>
             </span>
-          </div>
-        </div>
-      </section>
-
-      <section className="promise-strip">
-        <div className="promise-inner">
-          <article>
-            <span>01</span>
-            <div>
-              <h3>Know where you stand</h3>
-              <p>See what strengthens your profile and what to improve next.</p>
-            </div>
-          </article>
-          <article>
-            <span>02</span>
-            <div>
-              <h3>Understand every match</h3>
-              <p>Clear reasons explain why each opportunity is relevant.</p>
-            </div>
-          </article>
-          <article>
-            <span>03</span>
-            <div>
-              <h3>Stay in control</h3>
-              <p>You review every suggestion before it changes your CV.</p>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section className="section" id="features">
-        <div className="section-heading">
-          <span className="eyebrow">ONE PROFESSIONAL HOME</span>
-          <h2>
-            Everything works better when it works <em>together.</em>
           </h2>
-          <p>
+          <p className="mt-3 max-w-xl font-body text-body-lg text-light-on-surface-muted text-pretty">
             Your profile becomes the trusted source behind every CV, recommendation and application.
           </p>
-        </div>
-        <div className="benefit-grid">
-          <article className="benefit feature-profile">
-            <div className="feature-icon">
-              <UserRound />
-            </div>
-            <h3>Build your professional identity</h3>
-            <p>
-              Capture your experience, strengths and ambitions once. Keep it current as your career
-              grows.
-            </p>
-            <div className="identity-card">
-              <div className="identity-avatar">FM</div>
-              <div>
-                <strong>Farai Moyo</strong>
-                <span>Product Designer · Harare</span>
-              </div>
-              <span className="complete">
-                <Check size={12} /> 82%
-              </span>
-            </div>
-          </article>
-          <article className="benefit feature-cv">
-            <div className="feature-icon">
-              <WandSparkles />
-            </div>
-            <h3>Create CVs with clarity</h3>
-            <p>
-              Turn verified profile information into polished CVs, with writing guidance you
-              control.
-            </p>
-            <div className="document-stack">
-              <div />
-              <div />
-              <div className="doc-front">
-                <span />
-                <h4>FARAI MOYO</h4>
-                <small>PRODUCT DESIGNER</small>
-                <i />
-                <i />
-                <i />
-              </div>
-            </div>
-          </article>
-          <article className="benefit feature-match">
-            <div className="feature-icon">
-              <Target />
-            </div>
-            <h3>Discover work that fits</h3>
-            <p>See why an opportunity matches your skills, experience and preferences.</p>
-            <div className="match-visual">
-              <div className="match-number">
-                94<small>% MATCH</small>
-              </div>
-              <div>
-                <span>
-                  <Check size={13} /> Figma
-                </span>
-                <span>
-                  <Check size={13} /> UX research
-                </span>
-                <span>
-                  <Check size={13} /> 4+ years
-                </span>
-              </div>
-            </div>
-          </article>
-        </div>
-      </section>
 
-      <section className="how-section" id="how">
-        <div className="how-intro">
-          <span className="eyebrow">HOW IT WORKS</span>
-          <h2>From who you are to where you’re going.</h2>
-          <p>A connected journey designed to make every next step feel more intentional.</p>
-        </div>
-        <div className="steps">
-          {[
-            [
-              "01",
-              "Create your profile",
-              "Tell us about your experience, skills and goals—or start with an existing CV.",
-            ],
-            [
-              "02",
-              "Prepare your story",
-              "Create a strong CV and adapt it for specific roles without changing your source profile.",
-            ],
-            [
-              "03",
-              "Find the right fit",
-              "Explore personalised opportunities and understand what makes each one relevant.",
-            ],
-            [
-              "04",
-              "Move with confidence",
-              "Apply through verified routes and keep every application organised.",
-            ],
-          ].map((s) => (
-            <article key={s[0]}>
-              <span>{s[0]}</span>
-              <h3>{s[1]}</h3>
-              <p>{s[2]}</p>
+          <div className="mt-12 grid grid-cols-1 items-stretch gap-6 md:grid-cols-12">
+            <article className="flex flex-col justify-between rounded-xl border border-light-outline-subtle bg-light-surface-container-low p-8 md:col-span-7">
+              <div>
+                <div className="mb-6 flex h-10 w-10 items-center justify-center rounded bg-light-primary-container text-light-on-primary-container">
+                  <MaterialIcon name="person" className="text-title-lg" />
+                </div>
+                <h3 className="font-headline text-headline-md text-light-on-surface">
+                  Build your professional identity
+                </h3>
+                <p className="mt-2 max-w-sm font-body text-body-md text-light-on-surface-muted">
+                  Capture your experience, strengths and ambitions once. Keep it current as your career grows.
+                </p>
+              </div>
+
+              <div className="mt-10 flex items-center justify-between gap-4 rounded-lg border border-light-outline-subtle bg-light-surface p-4 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-primary-container text-light-on-primary-container">
+                    <span className="font-body text-body-sm font-semibold">FM</span>
+                  </div>
+                  <div>
+                    <p className="font-body text-body-md font-semibold text-light-on-surface">Farai Moyo</p>
+                    <p className="font-body text-body-sm text-light-on-surface-muted">Product Designer · Harare</p>
+                  </div>
+                </div>
+                <div className="inline-flex shrink-0 items-center gap-1 text-light-on-surface-mint-badge">
+                  <MaterialIcon name="check" className="text-body-md" />
+                  <span className="font-body text-body-sm font-semibold tabular-nums">82%</span>
+                </div>
+              </div>
             </article>
-          ))}
+
+            <article className="flex flex-col justify-between overflow-hidden rounded-xl border border-light-outline-subtle bg-light-surface-container p-8 pb-0 md:col-span-5">
+              <div>
+                <div className="mb-6 flex h-10 w-10 items-center justify-center rounded bg-light-primary-container text-light-on-primary-container">
+                  <MaterialIcon name="auto_fix_high" className="text-title-lg" />
+                </div>
+                <h3 className="font-headline text-headline-md text-light-on-surface">Create CVs with clarity</h3>
+                <p className="mt-2 font-body text-body-md text-light-on-surface-muted">
+                  Turn verified profile information into polished CVs, with writing guidance you control.
+                </p>
+              </div>
+
+              <div className="relative mt-10 flex h-44 items-end justify-center">
+                <div
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-1/2 h-36 w-36 -translate-x-24 -rotate-6 rounded-t border border-light-outline bg-light-surface opacity-80"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-1/2 h-36 w-36 -translate-x-8 rotate-6 rounded-t border border-light-outline bg-light-surface opacity-80"
+                />
+                <div className="relative z-10 h-40 w-44 rounded-t border border-light-outline bg-light-surface p-4 shadow-sm">
+                  <div className="mb-3 h-1 w-6 rounded-full bg-light-primary" />
+                  <p className="font-label text-label-sm text-light-on-surface">FARAI MOYO</p>
+                  <p className="mt-0.5 font-body text-body-sm text-light-primary">PRODUCT DESIGNER</p>
+                  <div className="mt-4 flex flex-col gap-2">
+                    <div className="h-1.5 w-full rounded-full bg-light-outline-subtle" />
+                    <div className="h-1.5 w-5/6 rounded-full bg-light-outline-subtle" />
+                    <div className="h-1.5 w-4/5 rounded-full bg-light-outline-subtle" />
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article className="flex flex-col justify-between gap-8 rounded-xl border border-light-outline-subtle bg-light-surface-mint p-8 md:col-span-12 md:flex-row md:items-center">
+              <div className="max-w-md">
+                <div className="mb-6 flex h-10 w-10 items-center justify-center rounded bg-light-primary-container text-light-on-primary-container">
+                  <MaterialIcon name="ads_click" className="text-title-lg" />
+                </div>
+                <h3 className="font-headline text-headline-md text-light-on-surface">Discover work that fits</h3>
+                <p className="mt-2 font-body text-body-md text-light-on-surface-muted">
+                  See why an opportunity matches your skills, experience and preferences.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 md:pr-6">
+                <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full border-8 border-mint-ring bg-light-surface-mint">
+                  <span className="font-body text-headline-lg leading-none font-bold tabular-nums text-light-on-surface-mint-badge">
+                    94
+                  </span>
+                  <span className="mt-1 font-label text-label-sm uppercase text-light-on-surface-mint-badge">
+                    % MATCH
+                  </span>
+                </div>
+
+                <div className="flex min-w-[160px] flex-col gap-2">
+                  {["Figma", "UX research", "4+ years"].map((skill) => (
+                    <div
+                      key={skill}
+                      className="flex items-center gap-2 rounded border border-light-outline bg-light-surface px-3.5 py-2 text-light-on-surface-mint-badge"
+                    >
+                      <MaterialIcon name="check" className="text-body-md" />
+                      <span className="font-body text-body-sm font-medium">{skill}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section className="section faq-section">
-        <div>
-          <span className="eyebrow">QUESTIONS, ANSWERED</span>
-          <h2>Built for your next move.</h2>
-          <p>
-            Arcway is currently a product prototype. Connected services will be introduced
-            transparently.
+      {/* How it works */}
+      <section id="how-it-works" className="bg-dark-surface py-20 text-dark-on-surface md:py-24">
+        <div className="mx-auto max-w-5xl px-6 md:px-10">
+          <span className="block font-label text-label-sm uppercase text-dark-primary">HOW IT WORKS</span>
+          <h2 className="mt-2 font-headline text-display-lg-mobile text-dark-on-surface text-balance md:text-display-lg">
+            <span className="block">From who you are to</span>
+            <span className="block">where you're going.</span>
+          </h2>
+          <p className="mt-3 max-w-2xl font-body text-body-lg text-dark-on-surface-muted">
+            A connected journey designed to make every next step feel more intentional.
           </p>
+
+          <div className="mt-12 grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {journeySteps.map(([number, title, text]) => (
+              <div key={number} className="flex flex-col rounded-lg border border-dark-outline bg-dark-surface p-6">
+                <span className="mb-5 font-body text-body-sm font-semibold tabular-nums text-dark-primary">
+                  {number}
+                </span>
+                <h3 className="font-title text-title-md text-dark-on-surface">{title}</h3>
+                <p className="mt-2 font-body text-body-sm text-dark-on-surface-muted">{text}</p>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="faq-list">
-          {[
-            [
-              "Does Arcway change my CV automatically?",
-              "No. Suggestions are always presented for your review, and nothing is added without your approval.",
-            ],
-            [
-              "Are my profile and CVs private?",
-              "Yes. Your information is private by default, with clear controls for future employer visibility.",
-            ],
-            [
-              "Can I explore roles outside my profession?",
-              "Absolutely. Recommendations are personalised, but the full opportunity directory stays open to you.",
-            ],
-          ].map((faq, i) => (
+      </section>
+
+      {/* FAQ */}
+      <section className="bg-light-surface py-20 md:py-24">
+        <div className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-12 px-6 md:px-10 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <span className="block font-label text-label-sm uppercase text-light-primary">QUESTIONS, ANSWERED</span>
+            <h2 className="mt-2 font-headline text-display-lg-mobile text-light-on-surface text-balance md:text-display-lg">
+              Built for your next move.
+            </h2>
+            <p className="mt-3 font-body text-body-lg text-light-on-surface-muted text-pretty">
+              Arcway is currently a product prototype. Connected services will be introduced transparently.
+            </p>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="divide-y divide-light-outline border-t border-b border-light-outline">
+              {faqItems.map(([question, answer], index) => (
+                <details key={question} className="group py-5" open={index === 0}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4">
+                    <span className="font-title text-title-md text-light-on-surface">{question}</span>
+                    <MaterialIcon name="add" className="text-body-lg text-light-on-surface-muted group-open:hidden" />
+                    <MaterialIcon
+                      name="close"
+                      className="hidden text-body-lg text-light-on-surface-muted group-open:inline-block"
+                    />
+                  </summary>
+                  <div className="pt-3 pr-8">
+                    <p className="font-body text-body-md text-light-on-surface-muted">{answer}</p>
+                  </div>
+                </details>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Closing call to action */}
+      <section className="bg-dark-surface py-20 text-center text-dark-on-surface md:py-24">
+        <div className="mx-auto max-w-2xl px-6">
+          <span className="block font-label text-label-sm uppercase text-dark-primary">YOUR NEXT CHAPTER</span>
+          <h2 className="mt-3 font-headline text-display-lg-mobile text-dark-on-surface text-balance md:text-display-lg">
+            <span className="block">Put your professional</span>
+            <span className="block">story to work.</span>
+          </h2>
+          <p className="mt-4 font-body text-body-md text-dark-primary">
+            Start with your profile. Build with confidence. Discover what comes next.
+          </p>
+          <div className="mt-8">
             <button
-              className={`faq ${openFaq === i ? "open" : ""}`}
-              key={faq[0]}
-              onClick={() => setOpenFaq(i)}
+              type="button"
+              className="inline-flex items-center justify-center gap-2 rounded bg-light-surface px-6 py-3 text-label-md text-light-on-surface transition-opacity duration-state-change ease-state-change hover:opacity-90"
+              onClick={() => go("auth")}
             >
-              <span>
-                <strong>{faq[0]}</strong>
-                {openFaq === i && <p>{faq[1]}</p>}
-              </span>
-              <Plus size={20} />
+              <span>Create your profile</span>
+              <MaterialIcon name="arrow_forward" className="text-body-md" />
             </button>
-          ))}
+          </div>
         </div>
       </section>
 
-      <section className="final-cta">
-        <span className="eyebrow light">YOUR NEXT CHAPTER</span>
-        <h2>Put your professional story to work.</h2>
-        <p>Start with your profile. Build with confidence. Discover what comes next.</p>
-        <Button variant="dark" onClick={() => go("auth")}>
-          Create your profile <ArrowRight size={17} />
-        </Button>
-      </section>
+      <footer className="border-t border-light-outline-subtle bg-light-surface">
+        <div className="mx-auto max-w-5xl px-6 py-10 md:px-10">
+          <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+            <a href="#" className="inline-flex items-center gap-2 text-light-on-surface">
+              <ArcwayMark small />
+              <span className="font-title text-title-md text-light-on-surface">Arcway</span>
+            </a>
 
-      <footer id="footer">
-        <Brand light />
-        <p>A clearer path from professional identity to opportunity.</p>
-        <div>
-          <button>Privacy</button>
-          <button>Terms</button>
-          <button>Accessibility</button>
-          <button>Contact</button>
+            <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-6">
+              <button type="button" className={navLinkClass} onClick={() => go("jobs")}>
+                Explore jobs
+              </button>
+              <button type="button" className={navLinkClass} onClick={() => go("auth")}>
+                For employers
+              </button>
+              <a href="#privacy" className={navLinkClass}>
+                Privacy
+              </a>
+            </nav>
+          </div>
+
+          <div className="mt-8 flex flex-col gap-2 border-t border-light-outline-subtle pt-6 font-body text-body-sm text-light-on-surface-muted sm:flex-row sm:items-center sm:justify-between">
+            <p>© 2026 Arcway</p>
+            <p>
+              Designed by Munyaradzi Mamu · Developed by Vincent Mugondora ·{" "}
+              <a
+                href="https://vincentmugondora.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-light-on-surface"
+              >
+                vincentmugondora.com
+              </a>{" "}
+              ·{" "}
+              <a
+                href="https://zimnovate.co.zw"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-light-on-surface"
+              >
+                zimnovate.co.zw
+              </a>
+            </p>
+          </div>
         </div>
-        <small>© 2025 Arcway. Prototype experience.</small>
-        <small>
-          Designed by Munyaradzi Mamu · Developed by Vincent Mugondora (
-          <a href="https://vincentmugondora.com" target="_blank" rel="noopener noreferrer">vincentmugondora.com</a>
-          ) · <a href="https://zimnovate.co.zw" target="_blank" rel="noopener noreferrer">zimnovate.co.zw</a>
-        </small>
       </footer>
-    </main>
+    </div>
   );
 }
 
@@ -792,7 +1004,6 @@ function initialAuthView(link: { verify: string | null; reset: string | null }):
   return "role";
 }
 
-/** True when the page was opened from an email link, so the auth screen should show. */
 /** Reads the organisation fields from the employer sign-up form. */
 function organisationFromForm(data: FormData) {
   return {
@@ -805,6 +1016,7 @@ function organisationFromForm(data: FormData) {
   };
 }
 
+/** True when the page was opened from an email link, so the auth screen should show. */
 function hasAuthLink(): boolean {
   const link = readAuthLinkToken();
   return Boolean(link.verify || link.reset);
