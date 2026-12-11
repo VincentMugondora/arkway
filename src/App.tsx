@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { apiRequest, errorMessage } from "./lib/api";
+import { ApiError, apiRequest, errorMessage } from "./lib/api";
 import {
   ArrowLeft,
   ArrowRight,
@@ -1311,13 +1311,44 @@ function Auth({
   );
 }
 
+type OnboardingResponse = {
+  user: { fullName: string; email: string; emailVerified: boolean };
+  step: number;
+  completed: boolean;
+  data: Record<string, string | string[]>;
+};
+
 function Onboarding({ go }: { go: (page: Page) => void }) {
   const [step, setStep] = useState(1);
-  const [profileMethod, setProfileMethod] = useState<"upload" | "manual">("upload");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [account, setAccount] = useState<OnboardingResponse["user"] | null>(null);
+  const [data, setData] = useState<Record<string, string | string[]>>({});
+  const text = (key: string) => (typeof data[key] === "string" ? (data[key] as string) : "");
+  const list = (key: string) => (Array.isArray(data[key]) ? (data[key] as string[]) : []);
+  const setField = (key: string, value: string | string[]) =>
+    setData((current) => ({ ...current, [key]: value }));
+  const profileMethod = text("profileMethod") === "manual" ? "manual" : "upload";
+
+  // Load saved progress so people can stop and continue later.
+  useEffect(() => {
+    apiRequest<OnboardingResponse>("/api/onboarding")
+      .then((result) => {
+        setAccount(result.user);
+        setStep(result.step);
+        setData(result.data);
+      })
+      .catch((caught) => {
+        if (caught instanceof ApiError && caught.status === 401) go("auth");
+        else setError(errorMessage(caught));
+      })
+      .finally(() => setLoading(false));
+    // Runs once on mount.
+  }, []);
   const [uploadState, setUploadState] = useState<"idle" | "processing" | "success" | "error">(
     "idle",
   );
-  const [preferences, setPreferences] = useState(["Hybrid", "Full-time"]);
   const steps = [
     ["Account details", "Secure the account you’ll use to manage your career."],
     ["Professional background", "Help Arcway understand your current professional context."],
@@ -1326,15 +1357,62 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
     ["Review your profile", "Check the essentials now, then complete optional sections later."],
   ];
   const [title, desc] = steps[step - 1];
-  const togglePreference = (value: string) =>
-    setPreferences((current) =>
+  const togglePreference = (value: string) => {
+    const current = list("workPreferences");
+    setField(
+      "workPreferences",
       current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
     );
+  };
+
+  // Saves the answers so far and moves to the next step.
+  const continueStep = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await apiRequest("/api/onboarding", { step: Math.min(step + 1, 5), data });
+      setStep(step + 1);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Saves everything and marks onboarding complete. The server checks the required answers.
+  const finish = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await apiRequest("/api/onboarding/complete", { data });
+      go("overview");
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Saves progress at this step, so the person can come back to it.
+  const saveAndLeave = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await apiRequest("/api/onboarding", { step, data });
+      go("overview");
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <main className="onboarding">
       <header>
         <Brand onClick={() => go("landing")} />
-        <button onClick={() => go("overview")}>Save and continue later</button>
+        <button onClick={saveAndLeave} disabled={busy}>
+          Save and continue later
+        </button>
       </header>
       <div className="onboarding-progress">
         <span style={{ width: `${step * 20}%` }} />
@@ -1344,31 +1422,32 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
         <h1>{title}</h1>
         <p>{desc}</p>
 
-        {step === 1 && (
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+        )}
+        {loading && <p className="step-loading">Loading your saved progress…</p>}
+
+        {!loading && step === 1 && (
           <>
             <div className="onboard-fields">
               <label>
                 Full name
-                <input defaultValue="Farai Moyo" autoComplete="name" />
+                <input value={account?.fullName ?? ""} readOnly autoComplete="name" />
               </label>
               <label>
                 Email address
-                <input defaultValue="farai@example.com" type="email" autoComplete="email" />
-              </label>
-              <label>
-                Password
-                <input placeholder="At least 8 characters" type="password" />
-              </label>
-              <label>
-                Confirm password
-                <input placeholder="Repeat your password" type="password" />
+                <input value={account?.email ?? ""} readOnly type="email" autoComplete="email" />
               </label>
             </div>
-            <div className="onboard-state success">
-              <CheckCircle2 size={18} />
+            <div className={account?.emailVerified ? "onboard-state success" : "onboard-state"}>
+              {account?.emailVerified ? <CheckCircle2 size={18} /> : <ShieldCheck size={18} />}
               <span>
-                <b>Email ready for verification</b>
-                Verification email delivery is represented in this prototype only.
+                <b>{account?.emailVerified ? "Email verified" : "Verify your email"}</b>
+                {account?.emailVerified
+                  ? "Your address is confirmed."
+                  : "Open the verification link we sent you. You can keep setting up your profile in the meantime."}
               </span>
             </div>
           </>
