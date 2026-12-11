@@ -189,41 +189,6 @@ function toEmployerJob(job: ApiJob): EmployerJob {
   };
 }
 
-const initialEmployerApplicants: EmployerApplicant[] = [
-  {
-    id: 1,
-    professionalId: 1,
-    jobId: 1,
-    date: "16 Jun 2025",
-    status: "Shortlisted",
-    note: "Strong fintech and end-to-end product experience.",
-  },
-  {
-    id: 2,
-    professionalId: 6,
-    jobId: 1,
-    date: "16 Jun 2025",
-    status: "New",
-    note: "",
-  },
-  {
-    id: 3,
-    professionalId: 2,
-    jobId: 2,
-    date: "15 Jun 2025",
-    status: "Under Review",
-    note: "Strong technical research partnership experience.",
-  },
-  {
-    id: 4,
-    professionalId: 3,
-    jobId: 1,
-    date: "13 Jun 2025",
-    status: "Interview",
-    note: "Portfolio discussion scheduled.",
-  },
-];
-
 const nav: { page: Page; label: string; icon: LucideIcon }[] = [
   { page: "overview", label: "Overview", icon: LayoutDashboard },
   { page: "jobs", label: "Discover jobs", icon: Search },
@@ -4421,37 +4386,70 @@ function EmployerTalentProfile({
   );
 }
 
+const jobCategories = [
+  "Product and UI/UX Design",
+  "Software Development",
+  "Finance and Accounting",
+  "Digital Marketing",
+];
+const jobLevels = ["Entry level", "Mid-level", "Senior", "Leadership"];
+
 function PostJob({
   go,
   publishJob,
+  organisationName,
 }: {
   go: (page: Page) => void;
-  publishJob: (job: EmployerJob) => void;
+  publishJob: (input: Record<string, unknown>) => Promise<void>;
+  organisationName: string;
 }) {
   const [step, setStep] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
-  const [title, setTitle] = useState("Senior Product Designer");
-  const [profession, setProfession] = useState("Product Design");
-  const [deadline, setDeadline] = useState("2025-07-31");
-  const steps = [
-    "Job information",
-    "Description",
-    "Compensation & application",
-    "Review & publish",
-  ];
-  const complete = (status: "Draft" | "Active") => {
-    publishJob({
-      id: Date.now(),
-      title,
-      profession,
-      published: status === "Active" ? "Today" : "Not published",
-      deadline,
-      applicants: 0,
-      status,
-    });
-    if (status === "Active") setPublished(true);
-    else go("employer-jobs");
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState(jobCategories[0]);
+  const [location, setLocation] = useState("");
+  const [employmentType, setEmploymentType] = useState("Full-time");
+  const [workMode, setWorkMode] = useState("Hybrid");
+  const [experienceLevel, setExperienceLevel] = useState("Mid-level");
+  const [description, setDescription] = useState("");
+  const [skills, setSkills] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const steps = ["Job information", "Description", "Deadline", "Review & publish"];
+  const canContinue =
+    step === 1
+      ? title.trim().length > 0 && location.trim().length > 0
+      : step === 2
+        ? description.trim().length > 0
+        : true;
+
+  const publish = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await publishJob({
+        title: title.trim(),
+        category,
+        location: location.trim(),
+        workMode,
+        employmentType,
+        experienceLevel,
+        description: description.trim(),
+        skills: skills
+          .split(",")
+          .map((skill) => skill.trim())
+          .filter(Boolean),
+        deadline: deadline || null,
+      });
+      setPublished(true);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
   };
+
   if (published) {
     return (
       <main className="app-page employer-page">
@@ -4459,10 +4457,7 @@ function PostJob({
           <CheckCircle2 size={42} />
           <span className="auth-kicker">JOB PUBLISHED</span>
           <h1>Your opportunity is live.</h1>
-          <p>
-            {title} has been added to My Job Listings. This is stored only in the current prototype
-            session.
-          </p>
+          <p>{title} is now visible to professionals and listed in My Job Listings.</p>
           <div>
             <Button onClick={() => go("employer-jobs")}>Manage job listings</Button>
             <Button variant="secondary" onClick={() => go("talent")}>
@@ -4473,6 +4468,7 @@ function PostJob({
       </main>
     );
   }
+
   return (
     <main className="app-page employer-page">
       <PageHeader
@@ -4503,28 +4499,28 @@ function PostJob({
             </label>
             <label>
               Profession or category
-              <select value={profession} onChange={(event) => setProfession(event.target.value)}>
-                <option>Product Design</option>
-                <option>UI/UX Design</option>
-                <option>Software Development</option>
-                <option>Digital Marketing</option>
+              <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                {jobCategories.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
               </select>
             </label>
             <label>
               Organisation
-              <input defaultValue="Northstar Digital" />
-            </label>
-            <label>
-              Department
-              <input defaultValue="Product & Design" />
+              <input value={organisationName} readOnly />
             </label>
             <label>
               Job location
-              <input defaultValue="Harare, Zimbabwe" />
+              <input
+                required
+                value={location}
+                placeholder="e.g. Harare, Zimbabwe"
+                onChange={(event) => setLocation(event.target.value)}
+              />
             </label>
             <label>
               Employment type
-              <select>
+              <select value={employmentType} onChange={(event) => setEmploymentType(event.target.value)}>
                 <option>Full-time</option>
                 <option>Part-time</option>
                 <option>Contract</option>
@@ -4533,10 +4529,18 @@ function PostJob({
             </label>
             <label>
               Work arrangement
-              <select>
+              <select value={workMode} onChange={(event) => setWorkMode(event.target.value)}>
                 <option>Hybrid</option>
                 <option>Remote</option>
                 <option>On-site</option>
+              </select>
+            </label>
+            <label>
+              Experience level
+              <select value={experienceLevel} onChange={(event) => setExperienceLevel(event.target.value)}>
+                {jobLevels.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
               </select>
             </label>
           </div>
@@ -4544,68 +4548,32 @@ function PostJob({
         {step === 2 && (
           <div className="job-form-stack">
             <label>
-              Job summary
-              <textarea defaultValue="Lead the design of clear, trusted digital products for customers across Southern Africa." />
-            </label>
-            <label>
-              Responsibilities
+              Job description
               <textarea
-                defaultValue={
-                  "Lead discovery and product design from concept to delivery.\nPartner with research, product and engineering.\nContribute to accessible design systems."
-                }
+                required
+                rows={8}
+                value={description}
+                placeholder="Describe the role, responsibilities and what a successful candidate looks like."
+                onChange={(event) => setDescription(event.target.value)}
               />
             </label>
             <label>
               Required skills
-              <input defaultValue="Product design, UX research, Figma, Prototyping" />
-              <small>Separate skills with commas.</small>
-            </label>
-            <label>
-              Qualifications
-              <textarea defaultValue="Degree or equivalent practical experience. Portfolio demonstrating end-to-end product thinking." />
-            </label>
-            <label>
-              Experience requirements
-              <input defaultValue="4+ years in product or UX design" />
-            </label>
-            <label>
-              Preferred skills
-              <input defaultValue="Fintech, accessibility, facilitation" />
+              <input
+                value={skills}
+                placeholder="Product design, UX research, Figma"
+                onChange={(event) => setSkills(event.target.value)}
+              />
+              <small>Separate skills with commas. Up to 10.</small>
             </label>
           </div>
         )}
         {step === 3 && (
           <div className="job-form-grid">
             <label>
-              Salary minimum
-              <input type="number" placeholder="Optional" />
-            </label>
-            <label>
-              Salary maximum
-              <input type="number" placeholder="Optional" />
-            </label>
-            <label>
               Application deadline
-              <input
-                type="date"
-                value={deadline}
-                onChange={(event) => setDeadline(event.target.value)}
-              />
-            </label>
-            <label>
-              Number of positions
-              <input type="number" defaultValue="1" min="1" />
-            </label>
-            <label>
-              Application method
-              <select>
-                <option>Direct application through Arcway</option>
-                <option>External application website</option>
-              </select>
-            </label>
-            <label className="full">
-              Additional instructions
-              <textarea placeholder="Portfolio, work samples or questions applicants should prepare." />
+              <input type="date" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
+              <small>Leave empty if the role stays open.</small>
             </label>
           </div>
         )}
@@ -4614,40 +4582,48 @@ function PostJob({
             <div>
               <span>JOB TITLE</span>
               <h3>{title}</h3>
-              <p>Northstar Digital · Harare, Zimbabwe · Hybrid · Full-time</p>
+              <p>
+                {organisationName || "Your organisation"} · {location} · {workMode} · {employmentType}
+              </p>
             </div>
             <div>
               <span>PROFESSION</span>
-              <b>{profession}</b>
+              <b>{category}</b>
+            </div>
+            <div>
+              <span>EXPERIENCE</span>
+              <b>{experienceLevel}</b>
             </div>
             <div>
               <span>DEADLINE</span>
-              <b>{deadline}</b>
+              <b>{deadline || "No deadline"}</b>
             </div>
             <div className="notice compact">
-              <ShieldCheck size={17} /> Review all information before publishing. You can pause,
-              edit or close the listing later.
+              <ShieldCheck size={17} /> Review all information before publishing. You can pause or close
+              the listing later.
             </div>
           </div>
+        )}
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
         )}
         <div className="post-job-actions">
           <Button
             variant="quiet"
+            disabled={busy}
             onClick={() => (step > 1 ? setStep(step - 1) : go("employer-jobs"))}
           >
             {step > 1 && <ArrowLeft size={15} />}
             {step > 1 ? "Back" : "Cancel"}
           </Button>
-          <div>
-            {step === 4 && (
-              <Button variant="secondary" onClick={() => complete("Draft")}>
-                Save as draft
-              </Button>
-            )}
-            <Button onClick={() => (step < 4 ? setStep(step + 1) : complete("Active"))}>
-              {step < 4 ? "Continue" : "Publish job"} <ArrowRight size={15} />
-            </Button>
-          </div>
+          <Button
+            disabled={!canContinue || busy}
+            onClick={() => (step < 4 ? setStep(step + 1) : void publish())}
+          >
+            {step < 4 ? "Continue" : busy ? "Publishing…" : "Publish job"} <ArrowRight size={15} />
+          </Button>
         </div>
       </section>
     </main>
@@ -5427,7 +5403,14 @@ export default function App() {
           />
         )}
         {page === "post-job" && (
-          <PostJob go={go} publishJob={(job) => setEmployerJobs((current) => [job, ...current])} />
+          <PostJob
+            go={go}
+            organisationName={account?.organisation?.name ?? ""}
+            publishJob={async (input) => {
+              await apiRequest("/api/employer/jobs", input);
+              await reloadAllJobs();
+            }}
+          />
         )}
         {page === "employer-jobs" && (
           <EmployerJobListings
