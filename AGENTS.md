@@ -37,6 +37,10 @@ This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin con
 
 Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascade layer overrides every layer regardless of specificity. Put global element styles, such as resets and defaults for `body`, headings, `button`, or `input`, inside `@layer base { ... }` so utility classes on those elements still apply. Tailwind's Preflight already applies `box-sizing: border-box`, removes default margins, and sets `font: inherit` on form controls, so do not repeat those rules.
 
+## README
+
+`README.md` is the project's living documentation. Every time code is added, removed, or changed (new pages or components, dependency or script changes, config changes, styling or structure changes), update `README.md` in the same change: the relevant section, the project structure, and a new entry in the Changelog section.
+
 ## Code quality
 
 - Use double quotes for strings containing apostrophes (`"We're here to help"`), or escape them in single-quoted strings. An unescaped apostrophe in a single-quoted string breaks the build.
