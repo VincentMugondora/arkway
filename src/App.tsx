@@ -1,0 +1,4958 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  BookOpen,
+  BriefcaseBusiness,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  CircleUserRound,
+  Clock3,
+  Download,
+  ExternalLink,
+  Eye,
+  FilePenLine,
+  FileText,
+  Gauge,
+  LayoutDashboard,
+  Lightbulb,
+  ListFilter,
+  LockKeyhole,
+  MapPin,
+  Menu,
+  MessageSquareText,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Upload,
+  UserRound,
+  WandSparkles,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+
+type Page =
+  | "landing"
+  | "auth"
+  | "onboarding"
+  | "overview"
+  | "jobs"
+  | "saved"
+  | "job"
+  | "profile"
+  | "cvs"
+  | "editor"
+  | "applications"
+  | "settings"
+  | "employer-overview"
+  | "talent"
+  | "talent-profile"
+  | "employer-jobs"
+  | "post-job"
+  | "employer-applications"
+  | "shortlist"
+  | "messages"
+  | "organisation"
+  | "employer-settings";
+
+type Job = {
+  id: number;
+  title: string;
+  company: string;
+  initials: string;
+  location: string;
+  type: string;
+  mode: string;
+  match: number;
+  posted: string;
+  deadline: string;
+  skills: string[];
+  source: string;
+  external?: boolean;
+  color: string;
+  category: string;
+  level: string;
+  status: "Active" | "Unconfirmed" | "Expired";
+  lastChecked: string;
+};
+
+type Professional = {
+  id: number;
+  name: string;
+  initials: string;
+  headline: string;
+  profession: string;
+  industry: string;
+  summary: string;
+  skills: string[];
+  experience: number;
+  location: string;
+  education: string;
+  availability: string;
+  arrangement: string;
+  completeness: number;
+  portfolio: boolean;
+  color: string;
+};
+
+type EmployerJob = {
+  id: number;
+  title: string;
+  profession: string;
+  published: string;
+  deadline: string;
+  applicants: number;
+  status: "Draft" | "Active" | "Paused" | "Closed";
+};
+
+type EmployerApplicant = {
+  id: number;
+  professionalId: number;
+  jobId: number;
+  date: string;
+  status: "New" | "Under Review" | "Shortlisted" | "Interview" | "Successful" | "Unsuccessful";
+  note: string;
+};
+
+const jobs: Job[] = [
+  {
+    id: 1,
+    title: "Senior Product Designer",
+    company: "Mukuru",
+    initials: "MK",
+    location: "Harare, Zimbabwe",
+    type: "Full-time",
+    mode: "Hybrid",
+    match: 94,
+    posted: "2 days ago",
+    deadline: "28 Jun 2025",
+    skills: ["Figma", "UX research", "Design systems"],
+    source: "Mukuru careers",
+    color: "#EBE9FF",
+    category: "Product and UI/UX Design",
+    level: "Senior",
+    status: "Active",
+    lastChecked: "Today",
+  },
+  {
+    id: 2,
+    title: "UX / UI Designer",
+    company: "Cassava Technologies",
+    initials: "CT",
+    location: "Harare, Zimbabwe",
+    type: "Full-time",
+    mode: "On-site",
+    match: 89,
+    posted: "4 days ago",
+    deadline: "30 Jun 2025",
+    skills: ["Prototyping", "UI design", "Research"],
+    source: "Cassava careers",
+    external: true,
+    color: "#E2F7F0",
+    category: "Product and UI/UX Design",
+    level: "Mid-level",
+    status: "Active",
+    lastChecked: "Today",
+  },
+  {
+    id: 3,
+    title: "Product Designer",
+    company: "Remote",
+    initials: "R",
+    location: "International",
+    type: "Contract",
+    mode: "Remote",
+    match: 84,
+    posted: "Today",
+    deadline: "12 Jul 2025",
+    skills: ["Product strategy", "Figma", "SaaS"],
+    source: "Remote careers",
+    external: true,
+    color: "#E8F0FF",
+    category: "Product and UI/UX Design",
+    level: "Mid-level",
+    status: "Unconfirmed",
+    lastChecked: "Yesterday",
+  },
+  {
+    id: 4,
+    title: "Digital Experience Designer",
+    company: "Old Mutual",
+    initials: "OM",
+    location: "Bulawayo, Zimbabwe",
+    type: "Full-time",
+    mode: "Hybrid",
+    match: 76,
+    posted: "1 week ago",
+    deadline: "4 Jul 2025",
+    skills: ["Customer journeys", "Visual design", "Testing"],
+    source: "Old Mutual careers",
+    color: "#FFF4DE",
+    category: "Product and UI/UX Design",
+    level: "Mid-level",
+    status: "Active",
+    lastChecked: "2 days ago",
+  },
+];
+
+const professionals: Professional[] = [
+  {
+    id: 1,
+    name: "Farai Moyo",
+    initials: "FM",
+    headline: "Product Designer creating trusted financial experiences",
+    profession: "Product Design",
+    industry: "Financial technology",
+    summary:
+      "Product designer with five years of experience turning complex services into clear, inclusive digital products.",
+    skills: ["Product design", "UX research", "Figma", "Design systems"],
+    experience: 5,
+    location: "Harare, Zimbabwe",
+    education: "BSc Information Systems",
+    availability: "Open to opportunities",
+    arrangement: "Hybrid or remote",
+    completeness: 92,
+    portfolio: true,
+    color: "#DFE1FF",
+  },
+  {
+    id: 2,
+    name: "Tariro Ndlovu",
+    initials: "TN",
+    headline: "Senior Software Engineer · React, Node.js and cloud platforms",
+    profession: "Software Development",
+    industry: "Technology",
+    summary:
+      "Full-stack engineer focused on reliable customer platforms and practical engineering leadership.",
+    skills: ["React", "TypeScript", "Node.js", "AWS"],
+    experience: 7,
+    location: "Bulawayo, Zimbabwe",
+    education: "BSc Computer Science",
+    availability: "Available in 2 weeks",
+    arrangement: "Remote",
+    completeness: 88,
+    portfolio: true,
+    color: "#DDF7ED",
+  },
+  {
+    id: 3,
+    name: "Rudo Chikore",
+    initials: "RC",
+    headline: "Digital Marketing Strategist growing mission-led brands",
+    profession: "Digital Marketing",
+    industry: "Consumer services",
+    summary:
+      "Marketing strategist with experience across content, performance campaigns and customer acquisition.",
+    skills: ["Content strategy", "SEO", "Analytics", "Paid media"],
+    experience: 4,
+    location: "Harare, Zimbabwe",
+    education: "BA Marketing",
+    availability: "Open to opportunities",
+    arrangement: "Hybrid",
+    completeness: 84,
+    portfolio: true,
+    color: "#FFF0D9",
+  },
+  {
+    id: 4,
+    name: "Kudzai Dube",
+    initials: "KD",
+    headline: "Finance Analyst supporting better commercial decisions",
+    profession: "Finance and Accounting",
+    industry: "Financial services",
+    summary:
+      "Analyst experienced in reporting, forecasting and translating financial data into actionable insight.",
+    skills: ["Financial modelling", "Excel", "Power BI", "Forecasting"],
+    experience: 3,
+    location: "Mutare, Zimbabwe",
+    education: "BCom Accounting",
+    availability: "Actively looking",
+    arrangement: "On-site or hybrid",
+    completeness: 79,
+    portfolio: false,
+    color: "#E5EEFF",
+  },
+  {
+    id: 5,
+    name: "Nyasha Zhou",
+    initials: "NZ",
+    headline: "People Operations Specialist building healthier teams",
+    profession: "Human Resources",
+    industry: "Professional services",
+    summary:
+      "People operations practitioner experienced in recruitment, employee experience and HR systems.",
+    skills: ["Recruitment", "HR operations", "Onboarding", "Policy"],
+    experience: 6,
+    location: "Harare, Zimbabwe",
+    education: "BSc Human Resources",
+    availability: "Open to conversations",
+    arrangement: "Hybrid",
+    completeness: 90,
+    portfolio: false,
+    color: "#F0E7FF",
+  },
+  {
+    id: 6,
+    name: "Anesu Maposa",
+    initials: "AM",
+    headline: "UI/UX Designer focused on accessible mobile products",
+    profession: "UI/UX Design",
+    industry: "Technology",
+    summary:
+      "Interface designer combining user research, prototyping and accessible visual systems.",
+    skills: ["UI design", "Prototyping", "Accessibility", "User research"],
+    experience: 3,
+    location: "Gweru, Zimbabwe",
+    education: "Diploma in Digital Design",
+    availability: "Available now",
+    arrangement: "Remote or hybrid",
+    completeness: 86,
+    portfolio: true,
+    color: "#FFE8EC",
+  },
+];
+
+const initialEmployerJobs: EmployerJob[] = [
+  {
+    id: 1,
+    title: "Senior Product Designer",
+    profession: "Product Design",
+    published: "14 Jun 2025",
+    deadline: "28 Jun 2025",
+    applicants: 18,
+    status: "Active",
+  },
+  {
+    id: 2,
+    title: "UX Researcher",
+    profession: "UI/UX Design",
+    published: "10 Jun 2025",
+    deadline: "5 Jul 2025",
+    applicants: 11,
+    status: "Active",
+  },
+  {
+    id: 3,
+    title: "Product Design Intern",
+    profession: "Product Design",
+    published: "Not published",
+    deadline: "30 Jul 2025",
+    applicants: 0,
+    status: "Draft",
+  },
+  {
+    id: 4,
+    title: "Design Systems Lead",
+    profession: "Product Design",
+    published: "2 May 2025",
+    deadline: "31 May 2025",
+    applicants: 27,
+    status: "Closed",
+  },
+];
+
+const initialEmployerApplicants: EmployerApplicant[] = [
+  {
+    id: 1,
+    professionalId: 1,
+    jobId: 1,
+    date: "16 Jun 2025",
+    status: "Shortlisted",
+    note: "Strong fintech and end-to-end product experience.",
+  },
+  {
+    id: 2,
+    professionalId: 6,
+    jobId: 1,
+    date: "16 Jun 2025",
+    status: "New",
+    note: "",
+  },
+  {
+    id: 3,
+    professionalId: 2,
+    jobId: 2,
+    date: "15 Jun 2025",
+    status: "Under Review",
+    note: "Strong technical research partnership experience.",
+  },
+  {
+    id: 4,
+    professionalId: 3,
+    jobId: 1,
+    date: "13 Jun 2025",
+    status: "Interview",
+    note: "Portfolio discussion scheduled.",
+  },
+];
+
+const nav: { page: Page; label: string; icon: LucideIcon }[] = [
+  { page: "overview", label: "Overview", icon: LayoutDashboard },
+  { page: "jobs", label: "Discover jobs", icon: Search },
+  { page: "profile", label: "My profile", icon: UserRound },
+  { page: "cvs", label: "My CVs", icon: FileText },
+  { page: "saved", label: "Saved jobs", icon: BookOpen },
+  { page: "applications", label: "Applications", icon: BriefcaseBusiness },
+];
+
+const employerNav: { page: Page; label: string; icon: LucideIcon }[] = [
+  { page: "employer-overview", label: "Overview", icon: LayoutDashboard },
+  { page: "talent", label: "Discover talent", icon: Search },
+  { page: "employer-jobs", label: "My job listings", icon: BriefcaseBusiness },
+  { page: "employer-applications", label: "Applications", icon: FileText },
+  { page: "shortlist", label: "Shortlisted talent", icon: BookOpen },
+  { page: "messages", label: "Messages", icon: MessageSquareText },
+  { page: "organisation", label: "Organisation profile", icon: CircleUserRound },
+];
+
+const Button = ({
+  children,
+  variant = "primary",
+  onClick,
+  className = "",
+  type = "button",
+}: {
+  children: React.ReactNode;
+  variant?: "primary" | "secondary" | "quiet" | "dark";
+  onClick?: () => void;
+  className?: string;
+  type?: "button" | "submit";
+}) => (
+  <button type={type} className={`button button-${variant} ${className}`} onClick={onClick}>
+    {children}
+  </button>
+);
+
+function Brand({ light = false, onClick }: { light?: boolean; onClick?: () => void }) {
+  return (
+    <button
+      className={`brand ${light ? "brand-light" : ""}`}
+      aria-label="Go to home"
+      onClick={onClick}
+    >
+      <span className="brand-mark">
+        <span />
+        <span />
+        <span />
+      </span>
+      <span>Arcway</span>
+    </button>
+  );
+}
+
+function Landing({ go }: { go: (page: Page) => void }) {
+  const [openFaq, setOpenFaq] = useState(0);
+  return (
+    <main className="landing">
+      <nav className="public-nav">
+        <Brand />
+        <div className="public-links">
+          <button onClick={() => go("jobs")}>Explore jobs</button>
+          <a href="#how">How it works</a>
+          <a href="#features">CV builder</a>
+          <button onClick={() => go("auth")}>For employers</button>
+        </div>
+        <div className="nav-actions">
+          <Button variant="quiet" onClick={() => go("auth")}>
+            Sign in
+          </Button>
+          <Button onClick={() => go("auth")}>
+            Get started <ArrowRight size={16} />
+          </Button>
+        </div>
+      </nav>
+
+      <section className="hero">
+        <div className="hero-copy">
+          <span className="eyebrow">
+            <Sparkles size={14} /> Your career, clearly connected
+          </span>
+          <h1>
+            Your skills deserve the <em>right opportunities.</em>
+          </h1>
+          <p>
+            Build your professional profile, create standout CVs and discover career opportunities
+            that match your abilities. Everything you need to move forward.
+          </p>
+          <div className="hero-actions">
+            <Button onClick={() => go("auth")}>
+              Create your profile <ArrowRight size={17} />
+            </Button>
+            <Button variant="secondary" onClick={() => go("jobs")}>
+              Explore opportunities
+            </Button>
+          </div>
+          <div className="trust-row">
+            <ShieldCheck size={18} />
+            <span>Private by default</span>
+            <span className="dot" />
+            <span>You approve every AI suggestion</span>
+          </div>
+        </div>
+        <div className="hero-board" aria-label="Product dashboard preview">
+          <div className="preview-top">
+            <div>
+              <small>Good morning,</small>
+              <strong>Farai.</strong>
+            </div>
+            <div className="preview-avatar">FM</div>
+          </div>
+          <div className="preview-grid">
+            <div className="preview-profile">
+              <span className="mini-label">PROFILE STRENGTH</span>
+              <div className="score-ring">
+                <strong>82</strong>
+                <span>%</span>
+              </div>
+              <h3>Looking strong</h3>
+              <p>Add two recent projects to stand out.</p>
+              <div className="progress">
+                <span style={{ width: "82%" }} />
+              </div>
+            </div>
+            <div className="preview-jobs">
+              <div className="card-title">
+                <span>Top matches</span>
+                <small>View all</small>
+              </div>
+              {jobs.slice(0, 2).map((job) => (
+                <div className="preview-job" key={job.id}>
+                  <span className="company-logo" style={{ background: job.color }}>
+                    {job.initials}
+                  </span>
+                  <div>
+                    <strong>{job.title}</strong>
+                    <small>
+                      {job.company} · {job.mode}
+                    </small>
+                  </div>
+                  <span className="match">{job.match}%</span>
+                </div>
+              ))}
+            </div>
+            <div className="preview-cv">
+              <FileText size={24} />
+              <div>
+                <small>RECENT CV</small>
+                <strong>Product Designer</strong>
+              </div>
+              <span>Updated today</span>
+            </div>
+            <div className="preview-track">
+              <small>APPLICATIONS</small>
+              <strong>4</strong>
+              <span>2 moving forward</span>
+            </div>
+          </div>
+          <div className="float-note">
+            <CheckCircle2 size={18} />
+            <span>
+              <strong>CV saved</strong>Your changes are up to date
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="promise-strip">
+        <div className="promise-inner">
+          <article>
+            <span>01</span>
+            <div>
+              <h3>Know where you stand</h3>
+              <p>See what strengthens your profile and what to improve next.</p>
+            </div>
+          </article>
+          <article>
+            <span>02</span>
+            <div>
+              <h3>Understand every match</h3>
+              <p>Clear reasons explain why each opportunity is relevant.</p>
+            </div>
+          </article>
+          <article>
+            <span>03</span>
+            <div>
+              <h3>Stay in control</h3>
+              <p>You review every suggestion before it changes your CV.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="section" id="features">
+        <div className="section-heading">
+          <span className="eyebrow">ONE PROFESSIONAL HOME</span>
+          <h2>
+            Everything works better when it works <em>together.</em>
+          </h2>
+          <p>
+            Your profile becomes the trusted source behind every CV, recommendation and application.
+          </p>
+        </div>
+        <div className="benefit-grid">
+          <article className="benefit feature-profile">
+            <div className="feature-icon">
+              <UserRound />
+            </div>
+            <h3>Build your professional identity</h3>
+            <p>
+              Capture your experience, strengths and ambitions once. Keep it current as your career
+              grows.
+            </p>
+            <div className="identity-card">
+              <div className="identity-avatar">FM</div>
+              <div>
+                <strong>Farai Moyo</strong>
+                <span>Product Designer · Harare</span>
+              </div>
+              <span className="complete">
+                <Check size={12} /> 82%
+              </span>
+            </div>
+          </article>
+          <article className="benefit feature-cv">
+            <div className="feature-icon">
+              <WandSparkles />
+            </div>
+            <h3>Create CVs with clarity</h3>
+            <p>
+              Turn verified profile information into polished CVs, with writing guidance you
+              control.
+            </p>
+            <div className="document-stack">
+              <div />
+              <div />
+              <div className="doc-front">
+                <span />
+                <h4>FARAI MOYO</h4>
+                <small>PRODUCT DESIGNER</small>
+                <i />
+                <i />
+                <i />
+              </div>
+            </div>
+          </article>
+          <article className="benefit feature-match">
+            <div className="feature-icon">
+              <Target />
+            </div>
+            <h3>Discover work that fits</h3>
+            <p>See why an opportunity matches your skills, experience and preferences.</p>
+            <div className="match-visual">
+              <div className="match-number">
+                94<small>% MATCH</small>
+              </div>
+              <div>
+                <span>
+                  <Check size={13} /> Figma
+                </span>
+                <span>
+                  <Check size={13} /> UX research
+                </span>
+                <span>
+                  <Check size={13} /> 4+ years
+                </span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="how-section" id="how">
+        <div className="how-intro">
+          <span className="eyebrow">HOW IT WORKS</span>
+          <h2>From who you are to where you’re going.</h2>
+          <p>A connected journey designed to make every next step feel more intentional.</p>
+        </div>
+        <div className="steps">
+          {[
+            [
+              "01",
+              "Create your profile",
+              "Tell us about your experience, skills and goals—or start with an existing CV.",
+            ],
+            [
+              "02",
+              "Prepare your story",
+              "Create a strong CV and adapt it for specific roles without changing your source profile.",
+            ],
+            [
+              "03",
+              "Find the right fit",
+              "Explore personalised opportunities and understand what makes each one relevant.",
+            ],
+            [
+              "04",
+              "Move with confidence",
+              "Apply through verified routes and keep every application organised.",
+            ],
+          ].map((s) => (
+            <article key={s[0]}>
+              <span>{s[0]}</span>
+              <h3>{s[1]}</h3>
+              <p>{s[2]}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section faq-section">
+        <div>
+          <span className="eyebrow">QUESTIONS, ANSWERED</span>
+          <h2>Built for your next move.</h2>
+          <p>
+            Arcway is currently a product prototype. Connected services will be introduced
+            transparently.
+          </p>
+        </div>
+        <div className="faq-list">
+          {[
+            [
+              "Does Arcway change my CV automatically?",
+              "No. Suggestions are always presented for your review, and nothing is added without your approval.",
+            ],
+            [
+              "Are my profile and CVs private?",
+              "Yes. Your information is private by default, with clear controls for future employer visibility.",
+            ],
+            [
+              "Can I explore roles outside my profession?",
+              "Absolutely. Recommendations are personalised, but the full opportunity directory stays open to you.",
+            ],
+          ].map((faq, i) => (
+            <button
+              className={`faq ${openFaq === i ? "open" : ""}`}
+              key={faq[0]}
+              onClick={() => setOpenFaq(i)}
+            >
+              <span>
+                <strong>{faq[0]}</strong>
+                {openFaq === i && <p>{faq[1]}</p>}
+              </span>
+              <Plus size={20} />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="final-cta">
+        <span className="eyebrow light">YOUR NEXT CHAPTER</span>
+        <h2>Put your professional story to work.</h2>
+        <p>Start with your profile. Build with confidence. Discover what comes next.</p>
+        <Button variant="dark" onClick={() => go("auth")}>
+          Create your profile <ArrowRight size={17} />
+        </Button>
+      </section>
+
+      <footer id="footer">
+        <Brand light />
+        <p>A clearer path from professional identity to opportunity.</p>
+        <div>
+          <button>Privacy</button>
+          <button>Terms</button>
+          <button>Accessibility</button>
+          <button>Contact</button>
+        </div>
+        <small>© 2025 Arcway. Prototype experience.</small>
+        <small>
+          Designed by Munyaradzi Mamu · Developed by Vincent Mugondora (
+          <a href="https://vincentmugondora.com" target="_blank" rel="noopener noreferrer">vincentmugondora.com</a>
+          ) · <a href="https://zimnovate.co.zw" target="_blank" rel="noopener noreferrer">zimnovate.co.zw</a>
+        </small>
+      </footer>
+    </main>
+  );
+}
+
+function Auth({
+  go,
+  setAccountRole,
+}: {
+  go: (page: Page) => void;
+  setAccountRole: (role: "professional" | "employer") => void;
+}) {
+  const [view, setView] = useState<"role" | "register" | "login" | "forgot" | "verify">("role");
+  const [role, setRole] = useState<"professional" | "employer">("professional");
+  const chooseRole = (nextRole: "professional" | "employer") => {
+    setRole(nextRole);
+    setView("register");
+  };
+  const enterWorkspace = () => {
+    setAccountRole(role);
+    go(role === "professional" ? "onboarding" : "employer-overview");
+  };
+  return (
+    <main className="auth-page">
+      <header className="auth-topbar">
+        <Brand onClick={() => go("landing")} />
+        <button className="close-auth" onClick={() => go("landing")}>
+          <X size={20} />
+          <span>Back to home</span>
+        </button>
+      </header>
+
+      <section className="auth-shell">
+        <aside className="auth-brand-panel">
+          <div className="auth-story-copy">
+            <span className="auth-story-kicker">
+              <Sparkles size={14} />
+              ONE PLATFORM · TWO PATHS
+            </span>
+            <h1>
+              Find opportunities.
+              <br />
+              Discover <em>talent.</em>
+            </h1>
+            <p>
+              A professional platform connecting people with opportunities and employers with the
+              talent they need.
+            </p>
+          </div>
+
+          <div className="auth-journey" aria-hidden="true">
+            <div className="auth-journey-step complete">
+              <span>
+                <Check size={15} />
+              </span>
+              <div>
+                <strong>Build your profile</strong>
+                <small>Professionals shape their identity</small>
+              </div>
+            </div>
+            <div className="auth-journey-line" />
+            <div className="auth-journey-step">
+              <span>02</span>
+              <div>
+                <strong>Discover the right fit</strong>
+                <small>Search opportunities or talent</small>
+              </div>
+            </div>
+            <div className="auth-journey-line" />
+            <div className="auth-journey-step">
+              <span>03</span>
+              <div>
+                <strong>Move forward together</strong>
+                <small>Apply, hire and stay connected</small>
+              </div>
+            </div>
+          </div>
+
+          <div className="auth-trust">
+            <LockKeyhole size={15} />
+            <span>Privacy and access remain clear for both account types.</span>
+          </div>
+        </aside>
+
+        <section className="auth-form-panel">
+          {view === "role" && (
+            <div className="role-selection">
+              <span className="auth-kicker">WELCOME TO ARCWAY</span>
+              <h2>How will you use Arcway?</h2>
+              <p>Choose a path to create the right workspace for you.</p>
+              <button className="role-card" onClick={() => chooseRole("professional")}>
+                <span>
+                  <UserRound size={21} />
+                </span>
+                <div>
+                  <b>I am a Professional</b>
+                  <small>Build my profile, manage CVs, discover jobs and track applications.</small>
+                </div>
+                <ArrowRight size={17} />
+              </button>
+              <button className="role-card" onClick={() => chooseRole("employer")}>
+                <span>
+                  <BriefcaseBusiness size={21} />
+                </span>
+                <div>
+                  <b>I am an Employer</b>
+                  <small>Discover talent, publish opportunities and manage applicants.</small>
+                </div>
+                <ArrowRight size={17} />
+              </button>
+              <div className="auth-switch">
+                Already have an account?
+                <button onClick={() => setView("login")}>Sign in</button>
+              </div>
+            </div>
+          )}
+
+          {(view === "register" || view === "login") && (
+            <>
+              <div className="auth-mode-tabs" role="tablist" aria-label="Account access">
+                <button
+                  className={view === "register" ? "active" : ""}
+                  onClick={() => setView("register")}
+                >
+                  Create account
+                </button>
+                <button
+                  className={view === "login" ? "active" : ""}
+                  onClick={() => setView("login")}
+                >
+                  Sign in
+                </button>
+              </div>
+              <form
+                className="auth-account-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (view === "register") setView("verify");
+                  else enterWorkspace();
+                }}
+              >
+                <span className="auth-kicker">
+                  {view === "register"
+                    ? role === "professional"
+                      ? "PROFESSIONAL ACCOUNT"
+                      : "EMPLOYER ACCOUNT"
+                    : "WELCOME BACK"}
+                </span>
+                <h2>
+                  {view === "register"
+                    ? role === "professional"
+                      ? "Build your professional home."
+                      : "Create your employer workspace."
+                    : "Sign in to Arcway."}
+                </h2>
+                <p>
+                  {view === "register"
+                    ? role === "professional"
+                      ? "Create your profile, CVs and opportunity workspace."
+                      : "Set up your organisation and start discovering talent."
+                    : "Choose your account type, then continue where you left off."}
+                </p>
+                {view === "login" && (
+                  <div className="account-type-choice">
+                    {(["professional", "employer"] as const).map((item) => (
+                      <button
+                        type="button"
+                        key={item}
+                        className={role === item ? "active" : ""}
+                        onClick={() => setRole(item)}
+                      >
+                        {item === "professional" ? (
+                          <UserRound size={15} />
+                        ) : (
+                          <BriefcaseBusiness size={15} />
+                        )}
+                        {item === "professional" ? "Professional" : "Employer"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {view === "register" && (
+                  <label>
+                    Full name
+                    <input required autoComplete="name" placeholder="e.g. Farai Moyo" />
+                  </label>
+                )}
+                <label>
+                  {role === "employer" ? "Work email" : "Email address"}
+                  <input required type="email" autoComplete="email" placeholder="you@example.com" />
+                </label>
+                <label>
+                  <span className="auth-password-label">
+                    Password
+                    {view === "login" && (
+                      <button type="button" onClick={() => setView("forgot")}>
+                        Forgot password?
+                      </button>
+                    )}
+                  </span>
+                  <input
+                    required
+                    type="password"
+                    minLength={8}
+                    placeholder="At least 8 characters"
+                  />
+                </label>
+                {view === "register" && role === "employer" && (
+                  <div className="employer-register-grid">
+                    <label>
+                      Organisation name
+                      <input required placeholder="Company or organisation" />
+                    </label>
+                    <label>
+                      Industry
+                      <select required>
+                        <option>Technology</option>
+                        <option>Financial services</option>
+                        <option>Professional services</option>
+                        <option>Education</option>
+                      </select>
+                    </label>
+                    <label>
+                      Organisation size
+                      <select>
+                        <option>1–10 people</option>
+                        <option>11–50 people</option>
+                        <option>51–200 people</option>
+                        <option>201+ people</option>
+                      </select>
+                    </label>
+                    <label>
+                      Location
+                      <input required placeholder="Harare, Zimbabwe" />
+                    </label>
+                    <label>
+                      Website <small>Optional</small>
+                      <input placeholder="https://company.example" />
+                    </label>
+                    <label>
+                      Account type
+                      <select>
+                        <option>Company hiring team</option>
+                        <option>Recruitment agency</option>
+                        <option>Independent recruiter</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
+                <Button type="submit" className="auth-submit">
+                  {view === "register" ? "Create account" : "Sign in"} <ArrowRight size={17} />
+                </Button>
+                <div className="form-note">
+                  <ShieldCheck size={16} /> Prototype only — no account or email is transmitted.
+                </div>
+                <button type="button" className="auth-back-role" onClick={() => setView("role")}>
+                  <ArrowLeft size={14} /> Change account type
+                </button>
+              </form>
+            </>
+          )}
+
+          {view === "forgot" && (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                setView("login");
+              }}
+            >
+              <span className="auth-kicker">PASSWORD RECOVERY</span>
+              <h2>Reset your password.</h2>
+              <p>Enter your account email. This prototype will return you to sign in.</p>
+              <label>
+                Email address
+                <input required type="email" placeholder="you@example.com" />
+              </label>
+              <Button type="submit" className="auth-submit">
+                Continue <ArrowRight size={17} />
+              </Button>
+              <button type="button" className="auth-back-role" onClick={() => setView("login")}>
+                <ArrowLeft size={14} /> Back to sign in
+              </button>
+            </form>
+          )}
+
+          {view === "verify" && (
+            <div className="verification-state">
+              <span>
+                <CheckCircle2 size={25} />
+              </span>
+              <span className="auth-kicker">EMAIL VERIFICATION</span>
+              <h2>Check your inbox.</h2>
+              <p>
+                Email delivery is not connected in this prototype. Continue to preview your account
+                setup.
+              </p>
+              <Button onClick={enterWorkspace}>
+                Continue to account setup <ArrowRight size={17} />
+              </Button>
+              <button onClick={() => setView("register")}>Edit registration details</button>
+            </div>
+          )}
+        </section>
+      </section>
+    </main>
+  );
+}
+
+function Onboarding({ go }: { go: (page: Page) => void }) {
+  const [step, setStep] = useState(1);
+  const [profileMethod, setProfileMethod] = useState<"upload" | "manual">("upload");
+  const [uploadState, setUploadState] = useState<"idle" | "processing" | "success" | "error">(
+    "idle",
+  );
+  const [preferences, setPreferences] = useState(["Hybrid", "Full-time"]);
+  const steps = [
+    ["Account details", "Secure the account you’ll use to manage your career."],
+    ["Professional background", "Help Arcway understand your current professional context."],
+    ["Professional information", "Start from an existing CV or build your profile manually."],
+    ["Career preferences", "Choose what you want to see. You can change this at any time."],
+    ["Review your profile", "Check the essentials now, then complete optional sections later."],
+  ];
+  const [title, desc] = steps[step - 1];
+  const togglePreference = (value: string) =>
+    setPreferences((current) =>
+      current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
+    );
+  return (
+    <main className="onboarding">
+      <header>
+        <Brand onClick={() => go("landing")} />
+        <button onClick={() => go("overview")}>Save and continue later</button>
+      </header>
+      <div className="onboarding-progress">
+        <span style={{ width: `${step * 20}%` }} />
+      </div>
+      <section>
+        <div className="step-count">STEP {step} OF 5</div>
+        <h1>{title}</h1>
+        <p>{desc}</p>
+
+        {step === 1 && (
+          <>
+            <div className="onboard-fields">
+              <label>
+                Full name
+                <input defaultValue="Farai Moyo" autoComplete="name" />
+              </label>
+              <label>
+                Email address
+                <input defaultValue="farai@example.com" type="email" autoComplete="email" />
+              </label>
+              <label>
+                Password
+                <input placeholder="At least 8 characters" type="password" />
+              </label>
+              <label>
+                Confirm password
+                <input placeholder="Repeat your password" type="password" />
+              </label>
+            </div>
+            <div className="onboard-state success">
+              <CheckCircle2 size={18} />
+              <span>
+                <b>Email ready for verification</b>
+                Verification email delivery is represented in this prototype only.
+              </span>
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <div className="onboard-fields">
+            <label>
+              Current profession
+              <input defaultValue="Product Designer" />
+            </label>
+            <label>
+              Industry
+              <select defaultValue="Financial technology">
+                <option>Financial technology</option>
+                <option>Technology</option>
+                <option>Professional services</option>
+                <option>Education</option>
+              </select>
+            </label>
+            <label>
+              Experience level
+              <select defaultValue="Mid-level">
+                <option>Entry level</option>
+                <option>Mid-level</option>
+                <option>Senior</option>
+                <option>Leadership</option>
+              </select>
+            </label>
+            <label>
+              Current location
+              <input defaultValue="Harare, Zimbabwe" />
+            </label>
+            <label>
+              Education level
+              <select defaultValue="Bachelor's degree">
+                <option>Secondary school</option>
+                <option>Certificate or diploma</option>
+                <option>Bachelor&apos;s degree</option>
+                <option>Postgraduate degree</option>
+              </select>
+            </label>
+          </div>
+        )}
+
+        {step === 3 && (
+          <>
+            <div className="choice-grid">
+              <button
+                className={profileMethod === "upload" ? "choice-card selected" : "choice-card"}
+                onClick={() => setProfileMethod("upload")}
+              >
+                <Upload size={21} />
+                <strong>Upload an existing CV</strong>
+                <small>Use a PDF or DOCX to prefill your professional profile.</small>
+                <span>{profileMethod === "upload" ? "Selected" : "Choose upload"}</span>
+              </button>
+              <button
+                className={profileMethod === "manual" ? "choice-card selected" : "choice-card"}
+                onClick={() => setProfileMethod("manual")}
+              >
+                <FilePenLine size={21} />
+                <strong>Build my profile manually</strong>
+                <small>Add experience, education and skills one section at a time.</small>
+                <span>{profileMethod === "manual" ? "Selected" : "Choose manual"}</span>
+              </button>
+            </div>
+            {profileMethod === "upload" && (
+              <label className={`upload-zone ${uploadState}`}>
+                <Upload size={24} />
+                <strong>
+                  {uploadState === "processing"
+                    ? "Reading your document…"
+                    : uploadState === "success"
+                      ? "Information extracted"
+                      : "Choose a CV to upload"}
+                </strong>
+                <small>PDF or DOCX · Maximum 5 MB</small>
+                {uploadState === "processing" && (
+                  <span className="upload-progress">
+                    <i />
+                  </span>
+                )}
+                {uploadState === "success" && (
+                  <span className="upload-review">
+                    Review extracted information before it is added to your profile.
+                  </span>
+                )}
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 5 * 1024 * 1024) {
+                      setUploadState("error");
+                      return;
+                    }
+                    setUploadState("processing");
+                    window.setTimeout(() => setUploadState("success"), 900);
+                  }}
+                />
+              </label>
+            )}
+            {uploadState === "error" && (
+              <div className="onboard-state error">
+                <X size={18} /> Please choose a PDF or DOCX smaller than 5 MB.
+              </div>
+            )}
+            {profileMethod === "manual" && (
+              <div className="onboard-state">
+                <FileText size={18} />
+                You’ll add profile sections after choosing Continue.
+              </div>
+            )}
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <div className="onboard-fields">
+              <label>
+                Desired job titles
+                <input defaultValue="Product Designer, UX Designer" />
+              </label>
+              <label>
+                Preferred industries
+                <select defaultValue="Technology and fintech">
+                  <option>Technology and fintech</option>
+                  <option>Professional services</option>
+                  <option>Education</option>
+                  <option>Any industry</option>
+                </select>
+              </label>
+              <label>
+                Preferred locations
+                <input defaultValue="Harare, Remote" />
+              </label>
+              <label>
+                Preferred experience level
+                <select defaultValue="Mid-level and senior">
+                  <option>Entry level</option>
+                  <option>Mid-level and senior</option>
+                  <option>Leadership</option>
+                </select>
+              </label>
+            </div>
+            <div className="preference-group">
+              <span>Work arrangement and employment type</span>
+              <div>
+                {["Remote", "Hybrid", "On-site", "Full-time", "Part-time", "Contract"].map(
+                  (item) => (
+                    <button
+                      key={item}
+                      className={preferences.includes(item) ? "selected" : ""}
+                      onClick={() => togglePreference(item)}
+                    >
+                      {preferences.includes(item) && <Check size={13} />}
+                      {item}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+          </>
+        )}
+
+        {step === 5 && (
+          <div className="review-list">
+            {[
+              ["Account", "Farai Moyo · farai@example.com"],
+              ["Background", "Product Designer · Mid-level · Harare"],
+              [
+                "Professional information",
+                profileMethod === "upload" ? "CV information ready to review" : "Complete manually",
+              ],
+              ["Preferences", preferences.join(" · ")],
+            ].map(([label, value], index) => (
+              <article key={label}>
+                <span>
+                  <b>{label}</b>
+                  <small>{value}</small>
+                </span>
+                <button onClick={() => setStep(Math.min(index + 1, 4))}>Edit</button>
+              </article>
+            ))}
+            <div className="onboard-state">
+              <Lightbulb size={18} />
+              Optional sections such as certifications, projects and languages can be completed
+              later from your profile.
+            </div>
+          </div>
+        )}
+
+        <div className="onboard-actions">
+          <Button variant="quiet" onClick={() => step > 1 && setStep(step - 1)}>
+            {step > 1 && (
+              <>
+                <ArrowLeft size={16} /> Back
+              </>
+            )}
+          </Button>
+          <Button onClick={() => (step < 5 ? setStep(step + 1) : go("overview"))}>
+            {step < 5 ? "Continue" : "Go to dashboard"} <ArrowRight size={16} />
+          </Button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function AppShell({
+  page,
+  go,
+  savedCount,
+  children,
+}: {
+  page: Page;
+  go: (page: Page) => void;
+  savedCount: number;
+  children: React.ReactNode;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [readNotifications, setReadNotifications] = useState<number[]>([]);
+  const notifications = [
+    {
+      id: 1,
+      title: "New 94% job match",
+      copy: "Senior Product Designer at Mukuru matches your product and research experience.",
+      time: "12 min ago",
+      page: "job" as Page,
+    },
+    {
+      id: 2,
+      title: "Application moved to interview",
+      copy: "Your Mukuru application has a new employer-reported status.",
+      time: "Today",
+      page: "applications" as Page,
+    },
+    {
+      id: 3,
+      title: "Saved job deadline approaching",
+      copy: "UX / UI Designer closes in 4 days.",
+      time: "Yesterday",
+      page: "saved" as Page,
+    },
+  ];
+  const unread = notifications.filter((item) => !readNotifications.includes(item.id)).length;
+  return (
+    <div className="app-shell">
+      <aside className={menu ? "sidebar open" : "sidebar"}>
+        <div className="side-head">
+          <Brand onClick={() => go("overview")} />
+          <button onClick={() => setMenu(false)}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="profile-mini">
+          <div className="avatar">FM</div>
+          <div>
+            <strong>Farai Moyo</strong>
+            <span>Product Designer</span>
+          </div>
+          <MoreHorizontal size={18} />
+        </div>
+        <nav>
+          <span className="nav-label">WORKSPACE</span>
+          {nav.map((item) => {
+            const Icon = item.icon;
+            const active = page === item.page;
+            return (
+              <button
+                key={item.label}
+                className={active ? "active" : ""}
+                onClick={() => {
+                  go(item.page);
+                  setMenu(false);
+                }}
+              >
+                <Icon size={19} />
+                <span>{item.label}</span>
+                {item.label === "Saved jobs" && <b>{savedCount}</b>}
+              </button>
+            );
+          })}
+          <span className="nav-label lower">ACCOUNT</span>
+          <button className={page === "settings" ? "active" : ""} onClick={() => go("settings")}>
+            <Settings size={19} />
+            <span>Settings</span>
+          </button>
+        </nav>
+        <div className="side-progress">
+          <div>
+            <span>PROFILE COMPLETION</span>
+            <strong>82%</strong>
+          </div>
+          <div className="progress">
+            <span style={{ width: "82%" }} />
+          </div>
+          <button onClick={() => go("profile")}>
+            Complete your profile <ArrowRight size={14} />
+          </button>
+        </div>
+      </aside>
+      <div className="app-area">
+        <header className="app-topbar">
+          <button className="menu-button" onClick={() => setMenu(true)}>
+            <Menu size={21} />
+          </button>
+          <div className="top-search">
+            <Search size={18} />
+            <input
+              placeholder="Search jobs, CVs and more"
+              onKeyDown={(event) => event.key === "Enter" && go("jobs")}
+            />
+          </div>
+          <div className="top-actions">
+            <button
+              aria-label={`${unread} unread notifications`}
+              onClick={() => setNotificationsOpen(!notificationsOpen)}
+            >
+              <Bell size={19} />
+              {unread > 0 && <i />}
+            </button>
+            <button
+              className="avatar small"
+              aria-label="Open profile"
+              onClick={() => go("profile")}
+            >
+              FM
+            </button>
+          </div>
+          {notificationsOpen && (
+            <section className="notification-panel">
+              <div>
+                <span>
+                  <b>Notifications</b>
+                  <small>{unread ? `${unread} unread` : "You’re all caught up"}</small>
+                </span>
+                <button onClick={() => setReadNotifications(notifications.map((item) => item.id))}>
+                  Mark all read
+                </button>
+              </div>
+              {notifications.map((item) => (
+                <button
+                  className={readNotifications.includes(item.id) ? "read" : ""}
+                  key={item.id}
+                  onClick={() => {
+                    setReadNotifications((current) =>
+                      current.includes(item.id) ? current : [...current, item.id],
+                    );
+                    setNotificationsOpen(false);
+                    go(item.page);
+                  }}
+                >
+                  <span />
+                  <div>
+                    <b>{item.title}</b>
+                    <p>{item.copy}</p>
+                    <small>{item.time}</small>
+                  </div>
+                </button>
+              ))}
+            </section>
+          )}
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function PageHeader({
+  eyebrow,
+  title,
+  copy,
+  action,
+}: {
+  eyebrow: string;
+  title: string;
+  copy: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <header className="page-header">
+      <div>
+        <span>{eyebrow}</span>
+        <h1>{title}</h1>
+        <p>{copy}</p>
+      </div>
+      {action}
+    </header>
+  );
+}
+
+function JobRow({
+  job,
+  openJob,
+  saved,
+  toggleSave,
+}: {
+  job: Job;
+  openJob: (id: number) => void;
+  saved: boolean;
+  toggleSave: () => void;
+}) {
+  return (
+    <article className="job-row" onClick={() => openJob(job.id)}>
+      <span className="company-logo large" style={{ background: job.color }}>
+        {job.initials}
+      </span>
+      <div className="job-main">
+        <div>
+          <h3>{job.title}</h3>
+          <p>{job.company}</p>
+        </div>
+        <div className="job-meta">
+          <span>
+            <MapPin size={14} />
+            {job.location}
+          </span>
+          <span>
+            <BriefcaseBusiness size={14} />
+            {job.type}
+          </span>
+          <span>{job.mode}</span>
+        </div>
+        <div className="skill-row">
+          {job.skills.map((s) => (
+            <span key={s}>{s}</span>
+          ))}
+        </div>
+      </div>
+      <div className="job-side">
+        <button
+          className={saved ? "save saved" : "save"}
+          aria-label="Save job"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleSave();
+          }}
+        >
+          <BookOpen size={18} />
+        </button>
+        <span className="match strong">{job.match}% match</span>
+        <small>{job.posted}</small>
+        <small className={`vacancy-status ${job.status.toLowerCase()}`}>{job.status}</small>
+      </div>
+    </article>
+  );
+}
+
+function Overview({
+  go,
+  openJob,
+  savedCount,
+}: {
+  go: (page: Page) => void;
+  openJob: (id: number) => void;
+  savedCount: number;
+}) {
+  return (
+    <main className="app-page">
+      <PageHeader
+        eyebrow="MONDAY, 16 JUNE"
+        title="Good morning, Farai."
+        copy="Here’s what’s moving your career forward today."
+        action={
+          <Button onClick={() => go("jobs")}>
+            Discover jobs <ArrowRight size={16} />
+          </Button>
+        }
+      />
+      <section className="stat-grid">
+        {[
+          [Gauge, "Profile strength", "82%", "Add recent projects", "mint"],
+          [Target, "Recommended", "12", "4 new this week", "indigo"],
+          [BookOpen, "Saved jobs", String(savedCount), "1 deadline soon", "blue"],
+          [BriefcaseBusiness, "Applications", "4", "2 moving forward", "amber"],
+        ].map(([Icon, label, value, sub, color]) => (
+          <article className="stat-card" key={String(label)}>
+            <div className={`stat-icon ${color}`}>
+              <Icon size={19} />
+            </div>
+            <span>{label as string}</span>
+            <strong>{value as string}</strong>
+            <small>{sub as string}</small>
+          </article>
+        ))}
+      </section>
+      <section className="next-steps panel">
+        <div className="panel-heading">
+          <div>
+            <span>YOUR NEXT STEPS</span>
+            <h2>Keep your momentum going</h2>
+          </div>
+          <small>Based on your recent activity</small>
+        </div>
+        <div>
+          {[
+            [
+              UserRound,
+              "Add a portfolio link",
+              "Strengthen your profile for design roles",
+              "profile",
+            ],
+            [Target, "Review your strongest match", "Mukuru · 94% profile alignment", "job"],
+            [FilePenLine, "Refresh your general CV", "Last updated 13 days ago", "cvs"],
+            [Clock3, "Prepare for your interview", "Mukuru · Interview stage", "applications"],
+          ].map(([Icon, title, copy, destination]) => (
+            <button
+              key={String(title)}
+              onClick={() => (destination === "job" ? openJob(1) : go(destination as Page))}
+            >
+              <span>
+                <Icon size={17} />
+              </span>
+              <div>
+                <b>{String(title)}</b>
+                <small>{String(copy)}</small>
+              </div>
+              <ArrowRight size={15} />
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="dashboard-grid">
+        <div className="dashboard-jobs panel">
+          <div className="panel-heading">
+            <div>
+              <span>FOR YOU</span>
+              <h2>Opportunities worth exploring</h2>
+            </div>
+            <button onClick={() => go("jobs")}>
+              View all <ArrowRight size={15} />
+            </button>
+          </div>
+          {jobs.slice(0, 3).map((job) => (
+            <button className="dash-job" key={job.id} onClick={() => openJob(job.id)}>
+              <span className="company-logo" style={{ background: job.color }}>
+                {job.initials}
+              </span>
+              <span className="dash-job-copy">
+                <strong>{job.title}</strong>
+                <small>
+                  {job.company} · {job.location}
+                </small>
+                <i>{job.skills.slice(0, 2).join(" · ")}</i>
+              </span>
+              <span className="match strong">{job.match}%</span>
+              <ArrowRight className="row-arrow" size={17} />
+            </button>
+          ))}
+        </div>
+        <div className="profile-panel panel">
+          <div className="panel-heading">
+            <div>
+              <span>YOUR PROFILE</span>
+              <h2>Strong foundations</h2>
+            </div>
+            <div className="small-ring">82%</div>
+          </div>
+          <p>Two focused updates can make your recommendations and CVs even stronger.</p>
+          <button onClick={() => go("profile")}>
+            <span>
+              <Lightbulb size={17} />
+              <b>Add recent project outcomes</b>
+            </span>
+            <ArrowRight size={15} />
+          </button>
+          <button onClick={() => go("profile")}>
+            <span>
+              <Plus size={17} />
+              <b>Add a certification</b>
+            </span>
+            <ArrowRight size={15} />
+          </button>
+        </div>
+        <div className="cv-panel panel">
+          <div className="panel-heading">
+            <div>
+              <span>RECENT CV</span>
+              <h2>Product Designer CV</h2>
+            </div>
+            <button onClick={() => go("cvs")}>
+              <MoreHorizontal size={18} />
+            </button>
+          </div>
+          <div className="mini-doc">
+            <div className="doc-lines">
+              <b>FARAI MOYO</b>
+              <span />
+              <span />
+              <i />
+            </div>
+          </div>
+          <div>
+            <span className="status-dot">
+              <i /> Up to date
+            </span>
+            <p>Edited today at 09:24</p>
+            <Button variant="secondary" onClick={() => go("editor")}>
+              <FilePenLine size={15} /> Open editor
+            </Button>
+          </div>
+        </div>
+        <div className="application-panel panel">
+          <div className="panel-heading">
+            <div>
+              <span>APPLICATION PROGRESS</span>
+              <h2>4 active applications</h2>
+            </div>
+          </div>
+          <div className="pipeline">
+            <span>
+              <i style={{ height: "100%" }} />1<strong>Submitted</strong>
+            </span>
+            <span>
+              <i style={{ height: "70%" }} />2<strong>Review</strong>
+            </span>
+            <span>
+              <i style={{ height: "35%" }} />1<strong>Interview</strong>
+            </span>
+          </div>
+          <button onClick={() => go("applications")}>
+            View applications <ArrowRight size={15} />
+          </button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function JobsPage({
+  openJob,
+  saved,
+  toggleSave,
+}: {
+  openJob: (id: number) => void;
+  saved: number[];
+  toggleSave: (id: number) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [location, setLocation] = useState("");
+  const [mode, setMode] = useState("All");
+  const [types, setTypes] = useState<string[]>([]);
+  const [levels, setLevels] = useState<string[]>([]);
+  const [category, setCategory] = useState("All categories");
+  const [sort, setSort] = useState<"Most relevant" | "Newest">("Most relevant");
+  const toggleFilter = (
+    value: string,
+    current: string[],
+    update: React.Dispatch<React.SetStateAction<string[]>>,
+  ) =>
+    update(
+      current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
+    );
+  const reset = () => {
+    setQuery("");
+    setLocation("");
+    setMode("All");
+    setTypes([]);
+    setLevels([]);
+    setCategory("All categories");
+  };
+  const filtered = useMemo(
+    () =>
+      jobs.filter(
+        (j) =>
+          `${j.title} ${j.company} ${j.location} ${j.skills.join(" ")} ${j.category}`
+            .toLowerCase()
+            .includes(query.toLowerCase()) &&
+          j.location.toLowerCase().includes(location.toLowerCase()) &&
+          (mode === "All" || j.mode === mode) &&
+          (!types.length || types.includes(j.type)) &&
+          (!levels.length || levels.includes(j.level)) &&
+          (category === "All categories" || j.category === category) &&
+          j.status !== "Expired",
+      ),
+    [category, levels, location, mode, query, types],
+  );
+  const selectedFilterCount =
+    (mode === "All" ? 0 : 1) +
+    types.length +
+    levels.length +
+    (category === "All categories" ? 0 : 1);
+  const visibleJobs = [...filtered].sort((a, b) =>
+    sort === "Most relevant" ? b.match - a.match : a.id - b.id,
+  );
+  return (
+    <main className="app-page">
+      <PageHeader
+        eyebrow="DISCOVER JOBS"
+        title="Find work that fits."
+        copy="Personalised recommendations and Zimbabwean opportunities, all in one place."
+      />
+      <section className="job-search">
+        <div>
+          <Search size={20} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Job title, skill or organisation"
+          />
+        </div>
+        <div>
+          <MapPin size={19} />
+          <input
+            value={location}
+            onChange={(event) => setLocation(event.target.value)}
+            placeholder="Location or remote"
+          />
+        </div>
+        <Button>Search jobs</Button>
+      </section>
+      {(query || location || selectedFilterCount > 0) && (
+        <div className="selected-filters">
+          <span>{filtered.length} results</span>
+          {mode !== "All" && <button onClick={() => setMode("All")}>{mode} ×</button>}
+          {types.map((type) => (
+            <button key={type} onClick={() => toggleFilter(type, types, setTypes)}>
+              {type} ×
+            </button>
+          ))}
+          {levels.map((level) => (
+            <button key={level} onClick={() => toggleFilter(level, levels, setLevels)}>
+              {level} ×
+            </button>
+          ))}
+          <button className="reset-chip" onClick={reset}>
+            Reset filters
+          </button>
+        </div>
+      )}
+      <section className="jobs-layout">
+        <aside className="filter-panel">
+          <div>
+            <strong>Filters {selectedFilterCount > 0 && `(${selectedFilterCount})`}</strong>
+            <button onClick={reset}>Reset</button>
+          </div>
+          <label htmlFor="category-filter">Profession or category</label>
+          <select
+            id="category-filter"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            <option>All categories</option>
+            <option>Product and UI/UX Design</option>
+            <option>Software Development</option>
+            <option>Finance and Accounting</option>
+            <option>Digital Marketing</option>
+          </select>
+          <label>Work arrangement</label>
+          {["All", "Remote", "Hybrid", "On-site"].map((f) => (
+            <button
+              className={mode === f ? "filter-active" : ""}
+              key={f}
+              onClick={() => setMode(f)}
+            >
+              <span className="radio" />
+              {f}
+            </button>
+          ))}
+          <label>Employment type</label>
+          {["Full-time", "Contract", "Part-time"].map((f) => (
+            <button
+              className={types.includes(f) ? "filter-active" : ""}
+              key={f}
+              onClick={() => toggleFilter(f, types, setTypes)}
+            >
+              <span className="checkbox" />
+              {f}
+            </button>
+          ))}
+          <label>Experience level</label>
+          {["Entry level", "Mid-level", "Senior"].map((f) => (
+            <button
+              className={levels.includes(f) ? "filter-active" : ""}
+              key={f}
+              onClick={() => toggleFilter(f, levels, setLevels)}
+            >
+              <span className="checkbox" />
+              {f}
+            </button>
+          ))}
+        </aside>
+        <div className="job-results">
+          <div className="result-head">
+            <div>
+              <h2>Recommended for you</h2>
+              <p>{filtered.length} opportunities based on your profile</p>
+            </div>
+            <button onClick={() => setSort(sort === "Most relevant" ? "Newest" : "Most relevant")}>
+              <ListFilter size={16} /> {sort} <ChevronDown size={14} />
+            </button>
+          </div>
+          {visibleJobs.length ? (
+            visibleJobs.map((job) => (
+              <JobRow
+                key={job.id}
+                job={job}
+                openJob={openJob}
+                saved={saved.includes(job.id)}
+                toggleSave={() => toggleSave(job.id)}
+              />
+            ))
+          ) : (
+            <div className="empty-state">
+              <Search size={28} />
+              <h3>No exact matches</h3>
+              <p>Try another title, skill or work arrangement.</p>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function SavedJobs({
+  go,
+  openJob,
+  saved,
+  toggleSave,
+}: {
+  go: (page: Page) => void;
+  openJob: (id: number) => void;
+  saved: number[];
+  toggleSave: (id: number) => void;
+}) {
+  const [status, setStatus] = useState("All");
+  const savedJobs = jobs.filter(
+    (job) => saved.includes(job.id) && (status === "All" || job.status === status),
+  );
+  return (
+    <main className="app-page">
+      <PageHeader
+        eyebrow="SAVED JOBS"
+        title="Opportunities you’re considering."
+        copy="Keep an eye on deadlines and vacancy changes before you decide to apply."
+        action={
+          <Button onClick={() => go("jobs")}>
+            Discover more jobs <ArrowRight size={16} />
+          </Button>
+        }
+      />
+      <div className="application-tabs">
+        {["All", "Active", "Unconfirmed"].map((item) => (
+          <button
+            key={item}
+            className={status === item ? "active" : ""}
+            onClick={() => setStatus(item)}
+          >
+            {item}
+            <span>
+              {
+                jobs.filter(
+                  (job) => saved.includes(job.id) && (item === "All" || job.status === item),
+                ).length
+              }
+            </span>
+          </button>
+        ))}
+      </div>
+      <section className="saved-list">
+        {savedJobs.length ? (
+          savedJobs.map((job) => (
+            <article className="saved-job-card panel" key={job.id}>
+              <span className="company-logo large" style={{ background: job.color }}>
+                {job.initials}
+              </span>
+              <div>
+                <span className={`vacancy-status ${job.status.toLowerCase()}`}>{job.status}</span>
+                <h3>{job.title}</h3>
+                <p>
+                  {job.company} · {job.location} · {job.mode}
+                </p>
+                <small>
+                  Saved 16 Jun · Deadline {job.deadline} · Last checked {job.lastChecked}
+                </small>
+              </div>
+              <span className="match strong">{job.match}% match</span>
+              <div>
+                <Button variant="secondary" onClick={() => openJob(job.id)}>
+                  View job
+                </Button>
+                <button className="remove-saved" onClick={() => toggleSave(job.id)}>
+                  Remove
+                </button>
+              </div>
+            </article>
+          ))
+        ) : (
+          <div className="empty-state panel">
+            <BookOpen size={28} />
+            <h3>No saved jobs in this view</h3>
+            <p>Save interesting opportunities to compare them and monitor deadlines here.</p>
+            <Button onClick={() => go("jobs")}>Discover jobs</Button>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function JobDetail({
+  go,
+  jobId,
+  saved,
+  toggleSave,
+}: {
+  go: (page: Page) => void;
+  jobId: number;
+  saved: boolean;
+  toggleSave: () => void;
+}) {
+  const job = jobs.find((item) => item.id === jobId) ?? jobs[0];
+  const [showMatch, setShowMatch] = useState(true);
+  const [applyStep, setApplyStep] = useState<"closed" | "method" | "review" | "success">("closed");
+  return (
+    <main className="app-page detail-page">
+      <button className="back-link" onClick={() => go("jobs")}>
+        <ArrowLeft size={16} /> Back to jobs
+      </button>
+      <section className="job-detail-head panel">
+        <span className="company-logo xl" style={{ background: job.color }}>
+          {job.initials}
+        </span>
+        <div>
+          <span className="match strong">{job.match}% strong match</span>
+          <h1>{job.title}</h1>
+          <p>
+            {job.company} · {job.location}
+          </p>
+          <div className="skill-row">
+            <span>{job.type}</span>
+            <span>{job.mode}</span>
+            <span>Product & Design</span>
+          </div>
+        </div>
+        <div className="detail-actions">
+          <Button onClick={() => go("editor")}>
+            Tailor my CV <WandSparkles size={16} />
+          </Button>
+          <Button variant="secondary" onClick={() => setApplyStep("method")}>
+            {job.external ? "Apply externally" : "Apply now"} <ExternalLink size={15} />
+          </Button>
+          <button className={saved ? "detail-save saved" : "detail-save"} onClick={toggleSave}>
+            <BookOpen size={15} /> {saved ? "Saved" : "Save job"}
+          </button>
+          <small>
+            {job.external
+              ? "You’ll confirm completion after visiting the original vacancy."
+              : "Direct application through a verified employer route."}
+          </small>
+        </div>
+      </section>
+      <section className="detail-grid">
+        <article className="job-copy panel">
+          <h2>About the role</h2>
+          <p>
+            Join a cross-functional product team designing simple, trusted financial experiences for
+            people across Africa. You’ll turn complex customer needs into clear, inclusive digital
+            journeys.
+          </p>
+          <h2>What you’ll do</h2>
+          <ul>
+            <li>Lead product design from early discovery through delivery and iteration.</li>
+            <li>
+              Plan research, map journeys and translate insight into practical product decisions.
+            </li>
+            <li>Build accessible, reusable patterns with engineering and product partners.</li>
+            <li>Present decisions clearly and support a strong culture of design critique.</li>
+          </ul>
+          <h2>What you bring</h2>
+          <ul>
+            <li>4+ years of product or UX design experience.</li>
+            <li>A portfolio showing end-to-end product thinking and measurable outcomes.</li>
+            <li>Strong Figma, prototyping and facilitation capability.</li>
+          </ul>
+        </article>
+        <aside>
+          <div className="match-card panel">
+            <span>WHY THIS MATCHES</span>
+            <button className="match-toggle" onClick={() => setShowMatch(!showMatch)}>
+              <h2>Your profile aligns strongly</h2>
+              <ChevronDown size={16} />
+            </button>
+            {showMatch && (
+              <>
+                {[
+                  ["Relevant skills", "Figma, prototyping and UX research"],
+                  ["Relevant experience", "5 years in end-to-end product design"],
+                  ["Qualification alignment", "Degree requirement appears aligned"],
+                  ["Preference alignment", `${job.location} · ${job.mode}`],
+                ].map(([label, value]) => (
+                  <p key={label}>
+                    <CheckCircle2 size={16} />
+                    <span>
+                      <b>{label}</b>
+                      {value}
+                    </span>
+                  </p>
+                ))}
+                <div className="gap">
+                  <Lightbulb size={17} />
+                  <span>
+                    <b>Missing or unknown</b>Accessibility leadership isn’t clear in your profile.
+                  </span>
+                </div>
+                <small className="match-disclaimer">
+                  Match information explains profile alignment. It does not guarantee suitability or
+                  employment.
+                </small>
+              </>
+            )}
+          </div>
+          <div className="facts panel">
+            <h3>Opportunity details</h3>
+            <p>
+              <Clock3 size={16} />
+              <span>
+                Deadline<b>{job.deadline}</b>
+              </span>
+            </p>
+            <p>
+              <MapPin size={16} />
+              <span>
+                Location<b>{job.location}</b>
+              </span>
+            </p>
+            <p>
+              <ExternalLink size={16} />
+              <span>
+                Original source<b>{job.source}</b>
+              </span>
+            </p>
+            <p>
+              <CheckCircle2 size={16} />
+              <span>
+                Vacancy status<b>{job.status}</b>
+              </span>
+            </p>
+            <p>
+              <Clock3 size={16} />
+              <span>
+                Last checked<b>{job.lastChecked}</b>
+              </span>
+            </p>
+          </div>
+        </aside>
+      </section>
+      {applyStep !== "closed" && (
+        <div className="modal-backdrop" role="presentation">
+          <section className="application-modal" role="dialog" aria-modal="true">
+            <button className="modal-close" onClick={() => setApplyStep("closed")}>
+              <X size={18} />
+            </button>
+            {applyStep === "method" && (
+              <>
+                <span className="auth-kicker">
+                  {job.external ? "EXTERNAL APPLICATION" : "DIRECT APPLICATION"}
+                </span>
+                <h2>{job.external ? "Continue on the original website?" : "Choose your CV"}</h2>
+                <p>
+                  {job.external
+                    ? "Arcway will record the referral, but will not mark your application as submitted until you confirm it."
+                    : "Review the CV that will be shared with this verified employer."}
+                </p>
+                {!job.external && (
+                  <label>
+                    CV version
+                    <select>
+                      <option>Product Designer CV · Primary</option>
+                      <option>General Professional CV</option>
+                    </select>
+                  </label>
+                )}
+                <Button onClick={() => setApplyStep("review")}>
+                  {job.external ? "Continue to original vacancy" : "Review application"}
+                  <ArrowRight size={16} />
+                </Button>
+              </>
+            )}
+            {applyStep === "review" && (
+              <>
+                <span className="auth-kicker">CONFIRMATION</span>
+                <h2>{job.external ? "Did you complete your application?" : "Ready to submit?"}</h2>
+                <p>
+                  {job.external
+                    ? "Only confirm after completing the employer’s external form."
+                    : "You’re applying with Product Designer CV. Your profile remains unchanged."}
+                </p>
+                <div className="modal-summary">
+                  <b>{job.title}</b>
+                  <span>{job.company}</span>
+                  <small>{job.external ? "External referral" : "Direct application"}</small>
+                </div>
+                <Button onClick={() => setApplyStep("success")}>
+                  {job.external ? "Yes, I applied" : "Submit application"}
+                </Button>
+                <Button variant="quiet" onClick={() => setApplyStep("closed")}>
+                  Not yet
+                </Button>
+              </>
+            )}
+            {applyStep === "success" && (
+              <div className="modal-success">
+                <CheckCircle2 size={36} />
+                <h2>{job.external ? "Application recorded" : "Application submitted"}</h2>
+                <p>
+                  It has been added to your application tracker with the correct application method.
+                </p>
+                <Button onClick={() => go("applications")}>View applications</Button>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Cvs({ go }: { go: (page: Page) => void }) {
+  const [cvItems, setCvItems] = useState([
+    {
+      id: 1,
+      name: "Product Designer CV",
+      target: "Product Designer",
+      updated: "Today, 09:24",
+      version: "v4",
+      status: "Primary",
+      kind: "Original",
+    },
+    {
+      id: 2,
+      name: "Mukuru · Senior Product Designer",
+      target: "Senior Product Designer",
+      updated: "12 Jun",
+      version: "v2",
+      status: "Ready",
+      kind: "Tailored",
+    },
+    {
+      id: 3,
+      name: "General Professional CV",
+      target: "Multiple roles",
+      updated: "3 Jun",
+      version: "v1",
+      status: "Needs review",
+      kind: "General",
+    },
+  ]);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadState, setUploadState] = useState<"idle" | "processing" | "success">("idle");
+  const [preview, setPreview] = useState<number | null>(null);
+  const duplicateCv = (id: number) => {
+    const original = cvItems.find((item) => item.id === id);
+    if (!original) return;
+    setCvItems((current) => [
+      ...current,
+      {
+        ...original,
+        id: Math.max(...current.map((item) => item.id)) + 1,
+        name: `${original.name} copy`,
+        version: "v1",
+        kind: "Duplicate",
+        status: "Draft",
+        updated: "Just now",
+      },
+    ]);
+  };
+  return (
+    <main className="app-page">
+      <PageHeader
+        eyebrow="MY CVS"
+        title="Your story, ready for every role."
+        copy="Create focused CV versions without changing your professional profile."
+        action={
+          <div className="header-buttons">
+            <Button variant="secondary" onClick={() => setUploadOpen(true)}>
+              <Upload size={16} /> Upload CV
+            </Button>
+            <Button onClick={() => go("editor")}>
+              <Plus size={16} /> Create CV
+            </Button>
+          </div>
+        }
+      />
+      <div className="notice">
+        <ShieldCheck size={18} />
+        <span>
+          <b>Your profile and CVs stay separate.</b> Editing or tailoring a CV never overwrites your
+          professional profile or another CV version.
+        </span>
+      </div>
+      <section className="cv-grid">
+        {cvItems.map((cv, i) => (
+          <article className="cv-card" key={cv.id}>
+            <button className={`cv-preview style-${i % 3}`} onClick={() => setPreview(cv.id)}>
+              <div>
+                <b>FARAI MOYO</b>
+                <small>{cv.target.toUpperCase()}</small>
+                <span />
+                <span />
+                <span />
+                <i />
+                <i />
+              </div>
+            </button>
+            <div className="cv-card-copy">
+              <div className="cv-card-badges">
+                <span>{cv.kind}</span>
+                <span>{cv.status}</span>
+              </div>
+              <h3>{cv.name}</h3>
+              <p>
+                {cv.target} · {cv.version} · Updated {cv.updated}
+              </p>
+              <div>
+                <Button variant="secondary" onClick={() => go("editor")}>
+                  <FilePenLine size={15} /> Edit
+                </Button>
+                <button title="Preview" onClick={() => setPreview(cv.id)}>
+                  <Eye size={17} />
+                </button>
+                <button title="Duplicate" onClick={() => duplicateCv(cv.id)}>
+                  <Plus size={17} />
+                </button>
+                <button
+                  title="Rename"
+                  onClick={() => {
+                    const name = window.prompt("Rename CV", cv.name);
+                    if (name?.trim()) {
+                      setCvItems((current) =>
+                        current.map((item) =>
+                          item.id === cv.id ? { ...item, name: name.trim() } : item,
+                        ),
+                      );
+                    }
+                  }}
+                >
+                  <FilePenLine size={17} />
+                </button>
+                <button
+                  title="Delete"
+                  onClick={() => {
+                    if (window.confirm(`Delete “${cv.name}”? This cannot be undone.`)) {
+                      setCvItems((current) => current.filter((item) => item.id !== cv.id));
+                    }
+                  }}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+        <button className="new-cv-card" onClick={() => go("editor")}>
+          <span>
+            <Plus size={22} />
+          </span>
+          <strong>Create a new CV</strong>
+          <small>Start from your profile or a clean template</small>
+        </button>
+      </section>
+      {uploadOpen && (
+        <div className="modal-backdrop">
+          <section className="application-modal" role="dialog" aria-modal="true">
+            <button className="modal-close" onClick={() => setUploadOpen(false)}>
+              <X size={18} />
+            </button>
+            <span className="auth-kicker">UPLOAD A CV</span>
+            <h2>
+              {uploadState === "success"
+                ? "Information ready to review."
+                : "Import an existing CV."}
+            </h2>
+            <p>
+              Arcway converts PDF or DOCX content into editable sections. Original formatting may
+              not be preserved.
+            </p>
+            {uploadState === "success" ? (
+              <>
+                <div className="onboard-state success">
+                  <CheckCircle2 size={18} /> Work experience, education and 12 skills extracted.
+                </div>
+                <Button
+                  onClick={() => {
+                    setUploadOpen(false);
+                    go("editor");
+                  }}
+                >
+                  Review extracted information
+                </Button>
+              </>
+            ) : (
+              <label className={`upload-zone ${uploadState}`}>
+                <Upload size={24} />
+                <strong>
+                  {uploadState === "processing" ? "Processing document…" : "Select a file"}
+                </strong>
+                <small>PDF or DOCX · Maximum 5 MB</small>
+                {uploadState === "processing" && (
+                  <span className="upload-progress">
+                    <i />
+                  </span>
+                )}
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  onChange={(event) => {
+                    if (!event.target.files?.[0]) return;
+                    setUploadState("processing");
+                    window.setTimeout(() => setUploadState("success"), 900);
+                  }}
+                />
+              </label>
+            )}
+          </section>
+        </div>
+      )}
+      {preview !== null && (
+        <div className="modal-backdrop">
+          <section className="cv-preview-modal" role="dialog" aria-modal="true">
+            <button className="modal-close" onClick={() => setPreview(null)}>
+              <X size={18} />
+            </button>
+            <div className="cv-paper">
+              <header>
+                <h1>FARAI MOYO</h1>
+                <p>PRODUCT DESIGNER</p>
+                <span>Harare, Zimbabwe · farai@example.com</span>
+              </header>
+              <section className="paper-section">
+                <h2>PROFILE</h2>
+                <p>Product designer creating clear, inclusive digital products.</p>
+              </section>
+            </div>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Editor({ go }: { go: (page: Page) => void }) {
+  const [summary, setSummary] = useState(
+    "Product designer with 5 years of experience creating clear, inclusive digital products across fintech and essential services.",
+  );
+  const [suggestion, setSuggestion] = useState(true);
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving">("saved");
+  const [aiOpen, setAiOpen] = useState(true);
+  const [aiTask, setAiTask] = useState("Improve writing");
+  const [previewMode, setPreviewMode] = useState(false);
+  const [template, setTemplate] = useState("Editorial clean");
+  const [sections, setSections] = useState([
+    "Personal details",
+    "Professional summary",
+    "Work experience",
+    "Education",
+    "Skills",
+  ]);
+  const [activeSection, setActiveSection] = useState(1);
+  useEffect(() => {
+    if (saveStatus !== "saving") return;
+    const timer = window.setTimeout(() => setSaveStatus("saved"), 700);
+    return () => window.clearTimeout(timer);
+  }, [saveStatus, summary]);
+  return (
+    <main className="editor-page">
+      <header className="editor-top">
+        <button onClick={() => go("cvs")}>
+          <ArrowLeft size={18} />
+        </button>
+        <div>
+          <strong>Product Designer CV</strong>
+          <span>
+            <i /> {saveStatus === "saving" ? "Saving changes…" : "All changes saved locally"}
+          </span>
+        </div>
+        <div>
+          <button onClick={() => setPreviewMode(!previewMode)}>
+            <Eye size={17} /> {previewMode ? "Exit preview" : "Preview"}
+          </button>
+          <button onClick={() => setSaveStatus("saved")}>
+            <Check size={17} /> Save
+          </button>
+          <button disabled title="Export service not connected">
+            <Download size={17} /> Export
+          </button>
+        </div>
+      </header>
+      <div className={previewMode ? "editor-layout preview-mode" : "editor-layout"}>
+        <aside className="editor-structure">
+          <div>
+            <span>CV CONTENT</span>
+            <button
+              onClick={() => {
+                setSections((current) => [...current, "Custom section"]);
+                setActiveSection(sections.length);
+              }}
+            >
+              <Plus size={16} /> Add section
+            </button>
+          </div>
+          {sections.map((s, i) => (
+            <button
+              className={i === activeSection ? "selected" : ""}
+              key={`${s}-${i}`}
+              onClick={() => setActiveSection(i)}
+            >
+              <span>{i + 1}</span>
+              {s}
+              <MoreHorizontal
+                size={15}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const name = window.prompt("Rename section", s);
+                  if (name?.trim()) {
+                    setSections((current) =>
+                      current.map((section, index) => (index === i ? name.trim() : section)),
+                    );
+                  }
+                }}
+              />
+            </button>
+          ))}
+          <div className="template-choice">
+            <span>TEMPLATE</span>
+            <button
+              onClick={() =>
+                setTemplate(template === "Editorial clean" ? "Modern minimal" : "Editorial clean")
+              }
+            >
+              {template} <ChevronDown size={14} />
+            </button>
+          </div>
+        </aside>
+        <section className="paper-wrap">
+          <div className="paper-toolbar">
+            <button>–</button>
+            <span>90%</span>
+            <button>+</button>
+            <span className="autosave">
+              <Check size={14} /> Autosaved
+            </span>
+          </div>
+          <article className="cv-paper">
+            <header>
+              <h1>FARAI MOYO</h1>
+              <p>PRODUCT DESIGNER</p>
+              <span>Harare, Zimbabwe · farai@example.com · portfolio.example</span>
+            </header>
+            <section className="paper-section active">
+              <h2>PROFILE</h2>
+              <textarea
+                value={summary}
+                onChange={(e) => {
+                  setSummary(e.target.value);
+                  setSaveStatus("saving");
+                }}
+              />
+              <span className="editing-label">EDITING</span>
+            </section>
+            <section className="paper-section">
+              <h2>EXPERIENCE</h2>
+              <div className="paper-role">
+                <div>
+                  <h3>Senior Product Designer</h3>
+                  <b>Northstar Digital</b>
+                </div>
+                <span>2022 — PRESENT</span>
+                <p>
+                  Lead discovery and interface design for financial products used by customers
+                  across Southern Africa. Built a shared design system and improved team delivery
+                  consistency.
+                </p>
+              </div>
+              <div className="paper-role">
+                <div>
+                  <h3>UX Designer</h3>
+                  <b>Studio Form</b>
+                </div>
+                <span>2020 — 2022</span>
+                <p>
+                  Designed web and mobile experiences, facilitating research and collaborative
+                  product workshops.
+                </p>
+              </div>
+            </section>
+            <section className="paper-section columns">
+              <div>
+                <h2>EDUCATION</h2>
+                <h3>BSc Information Systems</h3>
+                <p>Midlands State University · 2019</p>
+              </div>
+              <div>
+                <h2>SKILLS</h2>
+                <p>Product design · UX research · Figma · Prototyping · Design systems</p>
+              </div>
+            </section>
+          </article>
+        </section>
+        {aiOpen ? (
+          <aside className="ai-panel">
+            <div className="ai-head">
+              <span>
+                <WandSparkles size={18} /> Writing assistant
+              </span>
+              <button onClick={() => setAiOpen(false)} aria-label="Collapse assistant">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="ai-context">
+              <span>WORKING ON</span>
+              <strong>Professional summary</strong>
+              <p>Recommendations use only information already in your profile.</p>
+            </div>
+            {suggestion ? (
+              <div className="suggestion-card">
+                <span>
+                  <Sparkles size={14} /> SUGGESTION
+                </span>
+                <h3>{aiTask}</h3>
+                <p>
+                  Product designer with 5 years of experience turning complex fintech and
+                  essential-service challenges into clear, inclusive digital products.
+                </p>
+                <div>
+                  <Button
+                    onClick={() => {
+                      setSummary(
+                        "Product designer with 5 years of experience turning complex fintech and essential-service challenges into clear, inclusive digital products.",
+                      );
+                      setSuggestion(false);
+                    }}
+                  >
+                    Use suggestion
+                  </Button>
+                  <Button variant="quiet" onClick={() => setSuggestion(false)}>
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="suggestion-done">
+                <CheckCircle2 size={22} />
+                <strong>All reviewed</strong>
+                <p>You’re in control of every change.</p>
+              </div>
+            )}
+            <div className="ai-actions">
+              <span>QUICK ACTIONS</span>
+              {[
+                "Improve writing",
+                "Rewrite professionally",
+                "Highlight relevant skills",
+                "Tailor to a job",
+              ].map((a) => (
+                <button
+                  key={a}
+                  onClick={() => {
+                    setAiTask(a);
+                    setSuggestion(true);
+                  }}
+                >
+                  <MessageSquareText size={16} />
+                  {a}
+                  <ArrowRight size={14} />
+                </button>
+              ))}
+            </div>
+            <div className="ai-warning">
+              <ShieldCheck size={16} />
+              Arcway never invents experience or qualifications.
+            </div>
+          </aside>
+        ) : (
+          <button className="ai-reopen" onClick={() => setAiOpen(true)}>
+            <WandSparkles size={18} />
+            Open assistant
+          </button>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Applications() {
+  const [apps, setApps] = useState([
+    {
+      id: 1,
+      title: "Senior Product Designer",
+      company: "Mukuru",
+      status: "Interview",
+      date: "14 Jun 2025",
+      cv: "Product Designer CV · v4",
+      method: "Direct",
+      source: "Employer update",
+      note: "Portfolio review and product critique scheduled.",
+      nextDate: "20 Jun 2025 · 10:00",
+    },
+    {
+      id: 2,
+      title: "UX / UI Designer",
+      company: "Cassava Technologies",
+      status: "Under Review",
+      date: "9 Jun 2025",
+      cv: "General Professional CV · v1",
+      method: "External",
+      source: "User reported",
+      note: "Applied through the Cassava careers website.",
+      nextDate: "No date added",
+    },
+    {
+      id: 3,
+      title: "Product Designer",
+      company: "Remote",
+      status: "Submitted",
+      date: "5 Jun 2025",
+      cv: "Remote · Product Designer · v2",
+      method: "External",
+      source: "User reported",
+      note: "External application confirmed by you.",
+      nextDate: "Follow up 24 Jun",
+    },
+    {
+      id: 4,
+      title: "Digital Experience Designer",
+      company: "Old Mutual",
+      status: "Draft",
+      date: "Not submitted",
+      cv: "—",
+      method: "Direct",
+      source: "Arcway",
+      note: "Choose a CV to continue.",
+      nextDate: "Deadline 4 Jul",
+    },
+  ]);
+  const [tab, setTab] = useState("All");
+  const [selected, setSelected] = useState<number | null>(null);
+  const statuses = [
+    "Draft",
+    "Submitted",
+    "Under Review",
+    "Shortlisted",
+    "Interview",
+    "Successful",
+    "Unsuccessful",
+    "Withdrawn",
+  ];
+  const filtered = tab === "All" ? apps : apps.filter((app) => app.status === tab);
+  const activeApplication = apps.find((app) => app.id === selected);
+  return (
+    <main className="app-page">
+      <PageHeader
+        eyebrow="MY APPLICATIONS"
+        title="Keep every opportunity in view."
+        copy="Track progress across direct applications and external referrals."
+      />
+      <div className="application-tabs">
+        {["All", "Draft", "Submitted", "Under Review", "Interview"].map((item) => (
+          <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>
+            {item}{" "}
+            <span>
+              {item === "All" ? apps.length : apps.filter((app) => app.status === item).length}
+            </span>
+          </button>
+        ))}
+      </div>
+      <section className="application-table">
+        <div className="table-head">
+          <span>OPPORTUNITY</span>
+          <span>STATUS</span>
+          <span>APPLICATION DATE</span>
+          <span>CV VERSION</span>
+          <span>METHOD</span>
+          <span />
+        </div>
+        {filtered.map((app) => (
+          <button className="table-row" key={app.id} onClick={() => setSelected(app.id)}>
+            <span>
+              <b>{app.title}</b>
+              <small>{app.company}</small>
+            </span>
+            <span>
+              <i className={`status ${app.status.toLowerCase().replace(" ", "-")}`} />
+              {app.status}
+            </span>
+            <span>{app.date}</span>
+            <span>{app.cv}</span>
+            <span>
+              <em>{app.method}</em>
+            </span>
+            <ArrowRight size={16} />
+          </button>
+        ))}
+        {!filtered.length && (
+          <div className="empty-state">
+            <BriefcaseBusiness size={28} />
+            <h3>No {tab.toLowerCase()} applications</h3>
+            <p>Applications with this status will appear here.</p>
+          </div>
+        )}
+      </section>
+      <div className="external-note">
+        <ExternalLink size={17} />
+        <span>
+          <b>About external applications</b>Status updates are only shown when you add them. Arcway
+          never assumes an external employer has received or reviewed an application.
+        </span>
+      </div>
+      {activeApplication && (
+        <div className="modal-backdrop">
+          <section className="application-detail-modal" role="dialog" aria-modal="true">
+            <button className="modal-close" onClick={() => setSelected(null)}>
+              <X size={18} />
+            </button>
+            <span className="auth-kicker">APPLICATION DETAILS</span>
+            <h2>{activeApplication.title}</h2>
+            <p>{activeApplication.company}</p>
+            <div className="application-detail-grid">
+              <span>
+                <small>Status</small>
+                <b>{activeApplication.status}</b>
+              </span>
+              <span>
+                <small>Application date</small>
+                <b>{activeApplication.date}</b>
+              </span>
+              <span>
+                <small>CV version used</small>
+                <b>{activeApplication.cv}</b>
+              </span>
+              <span>
+                <small>Method</small>
+                <b>{activeApplication.method}</b>
+              </span>
+              <span>
+                <small>Status source</small>
+                <b>{activeApplication.source}</b>
+              </span>
+              <span>
+                <small>Important date</small>
+                <b>{activeApplication.nextDate}</b>
+              </span>
+            </div>
+            <label>
+              Notes
+              <textarea defaultValue={activeApplication.note} />
+            </label>
+            {activeApplication.method === "External" && (
+              <label>
+                Update your reported status
+                <select
+                  value={activeApplication.status}
+                  onChange={(event) =>
+                    setApps((current) =>
+                      current.map((app) =>
+                        app.id === activeApplication.id
+                          ? { ...app, status: event.target.value, source: "User reported" }
+                          : app,
+                      ),
+                    )
+                  }
+                >
+                  {statuses.map((status) => (
+                    <option key={status}>{status}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <Button onClick={() => setSelected(null)}>Save and close</Button>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Profile({ go }: { go: (page: Page) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [completionOpen, setCompletionOpen] = useState(false);
+  const [visible, setVisible] = useState(false);
+  return (
+    <main className="app-page">
+      <PageHeader
+        eyebrow="MY PROFILE"
+        title="Your professional source of truth."
+        copy="Keep this accurate, and every CV and recommendation starts stronger."
+        action={
+          <Button onClick={() => setEditing(!editing)}>
+            {editing ? (
+              <>
+                <Check size={16} /> Save changes
+              </>
+            ) : (
+              <>
+                <FilePenLine size={16} /> Edit profile
+              </>
+            )}
+          </Button>
+        }
+      />
+      <section className="profile-layout">
+        <aside className="profile-card panel">
+          <div className="profile-photo">FM</div>
+          <h2>Farai Moyo</h2>
+          <p>Product Designer</p>
+          <span>
+            <MapPin size={14} /> Harare, Zimbabwe
+          </span>
+          <button className="profile-score" onClick={() => setCompletionOpen(!completionOpen)}>
+            <strong>82%</strong>
+            <span>Profile completion</span>
+            <div className="progress">
+              <i style={{ width: "82%" }} />
+            </div>
+            <small>See what’s missing</small>
+          </button>
+          {completionOpen && (
+            <div className="completion-popover">
+              <b>Complete these next</b>
+              <button>
+                Add portfolio link <ArrowRight size={13} />
+              </button>
+              <button>
+                Add certification <ArrowRight size={13} />
+              </button>
+              <button>
+                Add project outcomes <ArrowRight size={13} />
+              </button>
+            </div>
+          )}
+          <div className="profile-visibility">
+            <span>
+              <Eye size={14} /> Employer visibility
+            </span>
+            <button
+              className={visible ? "toggle on" : "toggle"}
+              aria-label="Toggle employer visibility"
+              onClick={() => setVisible(!visible)}
+            >
+              <i />
+            </button>
+          </div>
+          <small>{visible ? "Visible to verified employers" : "Private by default"}</small>
+        </aside>
+        <div className="profile-sections">
+          <article className="panel">
+            <div className="profile-section-head">
+              <span>PROFESSIONAL SUMMARY</span>
+              <button onClick={() => setEditing(true)}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            {editing ? (
+              <textarea defaultValue="Product designer with 5 years of experience creating clear, inclusive digital products across fintech and essential services." />
+            ) : (
+              <p>
+                Product designer with 5 years of experience creating clear, inclusive digital
+                products across fintech and essential services.
+              </p>
+            )}
+          </article>
+          <article className="panel">
+            <div className="profile-section-head">
+              <span>WORK EXPERIENCE</span>
+              <button onClick={() => setEditing(true)}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            <h3>Senior Product Designer</h3>
+            <p>Northstar Digital · 2022 — Present</p>
+            <small className="profile-suggestion">
+              <Lightbulb size={14} /> Add measurable outcomes to strengthen this role.
+            </small>
+            <hr />
+            <h3>UX Designer</h3>
+            <p>Studio Form · 2020 — 2022</p>
+            <button onClick={() => setEditing(true)}>
+              <Plus size={15} /> Add experience
+            </button>
+          </article>
+          <article className="panel">
+            <div className="profile-section-head">
+              <span>SKILLS</span>
+              <button onClick={() => setEditing(true)}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            <div className="skill-row">
+              {[
+                "Product design",
+                "UX research",
+                "Figma",
+                "Prototyping",
+                "Design systems",
+                "Facilitation",
+              ].map((s) => (
+                <span key={s}>{s}</span>
+              ))}
+            </div>
+            <button onClick={() => setEditing(true)}>
+              <Plus size={15} /> Add skill
+            </button>
+          </article>
+          {[
+            ["EDUCATION", "BSc Information Systems", "Midlands State University · 2019"],
+            ["CERTIFICATIONS", "No certifications added", "Add credentials relevant to your work."],
+            ["PROJECTS", "Mobile money design system", "Research, interaction design and delivery"],
+            ["PORTFOLIO & LINKS", "portfolio.example", "LinkedIn · Behance"],
+            ["LANGUAGES", "English · Shona", "Professional working proficiency"],
+            [
+              "CAREER PREFERENCES",
+              "Product Designer · UX Designer",
+              "Hybrid or remote · Full-time",
+            ],
+          ].map(([section, title, copy]) => (
+            <article className="panel profile-compact-section" key={section}>
+              <div className="profile-section-head">
+                <span>{section}</span>
+                <button onClick={() => setEditing(true)}>
+                  <FilePenLine size={14} /> Edit
+                </button>
+              </div>
+              <h3>{title}</h3>
+              <p>{copy}</p>
+              {section === "CERTIFICATIONS" && (
+                <button onClick={() => setEditing(true)}>
+                  <Plus size={15} /> Add certification
+                </button>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function SettingsPage() {
+  const [email, setEmail] = useState(true);
+  const [visible, setVisible] = useState(false);
+  const [reminders, setReminders] = useState(true);
+  const [vacancyChanges, setVacancyChanges] = useState(true);
+  const [active, setActive] = useState("Account");
+  const [saved, setSaved] = useState(false);
+  const settingTabs = [
+    ["Account", CircleUserRound],
+    ["Security", LockKeyhole],
+    ["Visibility", Eye],
+    ["Notifications", Bell],
+  ] as const;
+  return (
+    <main className="app-page settings-page">
+      <PageHeader
+        eyebrow="SETTINGS"
+        title="Your account, your preferences."
+        copy="Manage privacy, notifications and career preferences."
+      />
+      {saved && (
+        <div className="save-confirmation">
+          <CheckCircle2 size={17} /> Your settings have been saved.
+        </div>
+      )}
+      <section className="settings-layout">
+        <nav>
+          {settingTabs.map(([label, Icon]) => (
+            <button
+              key={label}
+              className={active === label ? "active" : ""}
+              onClick={() => setActive(label)}
+            >
+              <Icon size={17} /> {label}
+            </button>
+          ))}
+        </nav>
+        <div className="settings-card panel">
+          {active === "Account" && (
+            <>
+              <h2>Account information</h2>
+              <p>Update the details used for your Arcway account.</p>
+              <div className="settings-fields">
+                <label>
+                  Full name
+                  <input defaultValue="Farai Moyo" />
+                </label>
+                <label>
+                  Email address
+                  <input defaultValue="farai@example.com" type="email" />
+                </label>
+                <label>
+                  Current profession
+                  <input defaultValue="Product Designer" />
+                </label>
+                <label>
+                  Location
+                  <input defaultValue="Harare, Zimbabwe" />
+                </label>
+              </div>
+            </>
+          )}
+          {active === "Security" && (
+            <>
+              <h2>Password and security</h2>
+              <p>Use a strong, unique password to protect your career information.</p>
+              <div className="settings-fields">
+                <label>
+                  Current password
+                  <input type="password" />
+                </label>
+                <label>
+                  New password
+                  <input type="password" />
+                </label>
+                <label>
+                  Confirm new password
+                  <input type="password" />
+                </label>
+              </div>
+              <div className="danger-zone">
+                <span>
+                  <b>Delete account</b>
+                  <small>Permanently remove your data and CVs.</small>
+                </span>
+                <button onClick={() => window.confirm("Delete this prototype account?")}>
+                  Delete account
+                </button>
+              </div>
+            </>
+          )}
+          {active === "Visibility" && (
+            <>
+              <h2>Profile visibility</h2>
+              <p>Your profile is never discoverable without your explicit permission.</p>
+              <div className="setting-row">
+                <span>
+                  <b>Employer discovery</b>
+                  <small>Allow verified employers to discover your professional profile.</small>
+                </span>
+                <button
+                  className={visible ? "toggle on" : "toggle"}
+                  onClick={() => setVisible(!visible)}
+                >
+                  <i />
+                </button>
+              </div>
+              <div className="notice compact">
+                <ShieldCheck size={17} />
+                CV documents remain private unless you choose to include one in an application.
+              </div>
+            </>
+          )}
+          {active === "Notifications" && (
+            <>
+              <h2>Notification preferences</h2>
+              <p>Choose which updates help you stay on top of your career activity.</p>
+              <div className="setting-row">
+                <span>
+                  <b>Email opportunity alerts</b>
+                  <small>Weekly digest of strong job matches.</small>
+                </span>
+                <button className={email ? "toggle on" : "toggle"} onClick={() => setEmail(!email)}>
+                  <i />
+                </button>
+              </div>
+              <div className="setting-row">
+                <span>
+                  <b>Application reminders</b>
+                  <small>Deadlines and follow-up reminders.</small>
+                </span>
+                <button
+                  className={reminders ? "toggle on" : "toggle"}
+                  onClick={() => setReminders(!reminders)}
+                >
+                  <i />
+                </button>
+              </div>
+              <div className="setting-row">
+                <span>
+                  <b>Saved vacancy changes</b>
+                  <small>Status and deadline changes for saved jobs.</small>
+                </span>
+                <button
+                  className={vacancyChanges ? "toggle on" : "toggle"}
+                  onClick={() => setVacancyChanges(!vacancyChanges)}
+                >
+                  <i />
+                </button>
+              </div>
+            </>
+          )}
+          <Button
+            onClick={() => {
+              setSaved(true);
+              window.setTimeout(() => setSaved(false), 2200);
+            }}
+          >
+            Save {active.toLowerCase()} settings
+          </Button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function EmployerShell({
+  page,
+  go,
+  shortlistCount,
+  children,
+}: {
+  page: Page;
+  go: (page: Page) => void;
+  shortlistCount: number;
+  children: React.ReactNode;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsRead, setNotificationsRead] = useState(false);
+  return (
+    <div className="app-shell employer-shell">
+      <aside className={menu ? "sidebar employer-sidebar open" : "sidebar employer-sidebar"}>
+        <div className="side-head">
+          <Brand onClick={() => go("employer-overview")} />
+          <button onClick={() => setMenu(false)}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="profile-mini organisation-mini">
+          <div className="avatar">ND</div>
+          <div>
+            <strong>Northstar Digital</strong>
+            <span>Employer workspace</span>
+          </div>
+          <MoreHorizontal size={18} />
+        </div>
+        <nav>
+          <span className="nav-label">RECRUITMENT</span>
+          {employerNav.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.page}
+                className={page === item.page ? "active" : ""}
+                onClick={() => {
+                  go(item.page);
+                  setMenu(false);
+                }}
+              >
+                <Icon size={19} />
+                <span>{item.label}</span>
+                {item.page === "shortlist" && <b>{shortlistCount}</b>}
+                {item.page === "messages" && <b>2</b>}
+              </button>
+            );
+          })}
+          <span className="nav-label lower">ACCOUNT</span>
+          <button
+            className={page === "employer-settings" ? "active" : ""}
+            onClick={() => go("employer-settings")}
+          >
+            <Settings size={19} />
+            <span>Settings</span>
+          </button>
+        </nav>
+        <div className="employer-side-action">
+          <span>READY TO HIRE?</span>
+          <Button onClick={() => go("post-job")}>
+            <Plus size={15} /> Post a job
+          </Button>
+        </div>
+      </aside>
+      <div className="app-area">
+        <header className="app-topbar employer-topbar">
+          <button className="menu-button" onClick={() => setMenu(true)}>
+            <Menu size={21} />
+          </button>
+          <div className="top-search">
+            <Search size={18} />
+            <input
+              placeholder="Search talent, jobs and applicants"
+              onKeyDown={(event) => event.key === "Enter" && go("talent")}
+            />
+          </div>
+          <div className="top-actions">
+            <button
+              aria-label="Employer notifications"
+              onClick={() => setNotificationsOpen(!notificationsOpen)}
+            >
+              <Bell size={19} />
+              {!notificationsRead && <i />}
+            </button>
+            <button className="avatar small" onClick={() => go("organisation")}>
+              ND
+            </button>
+          </div>
+          {notificationsOpen && (
+            <section className="notification-panel">
+              <div>
+                <span>
+                  <b>Employer notifications</b>
+                  <small>{notificationsRead ? "You’re all caught up" : "3 unread"}</small>
+                </span>
+                <button onClick={() => setNotificationsRead(true)}>Mark all read</button>
+              </div>
+              {[
+                [
+                  "New application received",
+                  "Anesu applied for Senior Product Designer",
+                  "employer-applications",
+                ],
+                ["Professional replied", "Farai replied to your conversation", "messages"],
+                [
+                  "Listing deadline approaching",
+                  "Senior Product Designer closes soon",
+                  "employer-jobs",
+                ],
+              ].map(([title, copy, destination]) => (
+                <button
+                  className={notificationsRead ? "read" : ""}
+                  key={title}
+                  onClick={() => {
+                    setNotificationsRead(true);
+                    setNotificationsOpen(false);
+                    go(destination as Page);
+                  }}
+                >
+                  <span />
+                  <div>
+                    <b>{title}</b>
+                    <p>{copy}</p>
+                    <small>Today</small>
+                  </div>
+                </button>
+              ))}
+            </section>
+          )}
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function EmployerOverview({
+  go,
+  openProfessional,
+  jobsList,
+  applicants,
+  shortlistCount,
+}: {
+  go: (page: Page) => void;
+  openProfessional: (id: number) => void;
+  jobsList: EmployerJob[];
+  applicants: EmployerApplicant[];
+  shortlistCount: number;
+}) {
+  const activeJobs = jobsList.filter((job) => job.status === "Active").length;
+  return (
+    <main className="app-page employer-page">
+      <PageHeader
+        eyebrow="EMPLOYER OVERVIEW"
+        title="Good morning, Northstar team."
+        copy="Here’s what is moving your recruitment forward today."
+        action={
+          <div className="header-buttons">
+            <Button variant="secondary" onClick={() => go("talent")}>
+              <Search size={16} /> Discover talent
+            </Button>
+            <Button onClick={() => go("post-job")}>
+              <Plus size={16} /> Post a job
+            </Button>
+          </div>
+        }
+      />
+      <section className="stat-grid">
+        {[
+          [UserRound, "Professionals discovered", "1,248", "42 recently active", "indigo"],
+          [
+            BriefcaseBusiness,
+            "Active job listings",
+            String(activeJobs),
+            "1 deadline this week",
+            "blue",
+          ],
+          [FileText, "Applications received", String(applicants.length), "2 new today", "mint"],
+          [BookOpen, "Shortlisted talent", String(shortlistCount), "Across 2 lists", "amber"],
+        ].map(([Icon, label, value, sub, color]) => (
+          <article className="stat-card" key={String(label)}>
+            <div className={`stat-icon ${color}`}>
+              <Icon size={19} />
+            </div>
+            <span>{String(label)}</span>
+            <strong>{String(value)}</strong>
+            <small>{String(sub)}</small>
+          </article>
+        ))}
+      </section>
+      <section className="employer-dashboard-grid">
+        <article className="panel employer-candidate-panel">
+          <div className="panel-heading">
+            <div>
+              <span>RECOMMENDED PROFESSIONALS</span>
+              <h2>Talent worth meeting</h2>
+            </div>
+            <button onClick={() => go("talent")}>
+              View directory <ArrowRight size={15} />
+            </button>
+          </div>
+          {professionals.slice(0, 3).map((person) => (
+            <button
+              className="employer-person-row"
+              key={person.id}
+              onClick={() => openProfessional(person.id)}
+            >
+              <span className="talent-avatar" style={{ background: person.color }}>
+                {person.initials}
+              </span>
+              <span>
+                <b>{person.name}</b>
+                <small>{person.headline}</small>
+                <i>{person.skills.slice(0, 3).join(" · ")}</i>
+              </span>
+              <em>{person.experience} yrs</em>
+              <ArrowRight size={16} />
+            </button>
+          ))}
+        </article>
+        <article className="panel employer-activity-panel">
+          <div className="panel-heading">
+            <div>
+              <span>RECENT ACTIVITY</span>
+              <h2>Recruitment updates</h2>
+            </div>
+          </div>
+          {[
+            ["New application", "Anesu applied for Senior Product Designer", "12 min ago"],
+            ["Candidate active", "Farai updated their portfolio", "Today"],
+            ["Listing deadline", "UX Researcher closes in 19 days", "Today"],
+            ["Shortlist update", "Tariro was added to Engineering talent", "Yesterday"],
+          ].map(([title, copy, time]) => (
+            <div className="activity-item" key={copy}>
+              <span />
+              <div>
+                <b>{title}</b>
+                <p>{copy}</p>
+                <small>{time}</small>
+              </div>
+            </div>
+          ))}
+        </article>
+        <article className="panel employer-applications-preview">
+          <div className="panel-heading">
+            <div>
+              <span>RECENT APPLICATIONS</span>
+              <h2>New people to review</h2>
+            </div>
+            <button onClick={() => go("employer-applications")}>
+              View all <ArrowRight size={15} />
+            </button>
+          </div>
+          {applicants.slice(0, 3).map((application) => {
+            const person = professionals.find((item) => item.id === application.professionalId)!;
+            const job = jobsList.find((item) => item.id === application.jobId);
+            return (
+              <button key={application.id} onClick={() => openProfessional(person.id)}>
+                <span className="talent-avatar" style={{ background: person.color }}>
+                  {person.initials}
+                </span>
+                <span>
+                  <b>{person.name}</b>
+                  <small>{job?.title}</small>
+                </span>
+                <em>{application.status}</em>
+                <ArrowRight size={15} />
+              </button>
+            );
+          })}
+        </article>
+        <article className="panel recently-viewed">
+          <div className="panel-heading">
+            <div>
+              <span>RECENTLY VIEWED</span>
+              <h2>Continue reviewing</h2>
+            </div>
+          </div>
+          <div>
+            {professionals.slice(3, 6).map((person) => (
+              <button key={person.id} onClick={() => openProfessional(person.id)}>
+                <span className="talent-avatar" style={{ background: person.color }}>
+                  {person.initials}
+                </span>
+                <b>{person.name}</b>
+                <small>{person.profession}</small>
+              </button>
+            ))}
+          </div>
+        </article>
+      </section>
+    </main>
+  );
+}
+
+function TalentCard({
+  person,
+  shortlisted,
+  openProfessional,
+  toggleShortlist,
+}: {
+  person: Professional;
+  shortlisted: boolean;
+  openProfessional: (id: number) => void;
+  toggleShortlist: (id: number) => void;
+}) {
+  return (
+    <article className="talent-card panel">
+      <div className="talent-card-head">
+        <span className="talent-avatar large" style={{ background: person.color }}>
+          {person.initials}
+        </span>
+        <div>
+          <h3>{person.name}</h3>
+          <p>{person.headline}</p>
+        </div>
+        <button
+          className={shortlisted ? "save saved" : "save"}
+          aria-label={shortlisted ? "Remove from shortlist" : "Shortlist professional"}
+          onClick={() => toggleShortlist(person.id)}
+        >
+          <BookOpen size={17} />
+        </button>
+      </div>
+      <div className="talent-meta">
+        <span>
+          <BriefcaseBusiness size={13} /> {person.experience} years
+        </span>
+        <span>
+          <MapPin size={13} /> {person.location}
+        </span>
+        <span>
+          <Clock3 size={13} /> {person.availability}
+        </span>
+      </div>
+      <p className="talent-summary">{person.summary}</p>
+      <div className="skill-row">
+        {person.skills.slice(0, 4).map((skill) => (
+          <span key={skill}>{skill}</span>
+        ))}
+      </div>
+      <div className="talent-card-foot">
+        <span>
+          {person.completeness}% complete {person.portfolio && "· Portfolio"}
+        </span>
+        <Button variant="secondary" onClick={() => openProfessional(person.id)}>
+          View profile
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+function TalentDirectory({
+  openProfessional,
+  shortlisted,
+  toggleShortlist,
+}: {
+  openProfessional: (id: number) => void;
+  shortlisted: number[];
+  toggleShortlist: (id: number) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [profession, setProfession] = useState("All professions");
+  const [location, setLocation] = useState("");
+  const [experience, setExperience] = useState("Any experience");
+  const [availability, setAvailability] = useState("Any availability");
+  const [arrangement, setArrangement] = useState("Any arrangement");
+  const [sort, setSort] = useState("Best match");
+  const [loading, setLoading] = useState(false);
+  const results = useMemo(() => {
+    const filtered = professionals.filter((person) => {
+      const searchable =
+        `${person.name} ${person.headline} ${person.profession} ${person.skills.join(" ")} ${person.industry}`.toLowerCase();
+      return (
+        searchable.includes(query.toLowerCase()) &&
+        (profession === "All professions" || person.profession === profession) &&
+        person.location.toLowerCase().includes(location.toLowerCase()) &&
+        (experience === "Any experience" ||
+          (experience === "0–3 years"
+            ? person.experience <= 3
+            : experience === "4–6 years"
+              ? person.experience >= 4 && person.experience <= 6
+              : person.experience >= 7)) &&
+        (availability === "Any availability" ||
+          person.availability.toLowerCase().includes(availability.toLowerCase())) &&
+        (arrangement === "Any arrangement" ||
+          person.arrangement.toLowerCase().includes(arrangement.toLowerCase()))
+      );
+    });
+    return [...filtered].sort((a, b) =>
+      sort === "Most experienced"
+        ? b.experience - a.experience
+        : sort === "Recently active"
+          ? b.id - a.id
+          : b.completeness - a.completeness,
+    );
+  }, [arrangement, availability, experience, location, profession, query, sort]);
+  const reset = () => {
+    setQuery("");
+    setProfession("All professions");
+    setLocation("");
+    setExperience("Any experience");
+    setAvailability("Any availability");
+    setArrangement("Any arrangement");
+  };
+  return (
+    <main className="app-page employer-page">
+      <PageHeader
+        eyebrow="DISCOVER TALENT"
+        title="Find people who can move the work forward."
+        copy="Explore professional profiles shared for employer discovery. Private contact details stay protected."
+      />
+      <section className="talent-search">
+        <div>
+          <Search size={20} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Name, profession, title, skill or keyword"
+          />
+        </div>
+        <Button
+          onClick={() => {
+            setLoading(true);
+            window.setTimeout(() => setLoading(false), 600);
+          }}
+        >
+          Search talent
+        </Button>
+      </section>
+      <div className="profession-chips">
+        {[
+          "All professions",
+          "Product Design",
+          "UI/UX Design",
+          "Software Development",
+          "Digital Marketing",
+          "Finance and Accounting",
+          "Human Resources",
+        ].map((item) => (
+          <button
+            key={item}
+            className={profession === item ? "active" : ""}
+            onClick={() => setProfession(item)}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      <section className="talent-layout">
+        <aside className="filter-panel talent-filters">
+          <div>
+            <strong>Filters</strong>
+            <button onClick={reset}>Reset</button>
+          </div>
+          <label>Location</label>
+          <input
+            value={location}
+            onChange={(event) => setLocation(event.target.value)}
+            placeholder="City or country"
+          />
+          <label>Years of experience</label>
+          <select value={experience} onChange={(event) => setExperience(event.target.value)}>
+            <option>Any experience</option>
+            <option>0–3 years</option>
+            <option>4–6 years</option>
+            <option>7+ years</option>
+          </select>
+          <label>Availability</label>
+          <select value={availability} onChange={(event) => setAvailability(event.target.value)}>
+            <option>Any availability</option>
+            <option>Available</option>
+            <option>Open</option>
+            <option>Actively looking</option>
+          </select>
+          <label>Work arrangement</label>
+          <select value={arrangement} onChange={(event) => setArrangement(event.target.value)}>
+            <option>Any arrangement</option>
+            <option>Remote</option>
+            <option>Hybrid</option>
+            <option>On-site</option>
+          </select>
+          <label>Qualification</label>
+          <select>
+            <option>Any qualification</option>
+            <option>Degree</option>
+            <option>Diploma</option>
+          </select>
+          <label>Employment preference</label>
+          <select>
+            <option>Any preference</option>
+            <option>Full-time</option>
+            <option>Contract</option>
+          </select>
+        </aside>
+        <div className="talent-results">
+          <div className="result-head">
+            <div>
+              <h2>Discoverable professionals</h2>
+              <p>{results.length} profiles match your search</p>
+            </div>
+            <select value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option>Best match</option>
+              <option>Most relevant</option>
+              <option>Recently active</option>
+              <option>Most experienced</option>
+            </select>
+          </div>
+          {loading ? (
+            <div className="talent-loading">
+              {[1, 2, 3, 4].map((item) => (
+                <span key={item} />
+              ))}
+            </div>
+          ) : results.length ? (
+            <div className="talent-grid">
+              {results.map((person) => (
+                <TalentCard
+                  key={person.id}
+                  person={person}
+                  shortlisted={shortlisted.includes(person.id)}
+                  openProfessional={openProfessional}
+                  toggleShortlist={toggleShortlist}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state panel">
+              <Search size={28} />
+              <h3>No matching professionals</h3>
+              <p>Try removing a filter or searching a broader skill or profession.</p>
+              <Button onClick={reset}>Reset search</Button>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function EmployerTalentProfile({
+  go,
+  personId,
+  shortlisted,
+  toggleShortlist,
+}: {
+  go: (page: Page) => void;
+  personId: number;
+  shortlisted: boolean;
+  toggleShortlist: () => void;
+}) {
+  const person = professionals.find((item) => item.id === personId) ?? professionals[0];
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [contacted, setContacted] = useState(false);
+  return (
+    <main className="app-page employer-page">
+      <button className="back-link" onClick={() => go("talent")}>
+        <ArrowLeft size={16} /> Back to talent
+      </button>
+      <section className="talent-profile-head panel">
+        <span className="talent-avatar xl" style={{ background: person.color }}>
+          {person.initials}
+        </span>
+        <div>
+          <span className="availability-badge">{person.availability}</span>
+          <h1>{person.name}</h1>
+          <p>{person.headline}</p>
+          <div className="talent-meta">
+            <span>
+              <MapPin size={13} /> {person.location}
+            </span>
+            <span>
+              <BriefcaseBusiness size={13} /> {person.experience} years
+            </span>
+            <span>
+              <Eye size={13} /> Discoverable profile
+            </span>
+          </div>
+        </div>
+        <div className="detail-actions">
+          <Button onClick={toggleShortlist}>
+            {shortlisted ? <Check size={15} /> : <BookOpen size={15} />}
+            {shortlisted ? "Shortlisted" : "Shortlist professional"}
+          </Button>
+          <Button variant="secondary" onClick={() => setInviteOpen(true)}>
+            Invite to apply
+          </Button>
+          <button className="contact-link" onClick={() => setContacted(true)}>
+            <MessageSquareText size={15} /> Contact professional
+          </button>
+        </div>
+      </section>
+      {contacted && (
+        <div className="notice">
+          <ShieldCheck size={17} />
+          <span>
+            <b>Prototype message created.</b> No message or email has been transmitted.
+          </span>
+        </div>
+      )}
+      <section className="talent-profile-grid">
+        <div className="profile-sections">
+          {[
+            ["PROFESSIONAL SUMMARY", person.summary],
+            ["SKILLS & EXPERTISE", person.skills.join(" · ")],
+            [
+              "WORK EXPERIENCE",
+              `Senior-level contributions across ${person.industry} · ${person.experience} years total experience`,
+            ],
+            ["EDUCATION", person.education],
+            ["CERTIFICATIONS", "No certifications have been shared publicly."],
+            [
+              "PROJECTS & PORTFOLIO",
+              person.portfolio
+                ? "Portfolio and selected project case studies available."
+                : "No public portfolio shared.",
+            ],
+            ["LANGUAGES", "English · Shona"],
+            ["CAREER INTERESTS", `${person.profession} opportunities · ${person.arrangement}`],
+          ].map(([title, copy]) => (
+            <article className="panel" key={title}>
+              <span>{title}</span>
+              <p>{copy}</p>
+            </article>
+          ))}
+        </div>
+        <aside>
+          <div className="panel employer-match-card">
+            <span>SEARCH ALIGNMENT</span>
+            <h2>Why this profile appears</h2>
+            {[
+              "Profession aligns with your search",
+              `${person.experience} years relevant experience`,
+              `${person.skills.slice(0, 2).join(" and ")} shared publicly`,
+              person.arrangement,
+            ].map((item) => (
+              <p key={item}>
+                <CheckCircle2 size={15} /> {item}
+              </p>
+            ))}
+            <small>
+              Search alignment is informational and does not verify credentials or guarantee
+              suitability.
+            </small>
+          </div>
+          <div className="panel privacy-card">
+            <LockKeyhole size={18} />
+            <div>
+              <b>Public profile information</b>
+              <p>
+                Private email, phone number and unpublished documents are not visible. CV access is
+                only shown when the professional permits it.
+              </p>
+            </div>
+          </div>
+          <div className="panel cv-access-card">
+            <FileText size={18} />
+            <div>
+              <b>CV preview</b>
+              <p>This professional has not enabled directory CV access.</p>
+            </div>
+          </div>
+        </aside>
+      </section>
+      {inviteOpen && (
+        <div className="modal-backdrop">
+          <section className="application-modal">
+            <button className="modal-close" onClick={() => setInviteOpen(false)}>
+              <X size={18} />
+            </button>
+            <span className="auth-kicker">INVITE TO APPLY</span>
+            <h2>Invite {person.name}.</h2>
+            <p>Select an active vacancy and include a short, respectful message.</p>
+            <label>
+              Job opportunity
+              <select>
+                <option>Senior Product Designer</option>
+                <option>UX Researcher</option>
+              </select>
+            </label>
+            <label>
+              Message
+              <textarea
+                defaultValue={`Hi ${person.name}, your experience appears relevant to a role at Northstar Digital. We’d like to invite you to review it.`}
+              />
+            </label>
+            <Button onClick={() => setInviteOpen(false)}>Create prototype invitation</Button>
+            <div className="form-note">
+              <ShieldCheck size={15} /> No invitation is transmitted in this prototype.
+            </div>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function PostJob({
+  go,
+  publishJob,
+}: {
+  go: (page: Page) => void;
+  publishJob: (job: EmployerJob) => void;
+}) {
+  const [step, setStep] = useState(1);
+  const [published, setPublished] = useState(false);
+  const [title, setTitle] = useState("Senior Product Designer");
+  const [profession, setProfession] = useState("Product Design");
+  const [deadline, setDeadline] = useState("2025-07-31");
+  const steps = [
+    "Job information",
+    "Description",
+    "Compensation & application",
+    "Review & publish",
+  ];
+  const complete = (status: "Draft" | "Active") => {
+    publishJob({
+      id: Date.now(),
+      title,
+      profession,
+      published: status === "Active" ? "Today" : "Not published",
+      deadline,
+      applicants: 0,
+      status,
+    });
+    if (status === "Active") setPublished(true);
+    else go("employer-jobs");
+  };
+  if (published) {
+    return (
+      <main className="app-page employer-page">
+        <div className="publish-success panel">
+          <CheckCircle2 size={42} />
+          <span className="auth-kicker">JOB PUBLISHED</span>
+          <h1>Your opportunity is live.</h1>
+          <p>
+            {title} has been added to My Job Listings. This is stored only in the current prototype
+            session.
+          </p>
+          <div>
+            <Button onClick={() => go("employer-jobs")}>Manage job listings</Button>
+            <Button variant="secondary" onClick={() => go("talent")}>
+              Discover talent
+            </Button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  return (
+    <main className="app-page employer-page">
+      <PageHeader
+        eyebrow="POST A JOB"
+        title="Publish an opportunity with clarity."
+        copy="A guided workflow helps professionals understand the role before they apply."
+      />
+      <div className="post-job-progress">
+        {steps.map((label, index) => (
+          <button
+            key={label}
+            className={step === index + 1 ? "active" : step > index + 1 ? "complete" : ""}
+            onClick={() => setStep(index + 1)}
+          >
+            <span>{step > index + 1 ? <Check size={13} /> : index + 1}</span>
+            <b>{label}</b>
+          </button>
+        ))}
+      </div>
+      <section className="post-job-card panel">
+        <div className="step-count">STEP {step} OF 4</div>
+        <h2>{steps[step - 1]}</h2>
+        {step === 1 && (
+          <div className="job-form-grid">
+            <label>
+              Job title
+              <input required value={title} onChange={(event) => setTitle(event.target.value)} />
+            </label>
+            <label>
+              Profession or category
+              <select value={profession} onChange={(event) => setProfession(event.target.value)}>
+                <option>Product Design</option>
+                <option>UI/UX Design</option>
+                <option>Software Development</option>
+                <option>Digital Marketing</option>
+              </select>
+            </label>
+            <label>
+              Organisation
+              <input defaultValue="Northstar Digital" />
+            </label>
+            <label>
+              Department
+              <input defaultValue="Product & Design" />
+            </label>
+            <label>
+              Job location
+              <input defaultValue="Harare, Zimbabwe" />
+            </label>
+            <label>
+              Employment type
+              <select>
+                <option>Full-time</option>
+                <option>Part-time</option>
+                <option>Contract</option>
+                <option>Internship</option>
+              </select>
+            </label>
+            <label>
+              Work arrangement
+              <select>
+                <option>Hybrid</option>
+                <option>Remote</option>
+                <option>On-site</option>
+              </select>
+            </label>
+          </div>
+        )}
+        {step === 2 && (
+          <div className="job-form-stack">
+            <label>
+              Job summary
+              <textarea defaultValue="Lead the design of clear, trusted digital products for customers across Southern Africa." />
+            </label>
+            <label>
+              Responsibilities
+              <textarea
+                defaultValue={
+                  "Lead discovery and product design from concept to delivery.\nPartner with research, product and engineering.\nContribute to accessible design systems."
+                }
+              />
+            </label>
+            <label>
+              Required skills
+              <input defaultValue="Product design, UX research, Figma, Prototyping" />
+              <small>Separate skills with commas.</small>
+            </label>
+            <label>
+              Qualifications
+              <textarea defaultValue="Degree or equivalent practical experience. Portfolio demonstrating end-to-end product thinking." />
+            </label>
+            <label>
+              Experience requirements
+              <input defaultValue="4+ years in product or UX design" />
+            </label>
+            <label>
+              Preferred skills
+              <input defaultValue="Fintech, accessibility, facilitation" />
+            </label>
+          </div>
+        )}
+        {step === 3 && (
+          <div className="job-form-grid">
+            <label>
+              Salary minimum
+              <input type="number" placeholder="Optional" />
+            </label>
+            <label>
+              Salary maximum
+              <input type="number" placeholder="Optional" />
+            </label>
+            <label>
+              Application deadline
+              <input
+                type="date"
+                value={deadline}
+                onChange={(event) => setDeadline(event.target.value)}
+              />
+            </label>
+            <label>
+              Number of positions
+              <input type="number" defaultValue="1" min="1" />
+            </label>
+            <label>
+              Application method
+              <select>
+                <option>Direct application through Arcway</option>
+                <option>External application website</option>
+              </select>
+            </label>
+            <label className="full">
+              Additional instructions
+              <textarea placeholder="Portfolio, work samples or questions applicants should prepare." />
+            </label>
+          </div>
+        )}
+        {step === 4 && (
+          <div className="job-review">
+            <div>
+              <span>JOB TITLE</span>
+              <h3>{title}</h3>
+              <p>Northstar Digital · Harare, Zimbabwe · Hybrid · Full-time</p>
+            </div>
+            <div>
+              <span>PROFESSION</span>
+              <b>{profession}</b>
+            </div>
+            <div>
+              <span>DEADLINE</span>
+              <b>{deadline}</b>
+            </div>
+            <div className="notice compact">
+              <ShieldCheck size={17} /> Review all information before publishing. You can pause,
+              edit or close the listing later.
+            </div>
+          </div>
+        )}
+        <div className="post-job-actions">
+          <Button
+            variant="quiet"
+            onClick={() => (step > 1 ? setStep(step - 1) : go("employer-jobs"))}
+          >
+            {step > 1 && <ArrowLeft size={15} />}
+            {step > 1 ? "Back" : "Cancel"}
+          </Button>
+          <div>
+            {step === 4 && (
+              <Button variant="secondary" onClick={() => complete("Draft")}>
+                Save as draft
+              </Button>
+            )}
+            <Button onClick={() => (step < 4 ? setStep(step + 1) : complete("Active"))}>
+              {step < 4 ? "Continue" : "Publish job"} <ArrowRight size={15} />
+            </Button>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function EmployerJobListings({
+  go,
+  jobsList,
+  updateJob,
+}: {
+  go: (page: Page) => void;
+  jobsList: EmployerJob[];
+  updateJob: (id: number, status: EmployerJob["status"]) => void;
+}) {
+  const [filter, setFilter] = useState("All");
+  const statusForFilter = (value: string) => (value === "Drafts" ? "Draft" : value);
+  const filtered = jobsList.filter(
+    (job) => filter === "All" || job.status === statusForFilter(filter),
+  );
+  return (
+    <main className="app-page employer-page">
+      <PageHeader
+        eyebrow="MY JOB LISTINGS"
+        title="Manage every open opportunity."
+        copy="Review performance, applicants and listing status from one place."
+        action={
+          <Button onClick={() => go("post-job")}>
+            <Plus size={16} /> Post a job
+          </Button>
+        }
+      />
+      <div className="application-tabs">
+        {["All", "Drafts", "Active", "Paused", "Closed"].map((item) => (
+          <button
+            key={item}
+            className={filter === item ? "active" : ""}
+            onClick={() => setFilter(item)}
+          >
+            {item}
+            <span>
+              {item === "All"
+                ? jobsList.length
+                : jobsList.filter((job) => job.status === statusForFilter(item)).length}
+            </span>
+          </button>
+        ))}
+      </div>
+      <section className="employer-listings">
+        {filtered.map((job) => (
+          <article className="employer-job-card panel" key={job.id}>
+            <div>
+              <span className={`listing-status ${job.status.toLowerCase()}`}>{job.status}</span>
+              <h3>{job.title}</h3>
+              <p>{job.profession}</p>
+            </div>
+            <span>
+              <small>Published</small>
+              <b>{job.published}</b>
+            </span>
+            <span>
+              <small>Deadline</small>
+              <b>{job.deadline}</b>
+            </span>
+            <span>
+              <small>Applicants</small>
+              <b>{job.applicants}</b>
+            </span>
+            <div className="listing-actions">
+              <Button variant="secondary" onClick={() => go("employer-applications")}>
+                View applicants
+              </Button>
+              <button onClick={() => go("post-job")}>Edit</button>
+              <button onClick={() => go("post-job")}>Preview</button>
+              <button
+                onClick={() => updateJob(job.id, job.status === "Active" ? "Paused" : "Active")}
+              >
+                {job.status === "Active" ? "Pause" : "Republish"}
+              </button>
+              <button onClick={() => updateJob(job.id, "Closed")}>Close</button>
+            </div>
+          </article>
+        ))}
+        {!filtered.length && (
+          <div className="empty-state panel">
+            <BriefcaseBusiness size={28} />
+            <h3>No {filter.toLowerCase()} listings</h3>
+            <p>Listings with this status will appear here.</p>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function EmployerApplications({
+  go,
+  jobsList,
+  applicants,
+  setApplicants,
+  openProfessional,
+}: {
+  go: (page: Page) => void;
+  jobsList: EmployerJob[];
+  applicants: EmployerApplicant[];
+  setApplicants: React.Dispatch<React.SetStateAction<EmployerApplicant[]>>;
+  openProfessional: (id: number) => void;
+}) {
+  const [jobFilter, setJobFilter] = useState("All jobs");
+  const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [selected, setSelected] = useState<number | null>(null);
+  const filtered = applicants.filter((application) => {
+    const job = jobsList.find((item) => item.id === application.jobId);
+    return (
+      (jobFilter === "All jobs" || job?.title === jobFilter) &&
+      (statusFilter === "All statuses" || application.status === statusFilter)
+    );
+  });
+  const active = applicants.find((item) => item.id === selected);
+  const activePerson = professionals.find((person) => person.id === active?.professionalId);
+  const statuses: EmployerApplicant["status"][] = [
+    "New",
+    "Under Review",
+    "Shortlisted",
+    "Interview",
+    "Successful",
+    "Unsuccessful",
+  ];
+  return (
+    <main className="app-page employer-page">
+      <PageHeader
+        eyebrow="APPLICATION MANAGEMENT"
+        title="Review people, not just documents."
+        copy="Manage applicants by vacancy, update progress and keep internal notes."
+      />
+      <div className="employer-application-filters">
+        <select value={jobFilter} onChange={(event) => setJobFilter(event.target.value)}>
+          <option>All jobs</option>
+          {jobsList.map((job) => (
+            <option key={job.id}>{job.title}</option>
+          ))}
+        </select>
+        <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <option>All statuses</option>
+          {statuses.map((status) => (
+            <option key={status}>{status}</option>
+          ))}
+        </select>
+        <span>{filtered.length} applicants</span>
+      </div>
+      <section className="employer-applicant-grid">
+        {filtered.map((application) => {
+          const person = professionals.find((item) => item.id === application.professionalId)!;
+          const job = jobsList.find((item) => item.id === application.jobId);
+          return (
+            <article className="applicant-card panel" key={application.id}>
+              <div>
+                <span className="talent-avatar" style={{ background: person.color }}>
+                  {person.initials}
+                </span>
+                <span>
+                  <h3>{person.name}</h3>
+                  <p>{person.headline}</p>
+                </span>
+              </div>
+              <span
+                className={`listing-status ${application.status.toLowerCase().replace(" ", "-")}`}
+              >
+                {application.status}
+              </span>
+              <dl>
+                <div>
+                  <dt>Applied for</dt>
+                  <dd>{job?.title}</dd>
+                </div>
+                <div>
+                  <dt>Applied</dt>
+                  <dd>{application.date}</dd>
+                </div>
+                <div>
+                  <dt>Experience</dt>
+                  <dd>{person.experience} years</dd>
+                </div>
+              </dl>
+              <div className="skill-row">
+                {person.skills.slice(0, 3).map((skill) => (
+                  <span key={skill}>{skill}</span>
+                ))}
+              </div>
+              <div>
+                <Button variant="secondary" onClick={() => openProfessional(person.id)}>
+                  View profile
+                </Button>
+                <button onClick={() => setSelected(application.id)}>
+                  Review application <ArrowRight size={14} />
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </section>
+      {active && activePerson && (
+        <div className="modal-backdrop">
+          <section className="application-detail-modal">
+            <button className="modal-close" onClick={() => setSelected(null)}>
+              <X size={18} />
+            </button>
+            <span className="auth-kicker">APPLICANT REVIEW</span>
+            <h2>{activePerson.name}</h2>
+            <p>{activePerson.headline}</p>
+            <div className="application-detail-grid">
+              <span>
+                <small>Application status</small>
+                <b>{active.status}</b>
+              </span>
+              <span>
+                <small>Application date</small>
+                <b>{active.date}</b>
+              </span>
+              <span>
+                <small>Experience</small>
+                <b>{activePerson.experience} years</b>
+              </span>
+              <span>
+                <small>CV</small>
+                <b>Submitted CV · Preview</b>
+              </span>
+            </div>
+            <label>
+              Status
+              <select
+                value={active.status}
+                onChange={(event) =>
+                  setApplicants((current) =>
+                    current.map((item) =>
+                      item.id === active.id
+                        ? { ...item, status: event.target.value as EmployerApplicant["status"] }
+                        : item,
+                    ),
+                  )
+                }
+              >
+                {statuses.map((status) => (
+                  <option key={status}>{status}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Internal notes
+              <textarea
+                value={active.note}
+                onChange={(event) =>
+                  setApplicants((current) =>
+                    current.map((item) =>
+                      item.id === active.id ? { ...item, note: event.target.value } : item,
+                    ),
+                  )
+                }
+                placeholder="Visible only to your hiring team."
+              />
+            </label>
+            <div className="modal-button-row">
+              <Button onClick={() => setSelected(null)}>Save review</Button>
+              <Button variant="secondary" onClick={() => openProfessional(activePerson.id)}>
+                Open profile
+              </Button>
+            </div>
+            <button className="contact-link" onClick={() => go("messages")}>
+              <MessageSquareText size={15} /> Contact applicant
+            </button>
+            <div className="form-note">
+              <LockKeyhole size={15} /> Internal notes are represented only in this frontend
+              prototype.
+            </div>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function ShortlistedTalent({
+  shortlisted,
+  toggleShortlist,
+  openProfessional,
+}: {
+  shortlisted: number[];
+  toggleShortlist: (id: number) => void;
+  openProfessional: (id: number) => void;
+}) {
+  const [list, setList] = useState("All saved talent");
+  const people = professionals.filter((person) => shortlisted.includes(person.id));
+  return (
+    <main className="app-page employer-page">
+      <PageHeader
+        eyebrow="SHORTLISTED TALENT"
+        title="Keep promising people in view."
+        copy="Organise saved professionals, add private notes and return to their public profiles."
+      />
+      <div className="application-tabs">
+        {["All saved talent", "Product & Design", "Future opportunities"].map((item) => (
+          <button
+            key={item}
+            className={list === item ? "active" : ""}
+            onClick={() => setList(item)}
+          >
+            {item}
+            <span>{people.length}</span>
+          </button>
+        ))}
+      </div>
+      {people.length ? (
+        <div className="talent-grid">
+          {people.map((person) => (
+            <article className="talent-card panel" key={person.id}>
+              <div className="talent-card-head">
+                <span className="talent-avatar large" style={{ background: person.color }}>
+                  {person.initials}
+                </span>
+                <div>
+                  <h3>{person.name}</h3>
+                  <p>{person.headline}</p>
+                </div>
+              </div>
+              <div className="talent-meta">
+                <span>
+                  <Clock3 size={13} /> Saved 16 Jun
+                </span>
+                <span>{person.availability}</span>
+              </div>
+              <label className="shortlist-note">
+                Private note
+                <textarea defaultValue="Strong profile to revisit for an upcoming role." />
+              </label>
+              <div className="talent-card-foot">
+                <button className="remove-saved" onClick={() => toggleShortlist(person.id)}>
+                  Remove
+                </button>
+                <Button variant="secondary" onClick={() => openProfessional(person.id)}>
+                  View profile
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state panel">
+          <BookOpen size={28} />
+          <h3>No shortlisted professionals</h3>
+          <p>Save professionals from Discover Talent to review them here.</p>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function EmployerMessages({ openProfessional }: { openProfessional: (id: number) => void }) {
+  const [conversation, setConversation] = useState(1);
+  const [draft, setDraft] = useState("");
+  const [messages, setMessages] = useState<Record<number, string[]>>({
+    1: [
+      "Hi Farai, your portfolio work appears relevant to a role at Northstar Digital.",
+      "Thank you. I’d be happy to learn more about the role.",
+    ],
+    2: ["Hi Anesu, would you be open to reviewing our Senior Product Designer opportunity?"],
+  });
+  const person = professionals.find((item) => item.id === conversation) ?? professionals[0];
+  return (
+    <main className="app-page employer-page">
+      <PageHeader
+        eyebrow="MESSAGES"
+        title="Conversations with professionals."
+        copy="Prototype messaging is available only where professionals have enabled contact."
+      />
+      <section className="messages-layout panel">
+        <aside>
+          {[professionals[0], professionals[5]].map((item, index) => (
+            <button
+              key={item.id}
+              className={conversation === item.id ? "active" : ""}
+              onClick={() => setConversation(item.id)}
+            >
+              <span className="talent-avatar" style={{ background: item.color }}>
+                {item.initials}
+              </span>
+              <span>
+                <b>{item.name}</b>
+                <small>{index === 0 ? "Thank you. I’d be happy…" : "Invitation to apply"}</small>
+              </span>
+              {index === 1 && <i />}
+            </button>
+          ))}
+        </aside>
+        <div className="message-thread">
+          <header>
+            <button onClick={() => openProfessional(person.id)}>
+              <span className="talent-avatar" style={{ background: person.color }}>
+                {person.initials}
+              </span>
+              <span>
+                <b>{person.name}</b>
+                <small>{person.headline}</small>
+              </span>
+            </button>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setDraft(
+                  `Hi ${person.name}, we’d like to invite you to review our Senior Product Designer opportunity.`,
+                )
+              }
+            >
+              Invite to apply
+            </Button>
+          </header>
+          <div className="message-list">
+            {(messages[conversation] ?? []).map((message, index) => (
+              <p className={index % 2 === 0 ? "sent" : "received"} key={`${message}-${index}`}>
+                {message}
+                <small>
+                  {index % 2 === 0 ? "You · 10:24" : `${person.name.split(" ")[0]} · 10:41`}
+                </small>
+              </p>
+            ))}
+          </div>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!draft.trim()) return;
+              setMessages((current) => ({
+                ...current,
+                [conversation]: [...(current[conversation] ?? []), draft.trim()],
+              }));
+              setDraft("");
+            }}
+          >
+            <input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Write a message…"
+            />
+            <Button type="submit">Send</Button>
+          </form>
+          <div className="form-note">
+            <ShieldCheck size={14} /> Frontend prototype only — messages are not transmitted or
+            permanently stored.
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function OrganisationProfile() {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  return (
+    <main className="app-page employer-page">
+      <PageHeader
+        eyebrow="ORGANISATION PROFILE"
+        title="Present your organisation clearly."
+        copy="Professionals use this information to understand who is hiring and why."
+        action={
+          <Button
+            onClick={() => {
+              if (editing) {
+                setSaved(true);
+                window.setTimeout(() => setSaved(false), 1800);
+              }
+              setEditing(!editing);
+            }}
+          >
+            {editing ? <Check size={15} /> : <FilePenLine size={15} />}
+            {editing ? "Save profile" : "Edit profile"}
+          </Button>
+        }
+      />
+      {saved && (
+        <div className="save-confirmation">
+          <CheckCircle2 size={17} /> Organisation profile saved in this prototype.
+        </div>
+      )}
+      <section className="organisation-profile-layout">
+        <aside className="panel organisation-card">
+          <div className="organisation-logo">ND</div>
+          <h2>Northstar Digital</h2>
+          <p>Technology & financial services</p>
+          <span>
+            <MapPin size={14} /> Harare, Zimbabwe
+          </span>
+          <div className="organisation-verification">
+            <ShieldCheck size={15} />
+            <span>
+              <b>Verification not completed</b>
+              <small>No verification badge is displayed publicly.</small>
+            </span>
+          </div>
+        </aside>
+        <div className="profile-sections">
+          <article className="panel">
+            <span>ABOUT THE ORGANISATION</span>
+            {editing ? (
+              <textarea defaultValue="Northstar Digital builds clear, inclusive financial products for customers across Southern Africa." />
+            ) : (
+              <p>
+                Northstar Digital builds clear, inclusive financial products for customers across
+                Southern Africa.
+              </p>
+            )}
+          </article>
+          <article className="panel organisation-facts">
+            <span>ORGANISATION INFORMATION</span>
+            <div>
+              <p>
+                <small>Industry</small>
+                <b>Technology & financial services</b>
+              </p>
+              <p>
+                <small>Organisation size</small>
+                <b>51–200 people</b>
+              </p>
+              <p>
+                <small>Website</small>
+                <b>northstar.example</b>
+              </p>
+              <p>
+                <small>Active vacancies</small>
+                <b>2 opportunities</b>
+              </p>
+            </div>
+          </article>
+          <article className="panel">
+            <span>WORKING AT NORTHSTAR</span>
+            <p>
+              Cross-functional teams, thoughtful product practice and a commitment to accessible
+              financial services.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function EmployerSettings({ switchWorkspace }: { switchWorkspace: () => void }) {
+  const [active, setActive] = useState("Workspace");
+  const [contact, setContact] = useState(true);
+  const [alerts, setAlerts] = useState(true);
+  const [saved, setSaved] = useState(false);
+  return (
+    <main className="app-page employer-page settings-page">
+      <PageHeader
+        eyebrow="EMPLOYER SETTINGS"
+        title="Workspace preferences and privacy."
+        copy="Control hiring notifications, team access and organisation data."
+      />
+      {saved && (
+        <div className="save-confirmation">
+          <CheckCircle2 size={17} /> Employer settings saved.
+        </div>
+      )}
+      <section className="settings-layout">
+        <nav>
+          {[
+            ["Workspace", CircleUserRound],
+            ["Security", LockKeyhole],
+            ["Notifications", Bell],
+          ].map(([label, Icon]) => (
+            <button
+              key={String(label)}
+              className={active === label ? "active" : ""}
+              onClick={() => setActive(String(label))}
+            >
+              <Icon size={17} /> {String(label)}
+            </button>
+          ))}
+        </nav>
+        <div className="settings-card panel">
+          <h2>
+            {active === "Workspace"
+              ? "Employer workspace"
+              : active === "Security"
+                ? "Workspace security"
+                : "Recruitment notifications"}
+          </h2>
+          <p>
+            {active === "Workspace"
+              ? "Manage communication permissions and recruitment alerts."
+              : active === "Security"
+                ? "Review account type and workspace access."
+                : "Choose the hiring updates your team receives."}
+          </p>
+          <div className="setting-row">
+            <span>
+              <b>Allow professional replies</b>
+              <small>
+                Professionals can reply after your team starts a permitted conversation.
+              </small>
+            </span>
+            <button
+              className={contact ? "toggle on" : "toggle"}
+              onClick={() => setContact(!contact)}
+            >
+              <i />
+            </button>
+          </div>
+          <div className="setting-row">
+            <span>
+              <b>New application alerts</b>
+              <small>Notify the hiring team when a new application arrives.</small>
+            </span>
+            <button className={alerts ? "toggle on" : "toggle"} onClick={() => setAlerts(!alerts)}>
+              <i />
+            </button>
+          </div>
+          <div className="setting-row">
+            <span>
+              <b>Current account type</b>
+              <small>Employer · Northstar Digital</small>
+            </span>
+            <button className="workspace-switch" onClick={switchWorkspace}>
+              Switch to professional preview
+            </button>
+          </div>
+          <Button
+            onClick={() => {
+              setSaved(true);
+              window.setTimeout(() => setSaved(false), 1800);
+            }}
+          >
+            Save {active.toLowerCase()} settings
+          </Button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export default function App() {
+  const [page, setPage] = useState<Page>("landing");
+  const [accountRole, setAccountRole] = useState<"professional" | "employer">("professional");
+  const [selectedJobId, setSelectedJobId] = useState(1);
+  const [selectedProfessionalId, setSelectedProfessionalId] = useState(1);
+  const [shortlisted, setShortlisted] = useState<number[]>([1, 2]);
+  const [employerJobs, setEmployerJobs] = useState<EmployerJob[]>(initialEmployerJobs);
+  const [employerApplicants, setEmployerApplicants] =
+    useState<EmployerApplicant[]>(initialEmployerApplicants);
+  const [savedJobs, setSavedJobs] = useState<number[]>(() => {
+    try {
+      const stored = window.localStorage.getItem("arcway-saved-jobs");
+      return stored ? JSON.parse(stored) : [2];
+    } catch {
+      return [2];
+    }
+  });
+  useEffect(() => {
+    window.localStorage.setItem("arcway-saved-jobs", JSON.stringify(savedJobs));
+  }, [savedJobs]);
+  const go = (next: Page) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const openJob = (id: number) => {
+    setSelectedJobId(id);
+    go("job");
+  };
+  const toggleSave = (id: number) =>
+    setSavedJobs((current) =>
+      current.includes(id) ? current.filter((jobId) => jobId !== id) : [...current, id],
+    );
+  const openProfessional = (id: number) => {
+    setSelectedProfessionalId(id);
+    go("talent-profile");
+  };
+  const toggleShortlist = (id: number) =>
+    setShortlisted((current) =>
+      current.includes(id) ? current.filter((personId) => personId !== id) : [...current, id],
+    );
+  const employerPages: Page[] = [
+    "employer-overview",
+    "talent",
+    "talent-profile",
+    "employer-jobs",
+    "post-job",
+    "employer-applications",
+    "shortlist",
+    "messages",
+    "organisation",
+    "employer-settings",
+  ];
+
+  if (page === "landing") return <Landing go={go} />;
+  if (page === "auth") return <Auth go={go} setAccountRole={setAccountRole} />;
+  if (page === "onboarding") return <Onboarding go={go} />;
+  if (page === "editor") return <Editor go={go} />;
+  if (employerPages.includes(page)) {
+    return (
+      <EmployerShell page={page} go={go} shortlistCount={shortlisted.length}>
+        {page === "employer-overview" && (
+          <EmployerOverview
+            go={go}
+            openProfessional={openProfessional}
+            jobsList={employerJobs}
+            applicants={employerApplicants}
+            shortlistCount={shortlisted.length}
+          />
+        )}
+        {page === "talent" && (
+          <TalentDirectory
+            openProfessional={openProfessional}
+            shortlisted={shortlisted}
+            toggleShortlist={toggleShortlist}
+          />
+        )}
+        {page === "talent-profile" && (
+          <EmployerTalentProfile
+            go={go}
+            personId={selectedProfessionalId}
+            shortlisted={shortlisted.includes(selectedProfessionalId)}
+            toggleShortlist={() => toggleShortlist(selectedProfessionalId)}
+          />
+        )}
+        {page === "post-job" && (
+          <PostJob go={go} publishJob={(job) => setEmployerJobs((current) => [job, ...current])} />
+        )}
+        {page === "employer-jobs" && (
+          <EmployerJobListings
+            go={go}
+            jobsList={employerJobs}
+            updateJob={(id, status) =>
+              setEmployerJobs((current) =>
+                current.map((job) => (job.id === id ? { ...job, status } : job)),
+              )
+            }
+          />
+        )}
+        {page === "employer-applications" && (
+          <EmployerApplications
+            go={go}
+            jobsList={employerJobs}
+            applicants={employerApplicants}
+            setApplicants={setEmployerApplicants}
+            openProfessional={openProfessional}
+          />
+        )}
+        {page === "shortlist" && (
+          <ShortlistedTalent
+            shortlisted={shortlisted}
+            toggleShortlist={toggleShortlist}
+            openProfessional={openProfessional}
+          />
+        )}
+        {page === "messages" && <EmployerMessages openProfessional={openProfessional} />}
+        {page === "organisation" && <OrganisationProfile />}
+        {page === "employer-settings" && (
+          <EmployerSettings
+            switchWorkspace={() => {
+              setAccountRole("professional");
+              go("overview");
+            }}
+          />
+        )}
+      </EmployerShell>
+    );
+  }
+
+  return (
+    <AppShell page={page} go={go} savedCount={savedJobs.length}>
+      {page === "overview" && <Overview go={go} openJob={openJob} savedCount={savedJobs.length} />}
+      {page === "jobs" && <JobsPage openJob={openJob} saved={savedJobs} toggleSave={toggleSave} />}
+      {page === "saved" && (
+        <SavedJobs go={go} openJob={openJob} saved={savedJobs} toggleSave={toggleSave} />
+      )}
+      {page === "job" && (
+        <JobDetail
+          go={go}
+          jobId={selectedJobId}
+          saved={savedJobs.includes(selectedJobId)}
+          toggleSave={() => toggleSave(selectedJobId)}
+        />
+      )}
+      {page === "cvs" && <Cvs go={go} />}
+      {page === "applications" && <Applications />}
+      {page === "profile" && <Profile go={go} />}
+      {page === "settings" && <SettingsPage />}
+    </AppShell>
+  );
+}
