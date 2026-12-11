@@ -22,9 +22,9 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `vite.config.ts` - Vite configuration with React and Tailwind CSS v4 plugins plus the `@` alias for `src`
 - `public/robots.txt` - Disallows search engine crawling
 - `src/lib/api.ts` - Browser helper for calling the API (`apiRequest`)
-- `server/src/` - Express API: `app.ts` (routes and role gates), `auth-routes.ts` (sign-up, sign-in, verification, reset), `session.ts` (cookies and middleware), `onboarding.ts` (professional onboarding answers and completion), `organisation.ts` (employer organisation details), `jobs.ts` (job listings: validation, public browsing, employer posting and status changes), `db.ts` (pool, transactions, migrations)
+- `server/src/` - Express API: `app.ts` (routes and role gates), `auth-routes.ts` (sign-up, sign-in, verification, reset), `session.ts` (cookies and middleware), `onboarding.ts` (professional onboarding answers and completion), `organisation.ts` (employer organisation details), `jobs.ts` (job listings: validation, public browsing, employer posting and status changes), `external-jobs.ts` (feed adapters and sync for jobs from other job sites), `sync-external-jobs.ts` (the `pnpm jobs:sync` command), `db.ts` (pool, transactions, migrations)
 - `server/migrations/` - Numbered SQL migrations; add a new file for each schema change, never edit one that has run
-- `server/test/auth.test.ts`, `server/test/onboarding.test.ts` and `server/test/jobs.test.ts` - API tests (run with `pnpm test:api` against a disposable database)
+- `server/test/auth.test.ts`, `server/test/onboarding.test.ts`, `server/test/jobs.test.ts` and `server/test/external-jobs.test.ts` - API tests (run with `pnpm test:api` against a disposable database)
 - `.mise.toml` - Toolchain versions for Node.js and pnpm
 
 ## Dependencies

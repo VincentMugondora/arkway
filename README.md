@@ -55,6 +55,7 @@ Environment variables:
 | `pnpm api`          | Starts the API server with reload on change                |
 | `pnpm db:migrate`   | Applies database migrations that have not run yet          |
 | `pnpm test:api`     | Runs the API tests (needs `DATABASE_URL`; use a test database) |
+| `pnpm jobs:sync`    | Imports listings from the job feeds (Remotive, Arbeitnow); needs `DATABASE_URL` |
 | `pnpm typecheck:api`| Type-checks the server code                                |
 
 ## Authentication (step 1)
@@ -84,8 +85,8 @@ Environment variables:
 | PUT    | `/api/onboarding`               | Professional  | Save answers for one step (`{ step, data }`) |
 | POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
 | GET    | `/api/employer/organisation`    | Employer      | The organisation saved at sign-up            |
-| GET    | `/api/jobs`                     | Public        | Active job listings, newest first            |
-| GET    | `/api/jobs/:id`                 | Public        | One active job listing                       |
+| GET    | `/api/jobs`                     | Public        | Active listings from employers and job sites, newest first. Imported listings have `external: true` and an `applyUrl` |
+| GET    | `/api/jobs/:id`                 | Public        | One active listing (imported listings use ids above 1000000000) |
 | GET    | `/api/employer/jobs`            | Employer      | The organisation's listings, all statuses    |
 | POST   | `/api/employer/jobs`            | Employer      | Publish a listing for the organisation       |
 | PATCH  | `/api/employer/jobs/:id`        | Employer      | Set a listing to Active, Paused or Closed    |
@@ -162,6 +163,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - [Partial] CV preview and export: preview exists; export is disabled ("Export service not connected").
 - [Partial] Profile privacy settings: the visibility toggle saves nothing.
 - [Built] Job discovery, search, filters and job detail, from the database (active listings only).
+- [Built] Jobs from other job sites: each has an apply button that opens the original advert in a new tab, and shows where it came from. Imported by `pnpm jobs:sync` (Remotive and Arbeitnow feeds).
 - [Built] Saved jobs (stored in browser storage only).
 - [Missing] Match labels: hidden until the matching step calculates them from the profile.
 - [Partial] Direct applications: multi-step apply flow; nothing is stored or sent.
@@ -237,6 +239,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
   - The employer sign-up form sends the organisation details. Added `apiRequest` method support for PUT.
   - `test:api` now runs `server/test/onboarding.test.ts` as well (34 tests in total).
 - **Home page redesign:** the public home page now follows the new design (hero with product preview, value band, "one professional home" section, how it works, FAQ with native `details` elements, closing call to action, footer). The design tokens moved into an `@theme` block in `src/index.css`. The footer no longer uses global `footer` styles, and the global `button` rules sit in `@layer base` so utility classes apply to buttons. The footer keeps the designer and developer credits.
+- **Jobs from other job sites:** new `external_jobs` table (migration `004_external_jobs.sql`) filled by `server/src/external-jobs.ts`, which reads the public Remotive and Arbeitnow job feeds (no keys needed). Each listing keeps its title, company, location, a plain-text description of up to 2000 characters, and a link to the original advert. Only listings in Arcway's four categories are kept, and only https links are accepted. A feed that cannot be read, or returns nothing, leaves its existing listings in place. Listings that a feed no longer returns are closed. `GET /api/jobs` lists these next to employer jobs. On the job cards, the detail page and the saved-jobs list, the apply button opens the original advert in a new tab, and Arcway does not record that application. Run `pnpm jobs:sync` to refresh (for example on a schedule). 12 new API tests in `server/test/external-jobs.test.ts` (55 tests in total).
 - **Job listings from the database:** new `jobs` table (migration `003_jobs.sql`), routes for browsing, employer posting and status changes, and 9 API tests in `server/test/jobs.test.ts` (43 tests in total). The discovery, saved-job, detail, dashboard and employer listing screens read from the API. Sample jobs and sample applicants are removed. Saved jobs are kept in the browser under a new key, `arcway-saved-jobs-v2`.
 - **Real account in the app:** after sign-in the app loads `GET /api/auth/me` (and `GET /api/onboarding` for professionals). The sidebars, avatar initials, dashboard greeting and employer workspace show the real name, profession and organisation. Jobs, CVs, applications, talent and messages still use sample data until their tables are added.
 - **Footer simplified:** one row with the logo and three links (Explore jobs, For employers, Privacy), then a small line with the copyright and credits.
