@@ -778,6 +778,26 @@ function Landing({ go }: { go: (page: Page) => void }) {
   );
 }
 
+type AuthView = "role" | "register" | "login" | "forgot" | "verify" | "reset" | "link-verify";
+
+/** Reads the one-time token from an email link (?verify=… or ?reset=…). */
+function readAuthLinkToken(): { verify: string | null; reset: string | null } {
+  const params = new URLSearchParams(window.location.search);
+  return { verify: params.get("verify"), reset: params.get("reset") };
+}
+
+function initialAuthView(link: { verify: string | null; reset: string | null }): AuthView {
+  if (link.reset) return "reset";
+  if (link.verify) return "link-verify";
+  return "role";
+}
+
+/** True when the page was opened from an email link, so the auth screen should show. */
+function hasAuthLink(): boolean {
+  const link = readAuthLinkToken();
+  return Boolean(link.verify || link.reset);
+}
+
 function Auth({
   go,
   setAccountRole,
@@ -806,8 +826,7 @@ function Auth({
     if (linkToken.verify || linkToken.reset) {
       window.history.replaceState(null, "", window.location.pathname);
     }
-    // Runs once on mount; the token was captured when the component first rendered.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs once on mount. The token was captured when the component first rendered.
   }, []);
 
   const chooseRole = (nextRole: "professional" | "employer") => {
@@ -1014,14 +1033,12 @@ function Auth({
                   Sign in
                 </button>
               </div>
-              <form
-                className="auth-account-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (view === "register") setView("verify");
-                  else enterWorkspace();
-                }}
-              >
+              <form className="auth-account-form" onSubmit={submitAccount}>
+                {error && (
+                  <p className="auth-error" role="alert">
+                    {error}
+                  </p>
+                )}
                 <span className="auth-kicker">
                   {view === "register"
                     ? role === "professional"
@@ -1065,12 +1082,23 @@ function Auth({
                 {view === "register" && (
                   <label>
                     Full name
-                    <input required autoComplete="name" placeholder="e.g. Farai Moyo" />
+                    <input
+                      required
+                      name="fullName"
+                      autoComplete="name"
+                      placeholder="e.g. Farai Moyo"
+                    />
                   </label>
                 )}
                 <label>
                   {role === "employer" ? "Work email" : "Email address"}
-                  <input required type="email" autoComplete="email" placeholder="you@example.com" />
+                  <input
+                    required
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                  />
                 </label>
                 <label>
                   <span className="auth-password-label">
@@ -1083,8 +1111,10 @@ function Auth({
                   </span>
                   <input
                     required
+                    name="password"
                     type="password"
                     minLength={8}
+                    autoComplete={view === "register" ? "new-password" : "current-password"}
                     placeholder="At least 8 characters"
                   />
                 </label>
@@ -1130,11 +1160,16 @@ function Auth({
                     </label>
                   </div>
                 )}
-                <Button type="submit" className="auth-submit">
+                {notice && (
+                  <p className="auth-notice" role="status">
+                    {notice}
+                  </p>
+                )}
+                <Button type="submit" className="auth-submit" disabled={busy}>
                   {view === "register" ? "Create account" : "Sign in"} <ArrowRight size={17} />
                 </Button>
                 <div className="form-note">
-                  <ShieldCheck size={16} /> Prototype only — no account or email is transmitted.
+                  <ShieldCheck size={16} /> Your password is stored as a secure hash, never in plain text.
                 </div>
                 <button type="button" className="auth-back-role" onClick={() => setView("role")}>
                   <ArrowLeft size={14} /> Change account type
@@ -1144,21 +1179,56 @@ function Auth({
           )}
 
           {view === "forgot" && (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                setView("login");
-              }}
-            >
+            <form onSubmit={submitForgot}>
               <span className="auth-kicker">PASSWORD RECOVERY</span>
               <h2>Reset your password.</h2>
-              <p>Enter your account email. This prototype will return you to sign in.</p>
+              <p>Enter your account email and we will send you a link to choose a new password.</p>
+              {error && (
+                <p className="auth-error" role="alert">
+                  {error}
+                </p>
+              )}
+              {notice && (
+                <p className="auth-notice" role="status">
+                  {notice}
+                </p>
+              )}
               <label>
                 Email address
-                <input required type="email" placeholder="you@example.com" />
+                <input required name="email" type="email" placeholder="you@example.com" />
               </label>
-              <Button type="submit" className="auth-submit">
-                Continue <ArrowRight size={17} />
+              <Button type="submit" className="auth-submit" disabled={busy}>
+                Send reset link <ArrowRight size={17} />
+              </Button>
+              <button type="button" className="auth-back-role" onClick={() => setView("login")}>
+                <ArrowLeft size={14} /> Back to sign in
+              </button>
+            </form>
+          )}
+
+          {view === "reset" && (
+            <form onSubmit={submitReset}>
+              <span className="auth-kicker">NEW PASSWORD</span>
+              <h2>Choose a new password.</h2>
+              <p>Use at least 8 characters. This signs you out everywhere else.</p>
+              {error && (
+                <p className="auth-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <label>
+                New password
+                <input
+                  required
+                  name="password"
+                  type="password"
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="At least 8 characters"
+                />
+              </label>
+              <Button type="submit" className="auth-submit" disabled={busy}>
+                Update password <ArrowRight size={17} />
               </Button>
               <button type="button" className="auth-back-role" onClick={() => setView("login")}>
                 <ArrowLeft size={14} /> Back to sign in
@@ -1174,13 +1244,52 @@ function Auth({
               <span className="auth-kicker">EMAIL VERIFICATION</span>
               <h2>Check your inbox.</h2>
               <p>
-                Email delivery is not connected in this prototype. Continue to preview your account
-                setup.
+                We sent a verification link to {registeredEmail}. You can continue setting up your
+                account now and verify later.
               </p>
+              {error && (
+                <p className="auth-error" role="alert">
+                  {error}
+                </p>
+              )}
+              {notice && (
+                <p className="auth-notice" role="status">
+                  {notice}
+                </p>
+              )}
               <Button onClick={enterWorkspace}>
                 Continue to account setup <ArrowRight size={17} />
               </Button>
-              <button onClick={() => setView("register")}>Edit registration details</button>
+              <button type="button" onClick={resendVerification} disabled={busy}>
+                Resend verification email
+              </button>
+              <button type="button" onClick={() => setView("register")}>
+                Edit registration details
+              </button>
+            </div>
+          )}
+
+          {view === "link-verify" && (
+            <div className="verification-state">
+              <span>
+                <CheckCircle2 size={25} />
+              </span>
+              <span className="auth-kicker">EMAIL VERIFICATION</span>
+              <h2>
+                {linkStatus === "checking"
+                  ? "Verifying your email…"
+                  : linkStatus === "done"
+                    ? "Your email is verified."
+                    : "This link is no longer valid."}
+              </h2>
+              <p>
+                {linkStatus === "failed"
+                  ? "Sign in, then request a new verification email from your account."
+                  : "Thanks for confirming your email address."}
+              </p>
+              <Button onClick={() => setView("login")} disabled={linkStatus === "checking"}>
+                Continue to sign in <ArrowRight size={17} />
+              </Button>
             </div>
           )}
         </section>
@@ -1537,6 +1646,10 @@ function AppShell({
           <button className={page === "settings" ? "active" : ""} onClick={() => go("settings")}>
             <Settings size={19} />
             <span>Settings</span>
+          </button>
+          <button onClick={() => signOut(go)}>
+            <LockKeyhole size={19} />
+            <span>Sign out</span>
           </button>
         </nav>
         <div className="side-progress">
@@ -3356,6 +3469,13 @@ function SettingsPage() {
   );
 }
 
+/** Ends the server session, then returns to the landing page. */
+function signOut(go: (page: Page) => void) {
+  apiRequest("/api/auth/logout", {})
+    .catch(() => {})
+    .finally(() => go("landing"));
+}
+
 function EmployerShell({
   page,
   go,
@@ -4923,8 +5043,14 @@ function EmployerSettings({ switchWorkspace }: { switchWorkspace: () => void }) 
 }
 
 export default function App() {
-  const [page, setPage] = useState<Page>("landing");
+  const [page, setPage] = useState<Page>(() => (hasAuthLink() ? "auth" : "landing"));
   const [accountRole, setAccountRole] = useState<"professional" | "employer">("professional");
+  useEffect(() => {
+    // Restore the role of an existing session, if there is one.
+    apiRequest<{ user: { role: "professional" | "employer" } }>("/api/auth/me")
+      .then(({ user }) => setAccountRole(user.role))
+      .catch(() => {});
+  }, []);
   const [selectedJobId, setSelectedJobId] = useState(1);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState(1);
   const [shortlisted, setShortlisted] = useState<number[]>([1, 2]);
