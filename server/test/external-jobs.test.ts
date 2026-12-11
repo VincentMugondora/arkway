@@ -149,11 +149,16 @@ describe("feed normalisation helpers", () => {
     assert.equal(levelFrom("Designer"), null);
   });
 
-  it("has the two no-key feeds configured", () => {
-    assert.deepEqual(
-      FEEDS.map((feed) => feed.source),
-      ["Remotive", "Arbeitnow"],
-    );
+  it("has every feed configured", () => {
+    assert.deepEqual(FEEDS.map((feed) => feed.source), [
+      "Remotive",
+      "Arbeitnow",
+      "RemoteOK",
+      "We Work Remotely",
+      "Jobicy",
+      "Himalayas",
+      "Adzuna",
+    ]);
   });
 });
 
