@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { apiRequest, errorMessage } from "./lib/api";
 import {
   ArrowLeft,
   ArrowRight,
@@ -417,14 +418,21 @@ const Button = ({
   onClick,
   className = "",
   type = "button",
+  disabled = false,
 }: {
   children: React.ReactNode;
   variant?: "primary" | "secondary" | "quiet" | "dark";
   onClick?: () => void;
   className?: string;
   type?: "button" | "submit";
+  disabled?: boolean;
 }) => (
-  <button type={type} className={`button button-${variant} ${className}`} onClick={onClick}>
+  <button
+    type={type}
+    className={`button button-${variant} ${className}`}
+    onClick={onClick}
+    disabled={disabled}
+  >
     {children}
   </button>
 );
@@ -777,15 +785,123 @@ function Auth({
   go: (page: Page) => void;
   setAccountRole: (role: "professional" | "employer") => void;
 }) {
-  const [view, setView] = useState<"role" | "register" | "login" | "forgot" | "verify">("role");
+  const [linkToken] = useState(readAuthLinkToken);
+  const [view, setView] = useState<AuthView>(() => initialAuthView(linkToken));
   const [role, setRole] = useState<"professional" | "employer">("professional");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState("");
+  const [linkStatus, setLinkStatus] = useState<"checking" | "done" | "failed">("checking");
+  const verifyStarted = useRef(false);
+
+  // Email links carry a one-time token in the URL. Use it once, then remove it from the address bar.
+  useEffect(() => {
+    if (view === "link-verify" && !verifyStarted.current) {
+      verifyStarted.current = true;
+      apiRequest("/api/auth/verify-email", { token: linkToken.verify })
+        .then(() => setLinkStatus("done"))
+        .catch(() => setLinkStatus("failed"));
+    }
+    if (linkToken.verify || linkToken.reset) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    // Runs once on mount; the token was captured when the component first rendered.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const chooseRole = (nextRole: "professional" | "employer") => {
     setRole(nextRole);
+    setError(null);
     setView("register");
   };
   const enterWorkspace = () => {
     setAccountRole(role);
     go(role === "professional" ? "onboarding" : "employer-overview");
+  };
+
+  const submitAccount = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get("email") ?? "");
+    const password = String(data.get("password") ?? "");
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      if (view === "register") {
+        await apiRequest("/api/auth/register", {
+          fullName: String(data.get("fullName") ?? ""),
+          email,
+          password,
+          role,
+        });
+        setRegisteredEmail(email);
+        setView("verify");
+      } else {
+        const { user } = await apiRequest<{ user: { role: "professional" | "employer" } }>(
+          "/api/auth/login",
+          { email, password, role },
+        );
+        setAccountRole(user.role);
+        go(user.role === "professional" ? "overview" : "employer-overview");
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitForgot = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const result = await apiRequest<{ message: string }>("/api/auth/forgot-password", {
+        email: String(data.get("email") ?? ""),
+      });
+      setNotice(result.message);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitReset = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await apiRequest<{ message: string }>("/api/auth/reset-password", {
+        token: linkToken.reset,
+        password: String(data.get("password") ?? ""),
+      });
+      setView("login");
+      setNotice(result.message);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendVerification = async () => {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const result = await apiRequest<{ message: string }>("/api/auth/resend-verification", {});
+      setNotice(result.message);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <main className="auth-page">
