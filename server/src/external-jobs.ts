@@ -26,6 +26,8 @@ export interface FeedJob {
 
 export interface FeedAdapter {
   source: string;
+  /** False when the feed needs settings that are not in place (such as API keys). Such feeds are skipped. */
+  enabled?(): boolean;
   /** Fetches the feed and returns the listings it can use. Throws if the feed cannot be read. */
   fetchJobs(fetchImpl: typeof fetch): Promise<FeedJob[]>;
 }
@@ -33,6 +35,8 @@ export interface FeedAdapter {
 export interface SyncReport {
   source: string;
   ok: boolean;
+  /** True when the feed was not set up, so it was not called. */
+  skipped?: boolean;
   imported: number;
   closed: number;
   error?: string;
@@ -73,7 +77,7 @@ export function classify(text: string): (typeof JOB_CATEGORIES)[number] | null {
   const t = text.toLowerCase();
   if (/\b(design|designer|ux|ui)\b/.test(t)) return "Product and UI/UX Design";
   if (
-    /\b(software|developer|engineer|programmer|devops|frontend|front-end|backend|back-end|full[- ]?stack)\b/.test(
+    /\b(software|developer|engineer|programmer|programming|devops|frontend|front-end|backend|back-end|full[- ]?stack)\b/.test(
       t,
     )
   )
