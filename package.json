@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "format": "oxfmt"
+    "format": "oxfmt",
+    "api": "tsx watch server/src/index.ts",
+    "db:migrate": "tsx server/src/migrate-cli.ts",
+    "test:api": "tsx --test server/test/auth.test.ts",
+    "typecheck:api": "tsc -p server/tsconfig.json"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
