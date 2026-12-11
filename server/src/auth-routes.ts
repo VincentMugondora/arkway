@@ -6,12 +6,15 @@ import {
   clearSessionCookie,
   createSession,
   findSessionUser,
+  loadUserById,
+  publicUser,
   readSessionToken,
   requireAuth,
   setSessionCookie,
   type CurrentUser,
   type Role,
 } from "./session.js";
+import { parseOrganisation } from "./organisation.js";
 import { DUMMY_PASSWORD_HASH, hashPassword, hashToken, newToken, verifyPassword } from "./security.js";
 
 export interface AuthDeps {
@@ -49,10 +52,6 @@ function parseRole(value: unknown): Role | null {
 
 function parseToken(value: unknown): string | null {
   return typeof value === "string" && /^[A-Za-z0-9_-]{20,200}$/.test(value) ? value : null;
-}
-
-function toPublicUser(user: CurrentUser) {
-  return { id: user.id, email: user.email, fullName: user.fullName, role: user.role, emailVerified: user.emailVerified };
 }
 
 function accountTypeLabel(role: Role): string {
@@ -115,6 +114,11 @@ export function createAuthRouter({ pool, appOrigin, isProduction }: AuthDeps): R
       });
       return;
     }
+    const organisation = role === "employer" ? parseOrganisation(req.body?.organisation) : null;
+    if (role === "employer" && !organisation) {
+      res.status(400).json({ error: "Check the organisation name, industry, size, location and account type." });
+      return;
+    }
 
     const passwordHash = await hashPassword(password);
     try {
@@ -124,6 +128,21 @@ export function createAuthRouter({ pool, appOrigin, isProduction }: AuthDeps): R
           [email, passwordHash, fullName, role],
         );
         const userId = rows[0].id;
+        if (organisation) {
+          await client.query(
+            `INSERT INTO organisations (owner_id, name, industry, size, location, website, account_type)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+              userId,
+              organisation.name,
+              organisation.industry,
+              organisation.size,
+              organisation.location,
+              organisation.website,
+              organisation.accountType,
+            ],
+          );
+        }
         const token = await issueAuthToken(client, userId, "verify_email", VERIFY_TTL_HOURS);
         await sendMail(
           client,
@@ -139,8 +158,8 @@ export function createAuthRouter({ pool, appOrigin, isProduction }: AuthDeps): R
 
       const token = await createSession(pool, user);
       setSessionCookie(res, token, isProduction);
-      const current = await findSessionUser(pool, token);
-      res.status(201).json({ user: current ? toPublicUser(current) : null });
+      const current = await loadUserById(pool, user);
+      res.status(201).json({ user: current ? publicUser(current) : null });
     } catch (error) {
       if ((error as { code?: string }).code === "23505") {
         res.status(409).json({ error: "An account with this email already exists. Sign in instead." });
@@ -194,15 +213,8 @@ export function createAuthRouter({ pool, appOrigin, isProduction }: AuthDeps): R
     failedLogins.delete(key);
     const token = await createSession(pool, user.id);
     setSessionCookie(res, token, isProduction);
-    res.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.full_name,
-        role: user.role,
-        emailVerified: user.email_verified_at !== null,
-      },
-    });
+    const current = await loadUserById(pool, user.id);
+    res.json({ user: current ? publicUser(current) : null });
   });
 
   router.post("/logout", async (req: Request, res: Response) => {
@@ -221,7 +233,7 @@ export function createAuthRouter({ pool, appOrigin, isProduction }: AuthDeps): R
       res.status(401).json({ error: "Please sign in to continue." });
       return;
     }
-    res.json({ user: toPublicUser(user) });
+    res.json({ user: publicUser(user) });
   });
 
   router.post("/verify-email", async (req: Request, res: Response) => {

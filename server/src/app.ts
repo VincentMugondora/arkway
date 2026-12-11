@@ -1,6 +1,8 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { createAuthRouter } from "./auth-routes.js";
+import { organisationHandler } from "./organisation.js";
+import { onboardingHandlers } from "./onboarding.js";
 import { requireAuth, requireRole } from "./session.js";
 
 export interface AppDeps {
@@ -20,16 +22,22 @@ export function createApp(deps: AppDeps) {
 
   app.use("/api/auth", createAuthRouter(deps));
 
+  // Professional onboarding: progress is saved after every step.
+  const onboarding = onboardingHandlers(deps.pool);
+  const professionalOnly = [requireAuth(deps.pool), requireRole("professional")];
+  app.get("/api/onboarding", ...professionalOnly, onboarding.get);
+  app.put("/api/onboarding", ...professionalOnly, onboarding.save);
+  app.post("/api/onboarding/complete", ...professionalOnly, onboarding.complete);
+
+  // Employer organisation, created at sign-up.
+  const employerOnly = [requireAuth(deps.pool), requireRole("employer")];
+  app.get("/api/employer/organisation", ...employerOnly, organisationHandler(deps.pool));
+
   // Role-gate examples. Replaced by the real workspace APIs in later steps.
-  app.get(
-    "/api/professional/status",
-    requireAuth(deps.pool),
-    requireRole("professional"),
-    (_req, res) => {
-      res.json({ ok: true, workspace: "professional" });
-    },
-  );
-  app.get("/api/employer/status", requireAuth(deps.pool), requireRole("employer"), (_req, res) => {
+  app.get("/api/professional/status", ...professionalOnly, (_req, res) => {
+    res.json({ ok: true, workspace: "professional" });
+  });
+  app.get("/api/employer/status", ...employerOnly, (_req, res) => {
     res.json({ ok: true, workspace: "employer" });
   });
 

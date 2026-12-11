@@ -13,6 +13,66 @@ export interface CurrentUser {
   fullName: string;
   role: Role;
   emailVerified: boolean;
+  onboardingCompleted: boolean;
+  onboardingStep: number;
+  organisation: { name: string; verificationStatus: string } | null;
+}
+
+interface UserRow {
+  id: string;
+  email: string;
+  full_name: string;
+  role: Role;
+  email_verified_at: Date | null;
+  onboarding_completed: boolean;
+  onboarding_step: number;
+  organisation_name: string | null;
+  organisation_verification_status: string | null;
+}
+
+const USER_SELECT = `
+  SELECT u.id, u.email, u.full_name, u.role, u.email_verified_at,
+         (po.completed_at IS NOT NULL) AS onboarding_completed,
+         COALESCE(po.step, 1) AS onboarding_step,
+         o.name AS organisation_name,
+         o.verification_status AS organisation_verification_status
+    FROM users u
+    LEFT JOIN professional_onboarding po ON po.user_id = u.id
+    LEFT JOIN organisations o ON o.owner_id = u.id`;
+
+function toCurrentUser(row: UserRow): CurrentUser {
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    role: row.role,
+    emailVerified: row.email_verified_at !== null,
+    onboardingCompleted: row.onboarding_completed,
+    onboardingStep: row.onboarding_step,
+    organisation:
+      row.organisation_name && row.organisation_verification_status
+        ? { name: row.organisation_name, verificationStatus: row.organisation_verification_status }
+        : null,
+  };
+}
+
+/** The user shape sent to the browser. Never includes password hashes or tokens. */
+export function publicUser(user: CurrentUser) {
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    role: user.role,
+    emailVerified: user.emailVerified,
+    onboardingCompleted: user.onboardingCompleted,
+    onboardingStep: user.onboardingStep,
+    organisation: user.organisation,
+  };
+}
+
+export async function loadUserById(pool: Pool, userId: string): Promise<CurrentUser | null> {
+  const { rows } = await pool.query<UserRow>(`${USER_SELECT} WHERE u.id = $1`, [userId]);
+  return rows[0] ? toCurrentUser(rows[0]) : null;
 }
 
 /** Creates a session row and returns the raw token to put in the cookie. */
@@ -53,28 +113,15 @@ export function readSessionToken(req: Request): string | undefined {
 }
 
 export async function findSessionUser(pool: Pool, token: string): Promise<CurrentUser | null> {
-  const { rows } = await pool.query<{
-    id: string;
-    email: string;
-    full_name: string;
-    role: Role;
-    email_verified_at: Date | null;
-  }>(
-    `SELECT u.id, u.email, u.full_name, u.role, u.email_verified_at
-       FROM sessions s
-       JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = $1 AND s.expires_at > now()`,
+  const { rows } = await pool.query<UserRow>(
+    `${USER_SELECT}
+     WHERE u.id = (
+       SELECT s.user_id FROM sessions s
+        WHERE s.token_hash = $1 AND s.expires_at > now()
+     )`,
     [hashToken(token)],
   );
-  const row = rows[0];
-  if (!row) return null;
-  return {
-    id: row.id,
-    email: row.email,
-    fullName: row.full_name,
-    role: row.role,
-    emailVerified: row.email_verified_at !== null,
-  };
+  return rows[0] ? toCurrentUser(rows[0]) : null;
 }
 
 /** Rejects requests without a valid session. Sets `res.locals.user` otherwise. */
