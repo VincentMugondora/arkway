@@ -2011,7 +2011,7 @@ function JobRow({
         >
           <BookOpen size={18} />
         </button>
-        <span className="match strong">{job.match}% match</span>
+        {job.match !== null && <span className="match strong">{job.match}% match</span>}
         <small>{job.posted}</small>
         <small className={`vacancy-status ${job.status.toLowerCase()}`}>{job.status}</small>
       </div>
@@ -2024,11 +2024,13 @@ function Overview({
   openJob,
   savedCount,
   firstName,
+  jobs,
 }: {
   go: (page: Page) => void;
   openJob: (id: number) => void;
   savedCount: number;
   firstName: string;
+  jobs: Job[];
 }) {
   return (
     <main className="app-page">
@@ -2106,6 +2108,12 @@ function Overview({
               View all <ArrowRight size={15} />
             </button>
           </div>
+          {jobs.length === 0 && (
+            <div className="empty-state">
+              <h3>No listings yet</h3>
+              <p>New opportunities will appear here when employers publish them.</p>
+            </div>
+          )}
           {jobs.slice(0, 3).map((job) => (
             <button className="dash-job" key={job.id} onClick={() => openJob(job.id)}>
               <span className="company-logo" style={{ background: job.color }}>
@@ -2118,7 +2126,7 @@ function Overview({
                 </small>
                 <i>{job.skills.slice(0, 2).join(" · ")}</i>
               </span>
-              <span className="match strong">{job.match}%</span>
+              {job.match !== null && <span className="match strong">{job.match}%</span>}
               <ArrowRight className="row-arrow" size={17} />
             </button>
           ))}
@@ -2206,10 +2214,12 @@ function JobsPage({
   openJob,
   saved,
   toggleSave,
+  jobs,
 }: {
   openJob: (id: number) => void;
   saved: number[];
   toggleSave: (id: number) => void;
+  jobs: Job[];
 }) {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
@@ -2256,7 +2266,7 @@ function JobsPage({
     levels.length +
     (category === "All categories" ? 0 : 1);
   const visibleJobs = [...filtered].sort((a, b) =>
-    sort === "Most relevant" ? b.match - a.match : a.id - b.id,
+    sort === "Most relevant" ? (b.match ?? 0) - (a.match ?? 0) : a.id - b.id,
   );
   return (
     <main className="app-page">
@@ -2393,11 +2403,13 @@ function SavedJobs({
   openJob,
   saved,
   toggleSave,
+  jobs,
 }: {
   go: (page: Page) => void;
   openJob: (id: number) => void;
   saved: number[];
   toggleSave: (id: number) => void;
+  jobs: Job[];
 }) {
   const [status, setStatus] = useState("All");
   const savedJobs = jobs.filter(
@@ -2450,7 +2462,7 @@ function SavedJobs({
                   Saved 16 Jun · Deadline {job.deadline} · Last checked {job.lastChecked}
                 </small>
               </div>
-              <span className="match strong">{job.match}% match</span>
+              {job.match !== null && <span className="match strong">{job.match}% match</span>}
               <div>
                 <Button variant="secondary" onClick={() => openJob(job.id)}>
                   View job
@@ -2479,15 +2491,30 @@ function JobDetail({
   jobId,
   saved,
   toggleSave,
+  jobs,
 }: {
   go: (page: Page) => void;
   jobId: number;
   saved: boolean;
   toggleSave: () => void;
+  jobs: Job[];
 }) {
-  const job = jobs.find((item) => item.id === jobId) ?? jobs[0];
+  const job = jobs.find((item) => item.id === jobId);
   const [showMatch, setShowMatch] = useState(true);
   const [applyStep, setApplyStep] = useState<"closed" | "method" | "review" | "success">("closed");
+  if (!job) {
+    return (
+      <main className="app-page detail-page">
+        <button className="back-link" onClick={() => go("jobs")}>
+          <ArrowLeft size={16} /> Back to jobs
+        </button>
+        <div className="empty-state">
+          <h3>This job is no longer available</h3>
+          <p>It may have been paused or closed by the employer.</p>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="app-page detail-page">
       <button className="back-link" onClick={() => go("jobs")}>
@@ -2498,7 +2525,7 @@ function JobDetail({
           {job.initials}
         </span>
         <div>
-          <span className="match strong">{job.match}% strong match</span>
+          {job.match !== null && <span className="match strong">{job.match}% strong match</span>}
           <h1>{job.title}</h1>
           <p>
             {job.company} · {job.location}
@@ -5270,6 +5297,7 @@ export default function App() {
       const { user } = await apiRequest<{ user: AccountUser }>("/api/auth/me");
       setAccount(user);
       setAccountRole(user.role);
+      if (user.role === "employer") void loadEmployerJobs();
       if (user.role === "professional") {
         const saved = await apiRequest<{ data: Record<string, string | string[]> }>("/api/onboarding");
         setProfession(typeof saved.data.profession === "string" ? saved.data.profession : "");
@@ -5285,20 +5313,45 @@ export default function App() {
   const [selectedJobId, setSelectedJobId] = useState(1);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState(1);
   const [shortlisted, setShortlisted] = useState<number[]>([1, 2]);
-  const [employerJobs, setEmployerJobs] = useState<EmployerJob[]>(initialEmployerJobs);
-  const [employerApplicants, setEmployerApplicants] =
-    useState<EmployerApplicant[]>(initialEmployerApplicants);
+  // Listings come from the API. Applicants arrive with the applications step, so none are shown yet.
+  const [jobList, setJobList] = useState<Job[]>([]);
+  const [employerJobs, setEmployerJobs] = useState<EmployerJob[]>([]);
+  const [employerApplicants, setEmployerApplicants] = useState<EmployerApplicant[]>([]);
   const [savedJobs, setSavedJobs] = useState<number[]>(() => {
     try {
-      const stored = window.localStorage.getItem("arcway-saved-jobs");
-      return stored ? JSON.parse(stored) : [2];
+      const stored = window.localStorage.getItem("arcway-saved-jobs-v2");
+      return stored ? JSON.parse(stored) : [];
     } catch {
-      return [2];
+      return [];
     }
   });
   useEffect(() => {
-    window.localStorage.setItem("arcway-saved-jobs", JSON.stringify(savedJobs));
+    window.localStorage.setItem("arcway-saved-jobs-v2", JSON.stringify(savedJobs));
   }, [savedJobs]);
+  // Reloads the active listings that every signed-in or signed-out visitor can browse.
+  const loadJobs = async () => {
+    try {
+      const { jobs } = await apiRequest<{ jobs: ApiJob[] }>("/api/jobs");
+      setJobList(jobs.map(toJob));
+    } catch {
+      setJobList([]);
+    }
+  };
+  // Reloads the employer's own listings, including paused and closed ones.
+  const loadEmployerJobs = async () => {
+    try {
+      const { jobs } = await apiRequest<{ jobs: ApiJob[] }>("/api/employer/jobs");
+      setEmployerJobs(jobs.map(toEmployerJob));
+    } catch {
+      setEmployerJobs([]);
+    }
+  };
+  const reloadAllJobs = async () => {
+    await Promise.all([loadJobs(), loadEmployerJobs()]);
+  };
+  useEffect(() => {
+    void loadJobs();
+  }, []);
   const go = (next: Page) => {
     setPage(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5380,11 +5433,11 @@ export default function App() {
           <EmployerJobListings
             go={go}
             jobsList={employerJobs}
-            updateJob={(id, status) =>
-              setEmployerJobs((current) =>
-                current.map((job) => (job.id === id ? { ...job, status } : job)),
-              )
-            }
+            updateJob={(id, status) => {
+              apiRequest(`/api/employer/jobs/${id}`, { status }, "PATCH")
+                .then(reloadAllJobs)
+                .catch(() => reloadAllJobs());
+            }}
           />
         )}
         {page === "employer-applications" && (
@@ -5425,11 +5478,14 @@ export default function App() {
           openJob={openJob}
           savedCount={savedJobs.length}
           firstName={account?.fullName.split(" ")[0] ?? ""}
+          jobs={jobList}
         />
       )}
-      {page === "jobs" && <JobsPage openJob={openJob} saved={savedJobs} toggleSave={toggleSave} />}
+      {page === "jobs" && (
+        <JobsPage openJob={openJob} saved={savedJobs} toggleSave={toggleSave} jobs={jobList} />
+      )}
       {page === "saved" && (
-        <SavedJobs go={go} openJob={openJob} saved={savedJobs} toggleSave={toggleSave} />
+        <SavedJobs go={go} openJob={openJob} saved={savedJobs} toggleSave={toggleSave} jobs={jobList} />
       )}
       {page === "job" && (
         <JobDetail
@@ -5437,6 +5493,7 @@ export default function App() {
           jobId={selectedJobId}
           saved={savedJobs.includes(selectedJobId)}
           toggleSave={() => toggleSave(selectedJobId)}
+          jobs={jobList}
         />
       )}
       {page === "cvs" && <Cvs go={go} />}
