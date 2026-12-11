@@ -116,14 +116,26 @@ function toDate(value: unknown): Date | null {
   return null;
 }
 
-/** Keeps a listing only if it has a title, a company, a secure link back to the advert and a category. */
-function build(input: Omit<FeedJob, "category" | "description" | "applyUrl" | "skills" | "postedAt"> & {
+/** A listing as a feed sent it, before checking. Values not known to the feed are null. */
+interface RawListing {
+  source: string;
+  externalId: string;
+  title: string;
+  company: string;
+  location: string;
+  employmentType: string | null;
+  workMode: string | null;
+  experienceLevel: string | null;
+  /** Text the category is picked from (title, category and tags). */
   categoryText: string;
   description: unknown;
   applyUrl: unknown;
   skills: unknown;
   postedAt: unknown;
-}): FeedJob | null {
+}
+
+/** Keeps a listing only if it has a category, a secure link back to the advert and a description. */
+function build(input: RawListing): FeedJob | null {
   const category = classify(input.categoryText);
   const applyUrl = str(input.applyUrl);
   const description = str(input.description);
@@ -159,7 +171,6 @@ export const remotiveFeed: FeedAdapter = {
       const company = str(raw.company_name);
       const externalId = raw.id === undefined || raw.id === null ? null : String(raw.id);
       if (!title || !company || !externalId) continue;
-      const category = str(raw.category) ?? "";
       const job = build({
         source: "Remotive",
         externalId,
@@ -169,14 +180,12 @@ export const remotiveFeed: FeedAdapter = {
         employmentType: employmentFrom(str(raw.job_type) ?? ""),
         workMode: "Remote",
         experienceLevel: levelFrom(title),
-        categoryText: `${title} ${category} ${toSkills(raw.tags).join(" ")}`,
+        categoryText: `${title} ${str(raw.category) ?? ""} ${toSkills(raw.tags).join(" ")}`,
         description: raw.description,
         applyUrl: raw.url,
         skills: raw.tags,
         postedAt: raw.publication_date,
-// Title, company and location are required; the other fields are optional.
-        ...{},
-      } as never);
+      });
       if (job) jobs.push(job);
       if (jobs.length >= MAX_PER_FEED) break;
     }
