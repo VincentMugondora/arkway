@@ -1370,7 +1370,7 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
     setError(null);
     setBusy(true);
     try {
-      await apiRequest("/api/onboarding", { step: Math.min(step + 1, 5), data });
+      await apiRequest("/api/onboarding", { step: Math.min(step + 1, 5), data }, "PUT");
       setStep(step + 1);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -1398,7 +1398,7 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
     setError(null);
     setBusy(true);
     try {
-      await apiRequest("/api/onboarding", { step, data });
+      await apiRequest("/api/onboarding", { step, data }, "PUT");
       go("overview");
     } catch (caught) {
       setError(errorMessage(caught));

@@ -9,12 +9,16 @@ export class ApiError extends Error {
 }
 
 /**
- * Calls the Arcway API. Pass a body for POST; omit it for GET.
+ * Calls the Arcway API. Defaults to GET without a body and POST with one; pass `method` to use PUT.
  * Session cookies are sent automatically (same origin via the dev proxy).
  */
-export async function apiRequest<T = unknown>(path: string, body?: unknown): Promise<T> {
+export async function apiRequest<T = unknown>(
+  path: string,
+  body?: unknown,
+  method: "GET" | "POST" | "PUT" = body === undefined ? "GET" : "POST",
+): Promise<T> {
   const response = await fetch(path, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
