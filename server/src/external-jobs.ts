@@ -501,7 +501,7 @@ export async function syncExternalJobs(
         skipped: true,
         imported: 0,
         closed: 0,
-        error: "not set up (missing settings)",
+        error: "its API keys are not set",
       });
       continue;
     }
