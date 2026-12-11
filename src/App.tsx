@@ -70,7 +70,9 @@ type Job = {
   location: string;
   type: string;
   mode: string;
-  match: number;
+  /** Match score, out of 100. Null until the matching step calculates it from the profile. */
+  match: number | null;
+  description: string;
   posted: string;
   deadline: string;
   skills: string[];
@@ -121,242 +123,71 @@ type EmployerApplicant = {
   note: string;
 };
 
-const jobs: Job[] = [
-  {
-    id: 1,
-    title: "Senior Product Designer",
-    company: "Mukuru",
-    initials: "MK",
-    location: "Harare, Zimbabwe",
-    type: "Full-time",
-    mode: "Hybrid",
-    match: 94,
-    posted: "2 days ago",
-    deadline: "28 Jun 2025",
-    skills: ["Figma", "UX research", "Design systems"],
-    source: "Mukuru careers",
-    color: "#EBE9FF",
-    category: "Product and UI/UX Design",
-    level: "Senior",
-    status: "Active",
-    lastChecked: "Today",
-  },
-  {
-    id: 2,
-    title: "UX / UI Designer",
-    company: "Cassava Technologies",
-    initials: "CT",
-    location: "Harare, Zimbabwe",
-    type: "Full-time",
-    mode: "On-site",
-    match: 89,
-    posted: "4 days ago",
-    deadline: "30 Jun 2025",
-    skills: ["Prototyping", "UI design", "Research"],
-    source: "Cassava careers",
-    external: true,
-    color: "#E2F7F0",
-    category: "Product and UI/UX Design",
-    level: "Mid-level",
-    status: "Active",
-    lastChecked: "Today",
-  },
-  {
-    id: 3,
-    title: "Product Designer",
-    company: "Remote",
-    initials: "R",
-    location: "International",
-    type: "Contract",
-    mode: "Remote",
-    match: 84,
-    posted: "Today",
-    deadline: "12 Jul 2025",
-    skills: ["Product strategy", "Figma", "SaaS"],
-    source: "Remote careers",
-    external: true,
-    color: "#E8F0FF",
-    category: "Product and UI/UX Design",
-    level: "Mid-level",
-    status: "Unconfirmed",
-    lastChecked: "Yesterday",
-  },
-  {
-    id: 4,
-    title: "Digital Experience Designer",
-    company: "Old Mutual",
-    initials: "OM",
-    location: "Bulawayo, Zimbabwe",
-    type: "Full-time",
-    mode: "Hybrid",
-    match: 76,
-    posted: "1 week ago",
-    deadline: "4 Jul 2025",
-    skills: ["Customer journeys", "Visual design", "Testing"],
-    source: "Old Mutual careers",
-    color: "#FFF4DE",
-    category: "Product and UI/UX Design",
-    level: "Mid-level",
-    status: "Active",
-    lastChecked: "2 days ago",
-  },
-];
 
-const professionals: Professional[] = [
-  {
-    id: 1,
-    name: "Farai Moyo",
-    initials: "FM",
-    headline: "Product Designer creating trusted financial experiences",
-    profession: "Product Design",
-    industry: "Financial technology",
-    summary:
-      "Product designer with five years of experience turning complex services into clear, inclusive digital products.",
-    skills: ["Product design", "UX research", "Figma", "Design systems"],
-    experience: 5,
-    location: "Harare, Zimbabwe",
-    education: "BSc Information Systems",
-    availability: "Open to opportunities",
-    arrangement: "Hybrid or remote",
-    completeness: 92,
-    portfolio: true,
-    color: "#DFE1FF",
-  },
-  {
-    id: 2,
-    name: "Tariro Ndlovu",
-    initials: "TN",
-    headline: "Senior Software Engineer · React, Node.js and cloud platforms",
-    profession: "Software Development",
-    industry: "Technology",
-    summary:
-      "Full-stack engineer focused on reliable customer platforms and practical engineering leadership.",
-    skills: ["React", "TypeScript", "Node.js", "AWS"],
-    experience: 7,
-    location: "Bulawayo, Zimbabwe",
-    education: "BSc Computer Science",
-    availability: "Available in 2 weeks",
-    arrangement: "Remote",
-    completeness: 88,
-    portfolio: true,
-    color: "#DDF7ED",
-  },
-  {
-    id: 3,
-    name: "Rudo Chikore",
-    initials: "RC",
-    headline: "Digital Marketing Strategist growing mission-led brands",
-    profession: "Digital Marketing",
-    industry: "Consumer services",
-    summary:
-      "Marketing strategist with experience across content, performance campaigns and customer acquisition.",
-    skills: ["Content strategy", "SEO", "Analytics", "Paid media"],
-    experience: 4,
-    location: "Harare, Zimbabwe",
-    education: "BA Marketing",
-    availability: "Open to opportunities",
-    arrangement: "Hybrid",
-    completeness: 84,
-    portfolio: true,
-    color: "#FFF0D9",
-  },
-  {
-    id: 4,
-    name: "Kudzai Dube",
-    initials: "KD",
-    headline: "Finance Analyst supporting better commercial decisions",
-    profession: "Finance and Accounting",
-    industry: "Financial services",
-    summary:
-      "Analyst experienced in reporting, forecasting and translating financial data into actionable insight.",
-    skills: ["Financial modelling", "Excel", "Power BI", "Forecasting"],
-    experience: 3,
-    location: "Mutare, Zimbabwe",
-    education: "BCom Accounting",
-    availability: "Actively looking",
-    arrangement: "On-site or hybrid",
-    completeness: 79,
-    portfolio: false,
-    color: "#E5EEFF",
-  },
-  {
-    id: 5,
-    name: "Nyasha Zhou",
-    initials: "NZ",
-    headline: "People Operations Specialist building healthier teams",
-    profession: "Human Resources",
-    industry: "Professional services",
-    summary:
-      "People operations practitioner experienced in recruitment, employee experience and HR systems.",
-    skills: ["Recruitment", "HR operations", "Onboarding", "Policy"],
-    experience: 6,
-    location: "Harare, Zimbabwe",
-    education: "BSc Human Resources",
-    availability: "Open to conversations",
-    arrangement: "Hybrid",
-    completeness: 90,
-    portfolio: false,
-    color: "#F0E7FF",
-  },
-  {
-    id: 6,
-    name: "Anesu Maposa",
-    initials: "AM",
-    headline: "UI/UX Designer focused on accessible mobile products",
-    profession: "UI/UX Design",
-    industry: "Technology",
-    summary:
-      "Interface designer combining user research, prototyping and accessible visual systems.",
-    skills: ["UI design", "Prototyping", "Accessibility", "User research"],
-    experience: 3,
-    location: "Gweru, Zimbabwe",
-    education: "Diploma in Digital Design",
-    availability: "Available now",
-    arrangement: "Remote or hybrid",
-    completeness: 86,
-    portfolio: true,
-    color: "#FFE8EC",
-  },
-];
+/** A job as the API returns it (see server/src/jobs.ts). */
+type ApiJob = {
+  id: number;
+  title: string;
+  company: string;
+  location: string;
+  type: string;
+  mode: string;
+  category: string;
+  level: string;
+  skills: string[];
+  description: string;
+  deadline: string | null;
+  posted: string;
+  status: "Active" | "Paused" | "Closed";
+};
 
-const initialEmployerJobs: EmployerJob[] = [
-  {
-    id: 1,
-    title: "Senior Product Designer",
-    profession: "Product Design",
-    published: "14 Jun 2025",
-    deadline: "28 Jun 2025",
-    applicants: 18,
+const jobColors = ["#EBE9FF", "#E2F7F0", "#E8F0FF", "#FFF4DE", "#DFE1FF", "#DDF7ED", "#FFF0D9", "#E5EEFF"];
+
+/** Formats an ISO date such as "2026-06-16" or a timestamp as "16 Jun 2026". */
+function displayDate(value: string | null): string {
+  if (!value) return "Not set";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Not set";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/** Maps an active listing from the API to the shape the job screens use. */
+function toJob(job: ApiJob): Job {
+  return {
+    id: job.id,
+    title: job.title,
+    company: job.company,
+    initials: initialsOf(job.company),
+    location: job.location,
+    type: job.type,
+    mode: job.mode,
+    match: null,
+    description: job.description,
+    posted: displayDate(job.posted),
+    deadline: displayDate(job.deadline),
+    skills: job.skills,
+    source: "Arcway employer",
+    external: false,
+    color: jobColors[job.id % jobColors.length],
+    category: job.category,
+    level: job.level,
     status: "Active",
-  },
-  {
-    id: 2,
-    title: "UX Researcher",
-    profession: "UI/UX Design",
-    published: "10 Jun 2025",
-    deadline: "5 Jul 2025",
-    applicants: 11,
-    status: "Active",
-  },
-  {
-    id: 3,
-    title: "Product Design Intern",
-    profession: "Product Design",
-    published: "Not published",
-    deadline: "30 Jul 2025",
+    lastChecked: displayDate(job.posted),
+  };
+}
+
+/** Maps a listing from the employer's own list. Applicant counts arrive with the applications step. */
+function toEmployerJob(job: ApiJob): EmployerJob {
+  return {
+    id: job.id,
+    title: job.title,
+    profession: job.category,
+    published: displayDate(job.posted),
+    deadline: displayDate(job.deadline),
     applicants: 0,
-    status: "Draft",
-  },
-  {
-    id: 4,
-    title: "Design Systems Lead",
-    profession: "Product Design",
-    published: "2 May 2025",
-    deadline: "31 May 2025",
-    applicants: 27,
-    status: "Closed",
-  },
-];
+    status: job.status,
+  };
+}
 
 const initialEmployerApplicants: EmployerApplicant[] = [
   {

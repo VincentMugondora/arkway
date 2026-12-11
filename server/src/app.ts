@@ -4,6 +4,13 @@ import { createAuthRouter } from "./auth-routes.js";
 import { organisationHandler } from "./organisation.js";
 import { onboardingHandlers } from "./onboarding.js";
 import { requireAuth, requireRole } from "./session.js";
+import {
+  createJobHandler,
+  employerJobsHandler,
+  jobDetailHandler,
+  listJobsHandler,
+  updateJobStatusHandler,
+} from "./jobs.js";
 
 export interface AppDeps {
   pool: Pool;
@@ -32,6 +39,13 @@ export function createApp(deps: AppDeps) {
   // Employer organisation, created at sign-up.
   const employerOnly = [requireAuth(deps.pool), requireRole("employer")];
   app.get("/api/employer/organisation", ...employerOnly, organisationHandler(deps.pool));
+
+  // Job listings. Browsing is public; only active listings are shown.
+  app.get("/api/jobs", listJobsHandler(deps.pool));
+  app.get("/api/jobs/:id", jobDetailHandler(deps.pool));
+  app.get("/api/employer/jobs", ...employerOnly, employerJobsHandler(deps.pool));
+  app.post("/api/employer/jobs", ...employerOnly, createJobHandler(deps.pool));
+  app.patch("/api/employer/jobs/:id", ...employerOnly, updateJobStatusHandler(deps.pool));
 
   // Role-gate examples. Replaced by the real workspace APIs in later steps.
   app.get("/api/professional/status", ...professionalOnly, (_req, res) => {
