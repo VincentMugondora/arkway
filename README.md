@@ -222,6 +222,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Stay signed in across refreshes:** the session cookie already lasts 30 days on the server. On page load the app now checks it with `GET /api/auth/me`, shows a short "Loading Arcway…" screen meanwhile, and returns the person to the screen they were on (job, professional profile and so on). The current screen is kept in the browser under `arcway-view`. A person from the other role lands on their own dashboard, and a signed-out visitor sees the landing page. Signing out clears the session on the server as before.
 - **Figma Make removed:** deleted the `.figma/` folder, the Figma-specific Vite plugins, the `figma:` placeholders in `index.html`, and the Figma CDN fonts. Vite config and project metadata are now plain.
 - **Credits added:** designer and developer credits in the site footer.
 - **README added:** this file.

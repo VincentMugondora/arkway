@@ -5418,13 +5418,67 @@ function EmployerSettings({ switchWorkspace }: { switchWorkspace: () => void }) 
   );
 }
 
+/** The last screen the person was on, kept in this browser so a refresh returns them there. */
+type StoredView = { page: Page; jobId?: number; professionalId?: number };
+const VIEW_KEY = "arcway-view";
+
+const EMPLOYER_PAGES: Page[] = [
+  "employer-overview",
+  "talent",
+  "talent-profile",
+  "employer-jobs",
+  "post-job",
+  "employer-applications",
+  "shortlist",
+  "messages",
+  "organisation",
+  "employer-settings",
+];
+
+function readStoredView(): StoredView | null {
+  try {
+    const raw = window.localStorage.getItem(VIEW_KEY);
+    const value = raw ? (JSON.parse(raw) as Partial<StoredView>) : null;
+    return value && typeof value.page === "string" ? (value as StoredView) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredView(view: StoredView) {
+  try {
+    window.localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  } catch {
+    // Storage is unavailable (for example, private browsing). A refresh then returns to the dashboard.
+  }
+}
+
+/** The page to show after a refresh. Pages that belong to the other role fall back to that role's dashboard. */
+function pageToRestore(stored: StoredView | null, role: "professional" | "employer"): Page {
+  const dashboard: Page = role === "employer" ? "employer-overview" : "overview";
+  if (!stored || stored.page === "landing" || stored.page === "auth") return dashboard;
+  const isEmployerPage = EMPLOYER_PAGES.includes(stored.page);
+  if (role === "employer" ? !isEmployerPage : isEmployerPage) return dashboard;
+  return stored.page;
+}
+
+function SessionLoading() {
+  return (
+    <main className="app-page" style={{ display: "grid", placeItems: "center", minHeight: "60vh" }}>
+      <p>Loading Arcway…</p>
+    </main>
+  );
+}
+
 export default function App() {
   const [page, setPage] = useState<Page>(() => (hasAuthLink() ? "auth" : "landing"));
+  // Stays true until the saved session has been checked, so the landing page does not flash on refresh.
+  const [checkingSession, setCheckingSession] = useState(() => !hasAuthLink());
   const [accountRole, setAccountRole] = useState<"professional" | "employer">("professional");
   const [account, setAccount] = useState<AccountUser | null>(null);
   const [profession, setProfession] = useState("");
-  // Loads the signed-in account, so the shells and greetings show real details.
-  const loadAccount = async () => {
+  // Loads the signed-in account, so the shells and greetings show real details. Returns null when signed out.
+  const loadAccount = async (): Promise<AccountUser | null> => {
     try {
       const { user } = await apiRequest<{ user: AccountUser }>("/api/auth/me");
       setAccount(user);
@@ -5434,17 +5488,42 @@ export default function App() {
         const saved = await apiRequest<{ data: Record<string, string | string[]> }>("/api/onboarding");
         setProfession(typeof saved.data.profession === "string" ? saved.data.profession : "");
       }
+      return user;
     } catch {
       setAccount(null);
+      return null;
     }
   };
-  useEffect(() => {
-    // Restore the account of an existing session, if there is one.
-    void loadAccount();
-  }, []);
   const [selectedJobId, setSelectedJobId] = useState(1);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState(1);
   const [shortlisted, setShortlisted] = useState<number[]>([1, 2]);
+  // On page load: check the saved session, then return to the screen the person was on.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const user = await loadAccount();
+      if (!active) return;
+      if (!hasAuthLink()) {
+        if (user) {
+          const stored = readStoredView();
+          setPage(pageToRestore(stored, user.role));
+          if (stored?.jobId) setSelectedJobId(stored.jobId);
+          if (stored?.professionalId) setSelectedProfessionalId(stored.professionalId);
+        } else {
+          setPage("landing");
+        }
+      }
+      setCheckingSession(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+  // Remember the current screen, so a refresh returns to it.
+  useEffect(() => {
+    if (checkingSession) return;
+    writeStoredView({ page, jobId: selectedJobId, professionalId: selectedProfessionalId });
+  }, [checkingSession, page, selectedJobId, selectedProfessionalId]);
   // Listings come from the API. Applicants arrive with the applications step, so none are shown yet.
   const [jobList, setJobList] = useState<Job[]>([]);
   const [employerJobs, setEmployerJobs] = useState<EmployerJob[]>([]);
@@ -5504,19 +5583,7 @@ export default function App() {
     setShortlisted((current) =>
       current.includes(id) ? current.filter((personId) => personId !== id) : [...current, id],
     );
-  const employerPages: Page[] = [
-    "employer-overview",
-    "talent",
-    "talent-profile",
-    "employer-jobs",
-    "post-job",
-    "employer-applications",
-    "shortlist",
-    "messages",
-    "organisation",
-    "employer-settings",
-  ];
-
+  if (checkingSession) return <SessionLoading />;
   if (page === "landing") return <Landing go={go} />;
   if (page === "auth")
     return (
@@ -5530,7 +5597,7 @@ export default function App() {
     );
   if (page === "onboarding") return <Onboarding go={go} />;
   if (page === "editor") return <Editor go={go} />;
-  if (employerPages.includes(page)) {
+  if (EMPLOYER_PAGES.includes(page)) {
     return (
       <EmployerShell page={page} go={go} shortlistCount={shortlisted.length} account={account}>
         {page === "employer-overview" && (
