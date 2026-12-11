@@ -437,6 +437,26 @@ const Button = ({
   </button>
 );
 
+/** The signed-in account as returned by GET /api/auth/me. */
+type AccountUser = {
+  fullName: string;
+  email: string;
+  role: "professional" | "employer";
+  onboardingCompleted: boolean;
+  organisation: { name: string; verificationStatus: string } | null;
+};
+
+/** Two-letter initials for avatars, e.g. "Farai Moyo" becomes "FM". */
+function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 function Brand({ light = false, onClick }: { light?: boolean; onClick?: () => void }) {
   return (
     <button
@@ -1923,11 +1943,15 @@ function AppShell({
   go,
   savedCount,
   children,
+  account,
+  profession,
 }: {
   page: Page;
   go: (page: Page) => void;
   savedCount: number;
   children: React.ReactNode;
+  account: AccountUser | null;
+  profession: string;
 }) {
   const [menu, setMenu] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -1966,10 +1990,10 @@ function AppShell({
           </button>
         </div>
         <div className="profile-mini">
-          <div className="avatar">FM</div>
+          <div className="avatar">{initialsOf(account?.fullName ?? "")}</div>
           <div>
-            <strong>Farai Moyo</strong>
-            <span>Product Designer</span>
+            <strong>{account?.fullName ?? ""}</strong>
+            <span>{profession || "Professional"}</span>
           </div>
           <MoreHorizontal size={18} />
         </div>
@@ -2168,16 +2192,18 @@ function Overview({
   go,
   openJob,
   savedCount,
+  firstName,
 }: {
   go: (page: Page) => void;
   openJob: (id: number) => void;
   savedCount: number;
+  firstName: string;
 }) {
   return (
     <main className="app-page">
       <PageHeader
         eyebrow="MONDAY, 16 JUNE"
-        title="Good morning, Farai."
+        title={firstName ? `Good morning, ${firstName}.` : "Good morning."}
         copy="Here’s what’s moving your career forward today."
         action={
           <Button onClick={() => go("jobs")}>
@@ -3832,12 +3858,15 @@ function EmployerShell({
   go,
   shortlistCount,
   children,
+  account,
 }: {
   page: Page;
   go: (page: Page) => void;
   shortlistCount: number;
   children: React.ReactNode;
+  account: AccountUser | null;
 }) {
+  const organisationName = account?.organisation?.name ?? "";
   const [menu, setMenu] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationsRead, setNotificationsRead] = useState(false);
@@ -3851,9 +3880,9 @@ function EmployerShell({
           </button>
         </div>
         <div className="profile-mini organisation-mini">
-          <div className="avatar">ND</div>
+          <div className="avatar">{initialsOf(organisationName)}</div>
           <div>
-            <strong>Northstar Digital</strong>
+            <strong>{organisationName || "Your organisation"}</strong>
             <span>Employer workspace</span>
           </div>
           <MoreHorizontal size={18} />
@@ -3976,19 +4005,21 @@ function EmployerOverview({
   jobsList,
   applicants,
   shortlistCount,
+  organisationName,
 }: {
   go: (page: Page) => void;
   openProfessional: (id: number) => void;
   jobsList: EmployerJob[];
   applicants: EmployerApplicant[];
   shortlistCount: number;
+  organisationName: string;
 }) {
   const activeJobs = jobsList.filter((job) => job.status === "Active").length;
   return (
     <main className="app-page employer-page">
       <PageHeader
         eyebrow="EMPLOYER OVERVIEW"
-        title="Good morning, Northstar team."
+        title={organisationName ? `Good morning, ${organisationName} team.` : "Good morning."}
         copy="Here’s what is moving your recruitment forward today."
         action={
           <div className="header-buttons">
@@ -5400,11 +5431,25 @@ function EmployerSettings({ switchWorkspace }: { switchWorkspace: () => void }) 
 export default function App() {
   const [page, setPage] = useState<Page>(() => (hasAuthLink() ? "auth" : "landing"));
   const [accountRole, setAccountRole] = useState<"professional" | "employer">("professional");
+  const [account, setAccount] = useState<AccountUser | null>(null);
+  const [profession, setProfession] = useState("");
+  // Loads the signed-in account, so the shells and greetings show real details.
+  const loadAccount = async () => {
+    try {
+      const { user } = await apiRequest<{ user: AccountUser }>("/api/auth/me");
+      setAccount(user);
+      setAccountRole(user.role);
+      if (user.role === "professional") {
+        const saved = await apiRequest<{ data: Record<string, string | string[]> }>("/api/onboarding");
+        setProfession(typeof saved.data.profession === "string" ? saved.data.profession : "");
+      }
+    } catch {
+      setAccount(null);
+    }
+  };
   useEffect(() => {
-    // Restore the role of an existing session, if there is one.
-    apiRequest<{ user: { role: "professional" | "employer" } }>("/api/auth/me")
-      .then(({ user }) => setAccountRole(user.role))
-      .catch(() => {});
+    // Restore the account of an existing session, if there is one.
+    void loadAccount();
   }, []);
   const [selectedJobId, setSelectedJobId] = useState(1);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState(1);
@@ -5457,12 +5502,21 @@ export default function App() {
   ];
 
   if (page === "landing") return <Landing go={go} />;
-  if (page === "auth") return <Auth go={go} setAccountRole={setAccountRole} />;
+  if (page === "auth")
+    return (
+      <Auth
+        go={go}
+        setAccountRole={(role) => {
+          setAccountRole(role);
+          void loadAccount();
+        }}
+      />
+    );
   if (page === "onboarding") return <Onboarding go={go} />;
   if (page === "editor") return <Editor go={go} />;
   if (employerPages.includes(page)) {
     return (
-      <EmployerShell page={page} go={go} shortlistCount={shortlisted.length}>
+      <EmployerShell page={page} go={go} shortlistCount={shortlisted.length} account={account}>
         {page === "employer-overview" && (
           <EmployerOverview
             go={go}
@@ -5470,6 +5524,7 @@ export default function App() {
             jobsList={employerJobs}
             applicants={employerApplicants}
             shortlistCount={shortlisted.length}
+            organisationName={account?.organisation?.name ?? ""}
           />
         )}
         {page === "talent" && (
@@ -5532,8 +5587,15 @@ export default function App() {
   }
 
   return (
-    <AppShell page={page} go={go} savedCount={savedJobs.length}>
-      {page === "overview" && <Overview go={go} openJob={openJob} savedCount={savedJobs.length} />}
+    <AppShell page={page} go={go} savedCount={savedJobs.length} account={account} profession={profession}>
+      {page === "overview" && (
+        <Overview
+          go={go}
+          openJob={openJob}
+          savedCount={savedJobs.length}
+          firstName={account?.fullName.split(" ")[0] ?? ""}
+        />
+      )}
       {page === "jobs" && <JobsPage openJob={openJob} saved={savedJobs} toggleSave={toggleSave} />}
       {page === "saved" && (
         <SavedJobs go={go} openJob={openJob} saved={savedJobs} toggleSave={toggleSave} />
