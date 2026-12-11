@@ -76,6 +76,12 @@ export function parseJob(input: unknown): JobInput | null {
   return { title, description, location, workMode, employmentType, category, experienceLevel, skills, deadline };
 }
 
+/**
+ * Imported listings (external_jobs) get ids above this offset, so they never clash with employer job ids.
+ * An imported listing's API id is EXTERNAL_ID_OFFSET + its external_jobs id.
+ */
+export const EXTERNAL_ID_OFFSET = 1_000_000_000;
+
 /** The job shape the app uses. Match scores need the matching step, so they are not sent yet. */
 function toJob(row: Record<string, unknown>) {
   return {
@@ -83,38 +89,55 @@ function toJob(row: Record<string, unknown>) {
     title: row.title,
     company: row.company,
     location: row.location,
-    type: row.employment_type,
-    mode: row.work_mode,
+    type: row.employment_type ?? "Not stated",
+    mode: row.work_mode ?? "Not stated",
     category: row.category,
-    level: row.experience_level,
+    level: row.experience_level ?? "Not stated",
     skills: row.skills ?? [],
     description: row.description,
     deadline: row.deadline ?? null,
     posted: row.created_at,
     status: row.status,
+    /** Where the listing came from: "Arcway employer" or the name of the job site. */
+    source: row.source,
+    /** True for listings from other job sites. Applying happens on their page. */
+    external: row.apply_url !== null,
+    applyUrl: row.apply_url ?? null,
   };
 }
 
+// Both queries return these columns in this order, so they can be combined with UNION ALL.
 const JOB_COLUMNS = `
   j.id, j.title, j.description, j.location, j.work_mode, j.employment_type, j.category,
   j.experience_level, j.skills, to_char(j.deadline, 'YYYY-MM-DD') AS deadline, j.status,
-  j.created_at, o.name AS company`;
+  j.created_at, o.name AS company, 'Arcway employer'::text AS source, NULL::text AS apply_url`;
 
-/** GET /api/jobs: active listings, newest first. Public, so people can browse before signing up. */
+const EXTERNAL_COLUMNS = `
+  (${EXTERNAL_ID_OFFSET} + e.id) AS id, e.title, e.description, e.location, e.work_mode, e.employment_type,
+  e.category, e.experience_level, e.skills, NULL::text AS deadline, e.status,
+  COALESCE(e.posted_at, e.created_at) AS created_at, e.company, e.source, e.apply_url`;
+
+/** GET /api/jobs: active listings from employers and other job sites, newest first. Public. */
 export function listJobsHandler(pool: Pool) {
   return async (_req: Request, res: Response) => {
     const { rows } = await pool.query(
-      `SELECT ${JOB_COLUMNS}
-         FROM jobs j JOIN organisations o ON o.id = j.organisation_id
-        WHERE j.status = 'Active'
-        ORDER BY j.created_at DESC
-        LIMIT 200`,
+      `SELECT * FROM (
+         SELECT ${JOB_COLUMNS}
+           FROM jobs j JOIN organisations o ON o.id = j.organisation_id
+          WHERE j.status = 'Active'
+         UNION ALL
+         SELECT ${EXTERNAL_COLUMNS}
+           FROM external_jobs e
+          WHERE e.status = 'Active'
+       ) listing
+       ORDER BY created_at DESC
+       LIMIT 200`,
     );
     res.json({ jobs: rows.map(toJob) });
   };
 }
 
-/** GET /api/jobs/:id: one active listing. */
+/** GET /api/jobs/:id: one active listing, from employers or from another job site. */
 export function jobDetailHandler(pool: Pool) {
   return async (req: Request, res: Response) => {
     const id = Number(req.params.id);
@@ -122,12 +145,20 @@ export function jobDetailHandler(pool: Pool) {
       res.status(404).json({ error: "This job could not be found." });
       return;
     }
-    const { rows } = await pool.query(
-      `SELECT ${JOB_COLUMNS}
-         FROM jobs j JOIN organisations o ON o.id = j.organisation_id
-        WHERE j.id = $1 AND j.status = 'Active'`,
-      [id],
-    );
+    const isExternal = id > EXTERNAL_ID_OFFSET;
+    const { rows } = isExternal
+      ? await pool.query(
+          `SELECT ${EXTERNAL_COLUMNS}
+             FROM external_jobs e
+            WHERE e.id = $1 AND e.status = 'Active'`,
+          [id - EXTERNAL_ID_OFFSET],
+        )
+      : await pool.query(
+          `SELECT ${JOB_COLUMNS}
+             FROM jobs j JOIN organisations o ON o.id = j.organisation_id
+            WHERE j.id = $1 AND j.status = 'Active'`,
+          [id],
+        );
     if (!rows[0]) {
       res.status(404).json({ error: "This job could not be found." });
       return;
