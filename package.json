@@ -10,7 +10,8 @@
     "format": "oxfmt",
     "api": "tsx watch server/src/index.ts",
     "db:migrate": "tsx server/src/migrate-cli.ts",
-    "test:api": "tsx --test --test-concurrency=1 server/test/auth.test.ts server/test/onboarding.test.ts server/test/jobs.test.ts",
+    "jobs:sync": "tsx server/src/sync-external-jobs.ts",
+    "test:api": "tsx --test --test-concurrency=1 server/test/auth.test.ts server/test/onboarding.test.ts server/test/jobs.test.ts server/test/external-jobs.test.ts",
     "typecheck:api": "tsc -p server/tsconfig.json"
   },
   "dependencies": {
