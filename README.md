@@ -84,6 +84,11 @@ Environment variables:
 | PUT    | `/api/onboarding`               | Professional  | Save answers for one step (`{ step, data }`) |
 | POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
 | GET    | `/api/employer/organisation`    | Employer      | The organisation saved at sign-up            |
+| GET    | `/api/jobs`                     | Public        | Active job listings, newest first            |
+| GET    | `/api/jobs/:id`                 | Public        | One active job listing                       |
+| GET    | `/api/employer/jobs`            | Employer      | The organisation's listings, all statuses    |
+| POST   | `/api/employer/jobs`            | Employer      | Publish a listing for the organisation       |
+| PATCH  | `/api/employer/jobs/:id`        | Employer      | Set a listing to Active, Paused or Closed    |
 | GET    | `/api/professional/status`      | Professional  | Role-gate check (placeholder for later steps)|
 | GET    | `/api/employer/status`          | Employer      | Role-gate check (placeholder for later steps)|
 
@@ -156,13 +161,13 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - [Partial] CV creation and editing: sections, rename, duplicate and delete; edits are not saved between visits.
 - [Partial] CV preview and export: preview exists; export is disabled ("Export service not connected").
 - [Partial] Profile privacy settings: the visibility toggle saves nothing.
-- [Built] Job discovery, search, filters and job detail (mock jobs).
+- [Built] Job discovery, search, filters and job detail, from the database (active listings only).
 - [Built] Saved jobs (stored in browser storage only).
-- [Partial] Job recommendations and match labels: fixed values, not calculated from the profile.
+- [Missing] Match labels: hidden until the matching step calculates them from the profile.
 - [Partial] Direct applications: multi-step apply flow; nothing is stored or sent.
 - [Partial] External application redirects: the "did you complete it?" step is present.
 - [Partial] Application tracking: status filters over static data.
-- [Built] Professional dashboard (mock data).
+- [Partial] Professional dashboard: the greeting and job list are real; the profile strength, applications and CV cards are still sample data.
 
 ### Employer workspace
 
@@ -172,8 +177,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - [Partial] Discover Talent directory: cards, filters and sorting over mock profiles.
 - [Built] Professional profile view for employers (mock data).
 - [Partial] Save and shortlist talent: local state only.
-- [Partial] Job creation and publishing: 4-step flow; new jobs last for the current session.
-- [Partial] Job listing management: pause and republish, session only.
+- [Built] Job creation and publishing: the 4-step form saves the listing to the database.
+- [Built] Job listing management: pause, reopen and close listings, saved in the database.
 - [Partial] Application review and status updates: session only.
 - [Partial] Messaging (beyond Phase 1): conversations in memory only; nothing is sent.
 - [Partial] Notifications: panel and preferences exist; not connected to events.
@@ -182,7 +187,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 - [Built] Shared authentication and role-based permissions on the server (step 1). The workspace screens are not yet tied to role checks on their data.
 - [Partial] Backend, database and API: Node.js, Express and PostgreSQL with authentication tables. Profiles, CVs, jobs and applications are not yet on the server.
-- [Missing] Persistence for profiles, CVs, applications and jobs.
+- [Missing] Persistence for profiles, CVs and applications.
 - [Missing] CV parsing from PDF and DOCX, and PDF / DOCX export.
 - [Missing] Matching calculated from the profile.
 - [Missing] Secure document storage.
@@ -199,7 +204,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 2. ~~Role selection and onboarding.~~ Done: professional onboarding is saved on the server with tests (34 API tests), and employer organisation details are stored at sign-up. Still to do: CV reading in the profile step (step 3).
 3. Professional profile system.
 4. CV management.
-5. Job listings and discovery.
+5. ~~Job listings and discovery.~~ Done: listings are stored in PostgreSQL, browsable by the public, and managed by employers. Match scores come with the matching step.
 6. Saved jobs and applications.
 7. Employer organisation profile and dashboard.
 8. Discover Talent directory and shortlisting.
@@ -232,6 +237,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
   - The employer sign-up form sends the organisation details. Added `apiRequest` method support for PUT.
   - `test:api` now runs `server/test/onboarding.test.ts` as well (34 tests in total).
 - **Home page redesign:** the public home page now follows the new design (hero with product preview, value band, "one professional home" section, how it works, FAQ with native `details` elements, closing call to action, footer). The design tokens moved into an `@theme` block in `src/index.css`. The footer no longer uses global `footer` styles, and the global `button` rules sit in `@layer base` so utility classes apply to buttons. The footer keeps the designer and developer credits.
+- **Job listings from the database:** new `jobs` table (migration `003_jobs.sql`), routes for browsing, employer posting and status changes, and 9 API tests in `server/test/jobs.test.ts` (43 tests in total). The discovery, saved-job, detail, dashboard and employer listing screens read from the API. Sample jobs and sample applicants are removed. Saved jobs are kept in the browser under a new key, `arcway-saved-jobs-v2`.
 - **Real account in the app:** after sign-in the app loads `GET /api/auth/me` (and `GET /api/onboarding` for professionals). The sidebars, avatar initials, dashboard greeting and employer workspace show the real name, profession and organisation. Jobs, CVs, applications, talent and messages still use sample data until their tables are added.
 - **Footer simplified:** one row with the logo and three links (Explore jobs, For employers, Privacy), then a small line with the copyright and credits.
 - **Supabase connection support:** the database pool reads `DATABASE_SSL=true` and verifies the server certificate, so hosted PostgreSQL such as Supabase can be used through `DATABASE_URL`.
