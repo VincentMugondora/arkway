@@ -793,6 +793,18 @@ function initialAuthView(link: { verify: string | null; reset: string | null }):
 }
 
 /** True when the page was opened from an email link, so the auth screen should show. */
+/** Reads the organisation fields from the employer sign-up form. */
+function organisationFromForm(data: FormData) {
+  return {
+    name: String(data.get("orgName") ?? ""),
+    industry: String(data.get("orgIndustry") ?? ""),
+    size: String(data.get("orgSize") ?? ""),
+    location: String(data.get("orgLocation") ?? ""),
+    website: String(data.get("orgWebsite") ?? ""),
+    accountType: String(data.get("orgAccountType") ?? ""),
+  };
+}
+
 function hasAuthLink(): boolean {
   const link = readAuthLinkToken();
   return Boolean(link.verify || link.reset);
@@ -854,16 +866,17 @@ function Auth({
           email,
           password,
           role,
+          organisation: role === "employer" ? organisationFromForm(data) : undefined,
         });
         setRegisteredEmail(email);
         setView("verify");
       } else {
-        const { user } = await apiRequest<{ user: { role: "professional" | "employer" } }>(
-          "/api/auth/login",
-          { email, password, role },
-        );
+        const { user } = await apiRequest<{
+          user: { role: "professional" | "employer"; onboardingCompleted: boolean };
+        }>("/api/auth/login", { email, password, role });
         setAccountRole(user.role);
-        go(user.role === "professional" ? "overview" : "employer-overview");
+        if (user.role === "employer") go("employer-overview");
+        else go(user.onboardingCompleted ? "overview" : "onboarding");
       }
     } catch (caught) {
       setError(errorMessage(caught));
@@ -1122,11 +1135,11 @@ function Auth({
                   <div className="employer-register-grid">
                     <label>
                       Organisation name
-                      <input required placeholder="Company or organisation" />
+                      <input required name="orgName" placeholder="Company or organisation" />
                     </label>
                     <label>
                       Industry
-                      <select required>
+                      <select required name="orgIndustry">
                         <option>Technology</option>
                         <option>Financial services</option>
                         <option>Professional services</option>
@@ -1135,7 +1148,7 @@ function Auth({
                     </label>
                     <label>
                       Organisation size
-                      <select>
+                      <select name="orgSize">
                         <option>1–10 people</option>
                         <option>11–50 people</option>
                         <option>51–200 people</option>
@@ -1144,15 +1157,15 @@ function Auth({
                     </label>
                     <label>
                       Location
-                      <input required placeholder="Harare, Zimbabwe" />
+                      <input required name="orgLocation" placeholder="Harare, Zimbabwe" />
                     </label>
                     <label>
                       Website <small>Optional</small>
-                      <input placeholder="https://company.example" />
+                      <input name="orgWebsite" placeholder="https://company.example" />
                     </label>
                     <label>
                       Account type
-                      <select>
+                      <select name="orgAccountType">
                         <option>Company hiring team</option>
                         <option>Recruitment agency</option>
                         <option>Independent recruiter</option>

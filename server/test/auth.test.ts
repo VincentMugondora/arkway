@@ -20,6 +20,15 @@ let base: string;
 
 const PASSWORD = "correct-horse-battery";
 
+const ORGANISATION = {
+  name: "Acme Trading",
+  industry: "Professional services",
+  size: "1–10 people",
+  location: "Harare, Zimbabwe",
+  website: "",
+  accountType: "Company hiring team",
+};
+
 interface Result {
   status: number;
   body: any;
@@ -108,6 +117,7 @@ describe("registration", () => {
       email: "FARAI@example.com",
       password: PASSWORD,
       role: "employer",
+      organisation: ORGANISATION,
     });
     assert.equal(result.status, 409);
   });
@@ -136,6 +146,7 @@ describe("registration", () => {
       email: "hr@acme.example",
       password: PASSWORD,
       role: "employer",
+      organisation: ORGANISATION,
     });
     assert.equal(result.status, 201);
     assert.equal(result.body.user.role, "employer");
