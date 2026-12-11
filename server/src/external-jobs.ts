@@ -48,6 +48,7 @@ function str(value: unknown): string | null {
 
 /** Strips HTML tags and common entities, and keeps the description within the stored length. */
 export function plainText(html: string): string {
+  // Tags are removed both before and after decoding entities, so escaped markup such as "&lt;p&gt;" goes too.
   const text = html
     .replace(/<br\s*\/?>|<\/p>|<\/li>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
@@ -57,6 +58,7 @@ export function plainText(html: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/g, "'")
+    .replace(/<[^>]+>/g, " ")
     .replace(/[ \t]+/g, " ")
     .replace(/\n\s*\n+/g, "\n")
     .trim();
@@ -70,10 +72,15 @@ export function plainText(html: string): string {
 export function classify(text: string): (typeof JOB_CATEGORIES)[number] | null {
   const t = text.toLowerCase();
   if (/\b(design|designer|ux|ui)\b/.test(t)) return "Product and UI/UX Design";
-  if (/\b(software|developer|engineer|programmer|devops|frontend|front-end|backend|back-end|full[- ]?stack)\b/.test(t))
+  if (
+    /\b(software|developer|engineer|programmer|devops|frontend|front-end|backend|back-end|full[- ]?stack)\b/.test(
+      t,
+    )
+  )
     return "Software Development";
   if (/\b(marketing|seo|social media|content|growth|brand)\b/.test(t)) return "Digital Marketing";
-  if (/\b(finance|financial|accountant|accounting|bookkeeper|auditor)\b/.test(t)) return "Finance and Accounting";
+  if (/\b(finance|financial|accountant|accounting|bookkeeper|auditor)\b/.test(t))
+    return "Finance and Accounting";
   return null;
 }
 
@@ -262,10 +269,38 @@ export async function syncExternalJobs(
       continue;
     }
 
-    const closed = await inTransaction(pool, async (client) => {
-      for (const job of jobs) {
-        await client.query(
-          `INSERT INTO external_jobs (source, external_id, title, company, location, employment_type, work_mode,
+    let closed: number;
+    try {
+      closed = await writeFeed(pool, adapter.source, jobs, runAt);
+    } catch (error) {
+      // A database error for one feed leaves that feed's rows unchanged and does not stop the other feeds.
+      reports.push({
+        source: adapter.source,
+        ok: false,
+        imported: 0,
+        closed: 0,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      continue;
+    }
+
+    reports.push({ source: adapter.source, ok: true, imported: jobs.length, closed });
+  }
+
+  return reports;
+}
+
+/** Saves one feed's listings and closes the ones it no longer lists, in a single transaction. */
+async function writeFeed(
+  pool: Pool,
+  source: string,
+  jobs: FeedJob[],
+  runAt: Date,
+): Promise<number> {
+  return inTransaction(pool, async (client) => {
+    for (const job of jobs) {
+      await client.query(
+        `INSERT INTO external_jobs (source, external_id, title, company, location, employment_type, work_mode,
                                       category, experience_level, skills, description, apply_url, posted_at,
                                       status, last_seen_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'Active', $14)
@@ -275,34 +310,29 @@ export async function syncExternalJobs(
              category = EXCLUDED.category, experience_level = EXCLUDED.experience_level,
              skills = EXCLUDED.skills, description = EXCLUDED.description, apply_url = EXCLUDED.apply_url,
              posted_at = EXCLUDED.posted_at, status = 'Active', last_seen_at = EXCLUDED.last_seen_at`,
-          [
-            job.source,
-            job.externalId,
-            job.title,
-            job.company,
-            job.location,
-            job.employmentType,
-            job.workMode,
-            job.category,
-            job.experienceLevel,
-            job.skills,
-            job.description,
-            job.applyUrl,
-            job.postedAt,
-            runAt,
-          ],
-        );
-      }
-      const result = await client.query(
-        `UPDATE external_jobs SET status = 'Closed'
-          WHERE source = $1 AND status = 'Active' AND last_seen_at < $2`,
-        [adapter.source, runAt],
+        [
+          job.source,
+          job.externalId,
+          job.title,
+          job.company,
+          job.location,
+          job.employmentType,
+          job.workMode,
+          job.category,
+          job.experienceLevel,
+          job.skills,
+          job.description,
+          job.applyUrl,
+          job.postedAt,
+          runAt,
+        ],
       );
-      return result.rowCount ?? 0;
-    });
-
-    reports.push({ source: adapter.source, ok: true, imported: jobs.length, closed });
-  }
-
-  return reports;
+    }
+    const result = await client.query(
+      `UPDATE external_jobs SET status = 'Closed'
+        WHERE source = $1 AND status = 'Active' AND last_seen_at < $2`,
+      [source, runAt],
+    );
+    return result.rowCount ?? 0;
+  });
 }

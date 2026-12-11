@@ -33,7 +33,9 @@ function text(value: unknown, min: number, max: number): string | null {
 }
 
 function oneOf<T extends string>(value: unknown, options: readonly T[]): T | null {
-  return typeof value === "string" && (options as readonly string[]).includes(value) ? (value as T) : null;
+  return typeof value === "string" && (options as readonly string[]).includes(value)
+    ? (value as T)
+    : null;
 }
 
 /** Checks a job posting. Returns null if any required value is invalid. */
@@ -48,7 +50,15 @@ export function parseJob(input: unknown): JobInput | null {
   const employmentType = oneOf(raw.employmentType, JOB_EMPLOYMENT_TYPES);
   const category = oneOf(raw.category, JOB_CATEGORIES);
   const experienceLevel = oneOf(raw.experienceLevel, JOB_EXPERIENCE_LEVELS);
-  if (!title || !description || !location || !workMode || !employmentType || !category || !experienceLevel) {
+  if (
+    !title ||
+    !description ||
+    !location ||
+    !workMode ||
+    !employmentType ||
+    !category ||
+    !experienceLevel
+  ) {
     return null;
   }
 
@@ -69,11 +79,22 @@ export function parseJob(input: unknown): JobInput | null {
   if (raw.deadline !== undefined && raw.deadline !== null && raw.deadline !== "") {
     if (typeof raw.deadline !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw.deadline)) return null;
     const date = new Date(`${raw.deadline}T00:00:00Z`);
-    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw.deadline) return null;
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw.deadline)
+      return null;
     deadline = raw.deadline;
   }
 
-  return { title, description, location, workMode, employmentType, category, experienceLevel, skills, deadline };
+  return {
+    title,
+    description,
+    location,
+    workMode,
+    employmentType,
+    category,
+    experienceLevel,
+    skills,
+    deadline,
+  };
 }
 
 /**

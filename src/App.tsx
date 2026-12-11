@@ -76,8 +76,11 @@ type Job = {
   posted: string;
   deadline: string;
   skills: string[];
+  /** "Arcway employer" or the name of the job site the listing came from. */
   source: string;
+  /** True for listings from other job sites. Applying happens on their page at applyUrl. */
   external?: boolean;
+  applyUrl?: string;
   color: string;
   category: string;
   level: string;
@@ -256,6 +259,9 @@ type ApiJob = {
   deadline: string | null;
   posted: string;
   status: "Active" | "Paused" | "Closed";
+  source: string;
+  external: boolean;
+  applyUrl: string | null;
 };
 
 const jobColors = ["#EBE9FF", "#E2F7F0", "#E8F0FF", "#FFF4DE", "#DFE1FF", "#DDF7ED", "#FFF0D9", "#E5EEFF"];
@@ -283,8 +289,9 @@ function toJob(job: ApiJob): Job {
     posted: displayDate(job.posted),
     deadline: displayDate(job.deadline),
     skills: job.skills,
-    source: "Arcway employer",
-    external: false,
+    source: job.source,
+    external: job.external,
+    applyUrl: job.applyUrl ?? undefined,
     color: jobColors[job.id % jobColors.length],
     category: job.category,
     level: job.level,
@@ -2096,6 +2103,17 @@ function JobRow({
         {job.match !== null && <span className="match strong">{job.match}% match</span>}
         <small>{job.posted}</small>
         <small className={`vacancy-status ${job.status.toLowerCase()}`}>{job.status}</small>
+        {job.external && job.applyUrl && (
+          <a
+            className="button button-secondary"
+            href={job.applyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+          >
+            Apply on {job.source} <ExternalLink size={14} />
+          </a>
+        )}
       </div>
     </article>
   );
@@ -2549,6 +2567,16 @@ function SavedJobs({
                 <Button variant="secondary" onClick={() => openJob(job.id)}>
                   View job
                 </Button>
+                {job.external && job.applyUrl && (
+                  <a
+                    className="button button-primary"
+                    href={job.applyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Apply on {job.source} <ExternalLink size={14} />
+                  </a>
+                )}
                 <button className="remove-saved" onClick={() => toggleSave(job.id)}>
                   Remove
                 </button>
@@ -2622,15 +2650,26 @@ function JobDetail({
           <Button onClick={() => go("editor")}>
             Tailor my CV <WandSparkles size={16} />
           </Button>
-          <Button variant="secondary" onClick={() => setApplyStep("method")}>
-            {job.external ? "Apply externally" : "Apply now"} <ExternalLink size={15} />
-          </Button>
+          {job.external && job.applyUrl ? (
+            <a
+              className="button button-secondary"
+              href={job.applyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Apply on {job.source} <ExternalLink size={15} />
+            </a>
+          ) : (
+            <Button variant="secondary" onClick={() => setApplyStep("method")}>
+              Apply now <ExternalLink size={15} />
+            </Button>
+          )}
           <button className={saved ? "detail-save saved" : "detail-save"} onClick={toggleSave}>
             <BookOpen size={15} /> {saved ? "Saved" : "Save job"}
           </button>
           <small>
             {job.external
-              ? "You’ll confirm completion after visiting the original vacancy."
+              ? `Opens the original advert on ${job.source}. Arcway does not track applications made there.`
               : "Direct application through a verified employer route."}
           </small>
         </div>

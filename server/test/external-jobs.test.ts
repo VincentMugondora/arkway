@@ -5,11 +5,20 @@ import { after, before, describe, it } from "node:test";
 import type { Pool } from "pg";
 import { createApp } from "../src/app.js";
 import { createPool, migrate } from "../src/db.js";
-import { classify, employmentFrom, FEEDS, levelFrom, plainText, syncExternalJobs } from "../src/external-jobs.js";
+import {
+  classify,
+  employmentFrom,
+  FEEDS,
+  levelFrom,
+  plainText,
+  syncExternalJobs,
+} from "../src/external-jobs.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
-  throw new Error("Set DATABASE_URL to a disposable PostgreSQL database to run the external job tests.");
+  throw new Error(
+    "Set DATABASE_URL to a disposable PostgreSQL database to run the external job tests.",
+  );
 }
 if (process.env.NODE_ENV === "production") {
   throw new Error("Refusing to run external job tests with NODE_ENV=production.");
@@ -49,7 +58,8 @@ const remotiveBody = {
       publication_date: "2026-12-01T09:00:00",
       candidate_required_location: "Worldwide",
       tags: ["Figma", "UX research"],
-      description: "<p>Lead <b>product design</b> &amp; research.</p><ul><li>Own the design system</li></ul>",
+      description:
+        "<p>Lead <b>product design</b> &amp; research.</p><ul><li>Own the design system</li></ul>",
     },
     {
       id: 502,
@@ -139,7 +149,10 @@ describe("feed normalisation helpers", () => {
   });
 
   it("has the two no-key feeds configured", () => {
-    assert.deepEqual(FEEDS.map((feed) => feed.source), ["Remotive", "Arbeitnow"]);
+    assert.deepEqual(
+      FEEDS.map((feed) => feed.source),
+      ["Remotive", "Arbeitnow"],
+    );
   });
 });
 
@@ -165,7 +178,10 @@ describe("importing jobs from other sites", () => {
     assert.ok(design, "the Remotive design job is listed");
     assert.equal(design.source, "Remotive");
     assert.equal(design.external, true);
-    assert.equal(design.applyUrl, "https://remotive.com/remote-jobs/design/senior-product-designer-501");
+    assert.equal(
+      design.applyUrl,
+      "https://remotive.com/remote-jobs/design/senior-product-designer-501",
+    );
     assert.equal(design.company, "Acme Studio");
     assert.equal(design.category, "Product and UI/UX Design");
     assert.equal(design.level, "Senior");
@@ -224,12 +240,24 @@ describe("importing jobs from other sites", () => {
       runAt,
     });
     const arbeitnow = reports.find((report) => report.source === "Arbeitnow")!;
-    assert.equal(arbeitnow.ok, false, "an empty Arbeitnow feed is a failed read, so nothing closes");
+    assert.equal(
+      arbeitnow.ok,
+      false,
+      "an empty Arbeitnow feed is a failed read, so nothing closes",
+    );
 
     // A successful Arbeitnow read that lists a different job closes the old one.
     const later = new Date(Date.now() + 120_000);
     const otherBody = {
-      data: [{ ...arbeitnowBody.data[0], slug: "data-analyst-nairobi", title: "Data Analyst", company_name: "Savanna" }],
+      data: [
+        {
+          ...arbeitnowBody.data[0],
+          slug: "digital-marketing-specialist-nairobi",
+          title: "Digital Marketing Specialist",
+          company_name: "Savanna",
+          tags: ["SEO"],
+        },
+      ],
     };
     const closing = await syncExternalJobs(pool, {
       fetchImpl: feedFetch({ [REMOTIVE_URL]: remotiveBody, [ARBEITNOW_URL]: otherBody }),
@@ -239,7 +267,13 @@ describe("importing jobs from other sites", () => {
     assert.equal(closedArbeitnow.ok, true);
     assert.equal(closedArbeitnow.closed, 1);
     const { jobs } = (await (await fetch(`${base}/api/jobs`)).json()) as { jobs: any[] };
-    assert.equal(jobs.some((job) => job.title === "Backend Developer"), false);
-    assert.equal(jobs.some((job) => job.title === "Data Analyst"), true);
+    assert.equal(
+      jobs.some((job) => job.title === "Backend Developer"),
+      false,
+    );
+    assert.equal(
+      jobs.some((job) => job.title === "Digital Marketing Specialist"),
+      true,
+    );
   });
 });
