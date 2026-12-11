@@ -21,23 +21,66 @@ The current build is a product prototype. Data is mocked in the front end and no
 
 ## Getting started
 
-Requirements: Node.js 22 and pnpm 10 (versions are pinned in `.mise.toml`).
+Requirements: Node.js 22, pnpm 10 (pinned in `.mise.toml`), and a PostgreSQL database (version 13 or newer).
 
 ```powershell
 pnpm install
+$env:DATABASE_URL = "postgres://USER:PASSWORD@localhost:5432/arcway"
+pnpm db:migrate
+pnpm api
 pnpm dev
 ```
 
-The dev server runs on port 8443 by default. To use another port, set the `PORT` environment variable before starting it.
+Run `pnpm api` and `pnpm dev` in two terminals. The front end runs on port 8443 and forwards `/api` requests to the API on port 4000.
+
+Environment variables:
+
+| Variable       | Default                 | Purpose                                                                 |
+| -------------- | ----------------------- | ----------------------------------------------------------------------- |
+| `DATABASE_URL` | none (required)         | PostgreSQL connection string                                            |
+| `API_PORT`     | `4000`                  | Port for the API server                                                 |
+| `APP_ORIGIN`   | `http://localhost:8443` | Front-end address used in links inside emails                           |
+| `PORT`         | `8443`                  | Port for the Vite dev server                                            |
+| `NODE_ENV`     | unset                   | Set to `production` to turn on secure cookies and disable the dev mailer |
 
 ## Scripts
 
-| Command        | What it does                              |
-| -------------- | ----------------------------------------- |
-| `pnpm dev`     | Starts the Vite dev server with hot reload |
-| `pnpm build`   | Production build to `dist/`               |
-| `pnpm preview` | Serves the production build locally        |
-| `pnpm format`  | Formats the code with oxfmt               |
+| Command             | What it does                                               |
+| ------------------- | ---------------------------------------------------------- |
+| `pnpm dev`          | Starts the Vite dev server with hot reload                 |
+| `pnpm build`        | Production build to `dist/`                                |
+| `pnpm preview`      | Serves the production build locally                        |
+| `pnpm format`       | Formats the code with oxfmt                                |
+| `pnpm api`          | Starts the API server with reload on change                |
+| `pnpm db:migrate`   | Applies database migrations that have not run yet          |
+| `pnpm test:api`     | Runs the API tests (needs `DATABASE_URL`; use a test database) |
+| `pnpm typecheck:api`| Type-checks the server code                                |
+
+## Authentication (step 1)
+
+- Registration asks for a name, email, password (at least 8 characters) and account type (professional or employer). It signs the user in and sends a verification email.
+- Sign-in checks the password and the account type. Failed attempts are rate-limited per IP and email: 10 failures in 15 minutes.
+- Sessions are random tokens stored as SHA-256 hashes in the database. They are sent in an `httpOnly`, `SameSite=Lax` cookie that lasts 30 days.
+- Passwords are stored with bcrypt (cost 12).
+- Verification links expire after 24 hours. Password reset links expire after 1 hour and can be used once. A successful reset signs out every session for that account.
+- Workspace routes are protected by role: a professional cannot open employer routes, and the reverse.
+- Development email: the mailer writes messages to the `outbound_emails` table instead of sending them. In production it refuses to run until an email provider is connected.
+
+## API
+
+| Method | Path                            | Access        | Purpose                                      |
+| ------ | ------------------------------- | ------------- | -------------------------------------------- |
+| GET    | `/api/health`                   | Public        | Liveness check                               |
+| POST   | `/api/auth/register`            | Public        | Create an account and sign in                |
+| POST   | `/api/auth/login`               | Public        | Sign in (optional `role` must match)         |
+| POST   | `/api/auth/logout`              | Public        | End the current session                      |
+| GET    | `/api/auth/me`                  | Signed in     | Current user                                 |
+| POST   | `/api/auth/verify-email`        | Public (token)| Confirm an email address                     |
+| POST   | `/api/auth/resend-verification` | Signed in     | Send a new verification email                |
+| POST   | `/api/auth/forgot-password`     | Public        | Send a reset link (same reply for every email) |
+| POST   | `/api/auth/reset-password`      | Public (token)| Set a new password and sign out all sessions |
+| GET    | `/api/professional/status`      | Professional  | Role-gate check (placeholder for later steps)|
+| GET    | `/api/employer/status`          | Employer      | Role-gate check (placeholder for later steps)|
 
 ## Project structure
 
@@ -50,8 +93,20 @@ src/
   main.tsx               React entry point
   App.tsx                All pages, components, and app state
   index.css              Global styles, fonts, and reusable classes
+  lib/api.ts             Browser helper for calling the API
   vite-env.d.ts          Vite type declarations
-vite.config.ts           Vite config (React, Tailwind, "@" alias for src)
+server/
+  src/index.ts           API entry point (Express)
+  src/app.ts             App setup: routes, role gates, error handling
+  src/auth-routes.ts     Registration, sign-in, verification and password reset
+  src/session.ts         Session cookies, auth and role middleware
+  src/security.ts        Password hashing and token helpers
+  src/mailer.ts          Email (development outbox)
+  src/db.ts              Connection pool, transactions and migration runner
+  src/migrate-cli.ts     Runs migrations from the command line
+  migrations/            Numbered SQL migrations (001_auth.sql, ...)
+  test/auth.test.ts      API tests for authentication and role access
+vite.config.ts           Vite config (React, Tailwind, "@" alias, /api proxy)
 AGENTS.md                Guide for AI coding agents working in this repo
 ```
 
@@ -77,7 +132,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ### Professional workspace
 
-- [Partial] Registration and login: screens exist; no credentials are checked, and forgot-password and verify-email are UI only.
+- [Built] Registration, sign-in, sign-out, email verification and password reset (step 1, backed by the API and PostgreSQL).
 - [Built] Role selection and separate onboarding (5-step professional flow).
 - [Partial] Profile creation and editing: static data, not saved.
 - [Partial] CV upload: accepts PDF, DOC and DOCX, but the file is not read or parsed.
@@ -94,7 +149,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ### Employer workspace
 
-- [Partial] Employer registration and organisation profile: nothing is saved.
+- [Partial] Employer registration and organisation profile: the account is saved and signs in, but the organisation details entered at sign-up are not stored yet (step 2).
 - [Partial] Employer verification: "Verification not completed" state only; no review process.
 - [Built] Employer dashboard (mock data).
 - [Partial] Discover Talent directory: cards, filters and sorting over mock profiles.
@@ -108,8 +163,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ### Platform
 
-- [Missing] Shared authentication and role-based permissions: anyone can open either workspace.
-- [Missing] Backend, database and API (PRD suggests Node.js and PostgreSQL).
+- [Built] Shared authentication and role-based permissions on the server (step 1). The workspace screens are not yet tied to role checks on their data.
+- [Partial] Backend, database and API: Node.js, Express and PostgreSQL with authentication tables. Profiles, CVs, jobs and applications are not yet on the server.
 - [Missing] Persistence for profiles, CVs, applications and jobs.
 - [Missing] CV parsing from PDF and DOCX, and PDF / DOCX export.
 - [Missing] Matching calculated from the profile.
@@ -123,8 +178,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ### Next steps (PRD build order)
 
-1. Shared architecture and authentication.
-2. Role selection and onboarding.
+1. ~~Shared architecture and authentication.~~ Done: API, PostgreSQL, sign-up, sign-in, verification, password reset and role gates. Still to do: production email provider and rate limits in a shared store.
+2. Role selection and onboarding (employer organisation details are the first item here).
 3. Professional profile system.
 4. CV management.
 5. Job listings and discovery.
@@ -147,3 +202,9 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - **Credits added:** designer and developer credits in the site footer.
 - **README added:** this file.
 - **Roadmap added:** gap list comparing the app with the Product Requirements Document (Phase 1), with next steps.
+- **Step 1, shared architecture and authentication:**
+  - Added the API in `server/` (Express, TypeScript, PostgreSQL) with migrations and a test suite (20 tests).
+  - Sign-up, sign-in, sign-out, email verification, password reset, rate limiting and role gates.
+  - The sign-in, sign-up, verification, forgot-password and reset screens now call the API. Sign-out is in both sidebars.
+  - Vite now forwards `/api` to the API server. Added the `Button` `disabled` prop.
+  - Added the scripts `api`, `db:migrate`, `test:api` and `typecheck:api`. The API tests empty the authentication tables, so point them at a disposable database.

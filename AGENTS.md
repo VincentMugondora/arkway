@@ -8,6 +8,7 @@ A Vite development server is **already running** on `$PORT` (default 8443). You 
 
 - Preview URL: The user can access the running app through the preview panel
 - Hot reload: Changes to source files are reflected immediately
+- The API (`pnpm api`, port 4000) is separate and needs `DATABASE_URL` set. Vite forwards `/api` to it. If the API is not running, auth screens show a connection error.
 
 ## Project Structure
 
@@ -20,6 +21,10 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
 - `vite.config.ts` - Vite configuration with React and Tailwind CSS v4 plugins plus the `@` alias for `src`
 - `public/robots.txt` - Disallows search engine crawling
+- `src/lib/api.ts` - Browser helper for calling the API (`apiRequest`)
+- `server/src/` - Express API: `app.ts` (routes and role gates), `auth-routes.ts` (sign-up, sign-in, verification, reset), `session.ts` (cookies and middleware), `db.ts` (pool, transactions, migrations)
+- `server/migrations/` - Numbered SQL migrations; add a new file for each schema change, never edit one that has run
+- `server/test/auth.test.ts` - API tests (run with `pnpm test:api` against a disposable database)
 - `.mise.toml` - Toolchain versions for Node.js and pnpm
 
 ## Dependencies

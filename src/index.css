@@ -1115,6 +1115,24 @@ footer small {
   font-family: "Inter:Bold", "Inter", sans-serif;
   font-weight: 650;
 }
+.auth-error,
+.auth-notice {
+  margin: 0 0 16px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.auth-error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+}
+.auth-notice {
+  color: #065f46;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
 
 @media (max-width: 900px) {
   .auth-page {

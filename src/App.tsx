@@ -3535,6 +3535,10 @@ function EmployerShell({
             <Settings size={19} />
             <span>Settings</span>
           </button>
+          <button onClick={() => signOut(go)}>
+            <LockKeyhole size={19} />
+            <span>Sign out</span>
+          </button>
         </nav>
         <div className="employer-side-action">
           <span>READY TO HIRE?</span>
