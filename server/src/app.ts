@@ -5,6 +5,11 @@ import { organisationHandler } from "./organisation.js";
 import { onboardingHandlers } from "./onboarding.js";
 import { dashboardHandler } from "./dashboard.js";
 import {
+  createApplicationHandler,
+  listApplicationsHandler,
+  updateApplicationHandler,
+} from "./applications.js";
+import {
   createCvHandler,
   cvListHandler,
   getCvHandler,
@@ -51,6 +56,11 @@ export function createApp(deps: AppDeps) {
   app.post("/api/cvs", ...professionalOnly, createCvHandler(deps.pool));
   app.get("/api/cvs/:id", ...professionalOnly, getCvHandler(deps.pool));
   app.put("/api/cvs/:id", ...professionalOnly, updateCvHandler(deps.pool));
+
+  // The professional's applications to jobs.
+  app.get("/api/applications", ...professionalOnly, listApplicationsHandler(deps.pool));
+  app.post("/api/applications", ...professionalOnly, createApplicationHandler(deps.pool));
+  app.patch("/api/applications/:id", ...professionalOnly, updateApplicationHandler(deps.pool));
 
   // Employer organisation, created at sign-up.
   const employerOnly = [requireAuth(deps.pool), requireRole("employer")];
