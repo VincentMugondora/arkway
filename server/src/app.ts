@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { createAuthRouter } from "./auth-routes.js";
 import { organisationHandler } from "./organisation.js";
 import { onboardingHandlers } from "./onboarding.js";
+import { dashboardHandler } from "./dashboard.js";
 import { requireAuth, requireRole } from "./session.js";
 import {
   createJobHandler,
@@ -35,6 +36,9 @@ export function createApp(deps: AppDeps) {
   app.get("/api/onboarding", ...professionalOnly, onboarding.get);
   app.put("/api/onboarding", ...professionalOnly, onboarding.save);
   app.post("/api/onboarding/complete", ...professionalOnly, onboarding.complete);
+
+  // Professional dashboard figures, read from the database.
+  app.get("/api/dashboard", ...professionalOnly, dashboardHandler(deps.pool));
 
   // Employer organisation, created at sign-up.
   const employerOnly = [requireAuth(deps.pool), requireRole("employer")];
