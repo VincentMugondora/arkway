@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import type { Pool } from "pg";
+import { inTransaction } from "./db.js";
 import type { CurrentUser } from "./session.js";
 
 export const CV_TEMPLATES = ["Editorial clean", "Modern minimal"] as const;
@@ -247,5 +248,96 @@ export function updateCvHandler(pool: Pool) {
       return;
     }
     res.json({ cv: toDetail(rows[0]) });
+  };
+}
+
+/** The file types an upload may have. */
+export const CV_UPLOAD_TYPES = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+] as const;
+
+/** The largest upload accepted, in bytes (5 MB). */
+export const CV_UPLOAD_LIMIT_BYTES = 5 * 1024 * 1024;
+
+/** Checks that the bytes really are the type the request claims: a PDF header, or a DOCX (a zip archive). */
+function looksLikeUpload(bytes: Buffer, type: string): boolean {
+  if (type === "application/pdf") return bytes.subarray(0, 5).toString("latin1") === "%PDF-";
+  return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+}
+
+/**
+ * POST /api/cvs/uploads: keep an uploaded PDF or DOCX as one of the signed-in professional's CVs.
+ * The body is the file itself; its name is sent in the X-File-Name header (URL-encoded).
+ */
+export function uploadCvHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const bytes = req.body;
+    const type = String(req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+    if (!Buffer.isBuffer(bytes) || bytes.length === 0) {
+      res.status(400).json({ error: "Choose a PDF or DOCX file to upload." });
+      return;
+    }
+    if (!(CV_UPLOAD_TYPES as readonly string[]).includes(type) || !looksLikeUpload(bytes, type)) {
+      res.status(400).json({ error: "Upload a PDF or DOCX file." });
+      return;
+    }
+    let fileName = "";
+    try {
+      fileName = decodeURIComponent(String(req.headers["x-file-name"] ?? "")).trim();
+    } catch {
+      fileName = "";
+    }
+    if (!fileName || fileName.length > 255) {
+      res.status(400).json({ error: "Choose a PDF or DOCX file to upload." });
+      return;
+    }
+    const name = fileName.replace(/\.(pdf|docx)$/i, "").trim().slice(0, 120) || "Uploaded CV";
+
+    const row = await inTransaction(pool, async (client) => {
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO cvs (user_id, name, target, content)
+         VALUES ($1, $2, '', $3::jsonb)
+         RETURNING id`,
+        [user.id, name, JSON.stringify(emptyCvContent())],
+      );
+      await client.query(
+        `INSERT INTO cv_files (cv_id, file_name, content_type, size_bytes, data)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [inserted.rows[0].id, fileName, type, bytes.length, bytes],
+      );
+      // Read the CV back after its file is stored, so the response includes the file name.
+      const { rows } = await client.query<CvRow>(`SELECT ${CV_COLUMNS} FROM cvs WHERE id = $1`, [inserted.rows[0].id]);
+      return rows[0];
+    });
+    res.status(201).json({ cv: toDetail(row) });
+  };
+}
+
+/** GET /api/cvs/:id/file: download the original file of one of the signed-in professional's CVs. */
+export function downloadCvFileHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(404).json({ error: "This file could not be found." });
+      return;
+    }
+    const { rows } = await pool.query<{ file_name: string; content_type: string; data: Buffer }>(
+      `SELECT f.file_name, f.content_type, f.data
+         FROM cv_files f JOIN cvs c ON c.id = f.cv_id
+        WHERE f.cv_id = $1 AND c.user_id = $2`,
+      [id, user.id],
+    );
+    if (!rows[0]) {
+      res.status(404).json({ error: "This file could not be found." });
+      return;
+    }
+    res.setHeader("Content-Type", rows[0].content_type);
+    res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(rows[0].file_name)}`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(rows[0].data);
   };
 }
