@@ -3115,9 +3115,14 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
         title="Your story, ready for every role."
         copy="Create focused CV versions without changing your professional profile."
         action={
-          <Button onClick={createCv} disabled={creating}>
-            <Plus size={16} /> {creating ? "Creating…" : "Create CV"}
-          </Button>
+          <div className="header-buttons">
+            <Button variant="secondary" disabled title="Uploading a CV is not available yet">
+              <Upload size={16} /> Upload CV
+            </Button>
+            <Button onClick={createCv} disabled={creating}>
+              <Plus size={16} /> {creating ? "Creating…" : "Create CV"}
+            </Button>
+          </div>
         }
       />
       <div className="notice">
@@ -3135,16 +3140,7 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
         </div>
       )}
       {!error && cvItems === null && <p>Loading your CVs…</p>}
-      {cvItems !== null && cvItems.length === 0 && (
-        <div className="empty-state">
-          <h3>No CVs yet</h3>
-          <p>CVs you create will appear here.</p>
-          <Button onClick={createCv} disabled={creating}>
-            <Plus size={16} /> Create your first CV
-          </Button>
-        </div>
-      )}
-      {cvItems !== null && cvItems.length > 0 && (
+      {cvItems !== null && (
         <section className="cv-grid">
           {cvItems.map((cv, i) => (
             <article className="cv-card" key={cv.id}>
@@ -3181,7 +3177,7 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
               <Plus size={22} />
             </span>
             <strong>Create a new CV</strong>
-            <small>Start with an empty CV and fill in your details</small>
+            <small>Start from a clean template</small>
           </button>
         </section>
       )}
