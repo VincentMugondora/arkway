@@ -233,3 +233,80 @@ describe("CV create, read and update", () => {
     assert.equal((await call("GET", "/api/cvs/abc", owner.cookie)).status, 404);
   });
 });
+
+/** Sends a raw file as an upload, with its name in the X-File-Name header. */
+async function upload(cookie: string | undefined, type: string, bytes: Buffer, fileName: string) {
+  const headers: Record<string, string> = { "content-type": type, "x-file-name": encodeURIComponent(fileName) };
+  if (cookie) headers.cookie = cookie;
+  const response = await fetch(`${base}/api/cvs/uploads`, { method: "POST", headers, body: bytes });
+  const text = await response.text();
+  return { status: response.status, body: text ? safeJson(text) : null };
+}
+
+function safeJson(text: string): any {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+const PDF_BYTES = Buffer.from("%PDF-1.4\n% test document\n%%EOF\n");
+const DOCX_BYTES = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("word document body")]);
+
+describe("CV uploads", () => {
+  it("keeps an uploaded PDF as a CV, named after the file, and lists it", async () => {
+    const owner = await register("upload-pdf@example.com", "professional");
+    const result = await upload(owner.cookie, "application/pdf", PDF_BYTES, "Farai Moyo CV.pdf");
+    assert.equal(result.status, 201);
+    assert.equal(result.body.cv.name, "Farai Moyo CV");
+    assert.equal(result.body.cv.fileName, "Farai Moyo CV.pdf");
+
+    const listed = await call("GET", "/api/cvs", owner.cookie);
+    assert.equal(listed.body.cvs[0].fileName, "Farai Moyo CV.pdf");
+  });
+
+  it("keeps an uploaded DOCX too", async () => {
+    const owner = await register("upload-docx@example.com", "professional");
+    const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const result = await upload(owner.cookie, type, DOCX_BYTES, "Second CV.docx");
+    assert.equal(result.status, 201);
+    assert.equal(result.body.cv.name, "Second CV");
+  });
+
+  it("returns the original file, byte for byte, only to its owner", async () => {
+    const owner = await register("upload-download@example.com", "professional");
+    const other = await register("upload-other@example.com", "professional");
+    const created = await upload(owner.cookie, "application/pdf", PDF_BYTES, "Mine.pdf");
+    const id = created.body.cv.id;
+
+    const response = await fetch(`${base}/api/cvs/${id}/file`, { headers: { cookie: owner.cookie } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "application/pdf");
+    assert.match(response.headers.get("content-disposition") ?? "", /attachment; filename\*=UTF-8''Mine\.pdf/);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), PDF_BYTES);
+
+    const stranger = await fetch(`${base}/api/cvs/${id}/file`, { headers: { cookie: other.cookie } });
+    assert.equal(stranger.status, 404);
+  });
+
+  it("refuses a file that is not a PDF or DOCX", async () => {
+    const owner = await register("upload-type@example.com", "professional");
+    assert.equal((await upload(owner.cookie, "text/plain", Buffer.from("hello"), "notes.txt")).status, 400);
+    // The type says PDF, but the bytes are not a PDF.
+    assert.equal((await upload(owner.cookie, "application/pdf", Buffer.from("plain text"), "fake.pdf")).status, 400);
+  });
+
+  it("refuses a file over 5 MB", async () => {
+    const owner = await register("upload-large@example.com", "professional");
+    const large = Buffer.concat([PDF_BYTES, Buffer.alloc(5 * 1024 * 1024)]);
+    const result = await upload(owner.cookie, "application/pdf", large, "Large.pdf");
+    assert.ok(result.status >= 400 && result.status < 500, `expected a client error, got ${result.status}`);
+    const listed = await call("GET", "/api/cvs", owner.cookie);
+    assert.equal(listed.body.cvs.length, 0);
+  });
+
+  it("needs a professional session", async () => {
+    assert.equal((await upload(undefined, "application/pdf", PDF_BYTES, "x.pdf")).status, 401);
+  });
+});

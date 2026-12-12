@@ -10,10 +10,14 @@ import {
   updateApplicationHandler,
 } from "./applications.js";
 import {
+  CV_UPLOAD_LIMIT_BYTES,
+  CV_UPLOAD_TYPES,
   createCvHandler,
   cvListHandler,
+  downloadCvFileHandler,
   getCvHandler,
   updateCvHandler,
+  uploadCvHandler,
 } from "./cvs.js";
 import { requireAuth, requireRole } from "./session.js";
 import {
@@ -56,6 +60,14 @@ export function createApp(deps: AppDeps) {
   app.post("/api/cvs", ...professionalOnly, createCvHandler(deps.pool));
   app.get("/api/cvs/:id", ...professionalOnly, getCvHandler(deps.pool));
   app.put("/api/cvs/:id", ...professionalOnly, updateCvHandler(deps.pool));
+  // An uploaded PDF or DOCX is sent as the raw file body, so only this route accepts those types.
+  app.post(
+    "/api/cvs/uploads",
+    ...professionalOnly,
+    express.raw({ type: [...CV_UPLOAD_TYPES], limit: CV_UPLOAD_LIMIT_BYTES }),
+    uploadCvHandler(deps.pool),
+  );
+  app.get("/api/cvs/:id/file", ...professionalOnly, downloadCvFileHandler(deps.pool));
 
   // The professional's applications to jobs.
   app.get("/api/applications", ...professionalOnly, listApplicationsHandler(deps.pool));
