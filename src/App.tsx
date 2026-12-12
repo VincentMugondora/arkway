@@ -3558,10 +3558,77 @@ function Applications() {
   );
 }
 
+/** What GET /api/onboarding returns for the signed-in professional. */
+type ProfileResponse = {
+  user: { id: string; email: string; fullName: string; role: string };
+  step: number;
+  completed: boolean;
+  data: Record<string, string | string[]>;
+};
+
+/** Joins a saved answer for display. Choice answers are lists, text answers are strings. */
+function answerText(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value.join(", ");
+  return value ?? "";
+}
+
 function Profile({ go }: { go: (page: Page) => void }) {
-  const [editing, setEditing] = useState(false);
+  const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [dashboardFigures, setDashboardFigures] = useState<DashboardSummary | null>(null);
+  const [error, setError] = useState("");
   const [completionOpen, setCompletionOpen] = useState(false);
   const [visible, setVisible] = useState(false);
+
+  // Load the saved answers and the completion figures from the database.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const [saved, figures] = await Promise.all([
+          apiRequest<ProfileResponse>("/api/onboarding"),
+          apiRequest<DashboardSummary>("/api/dashboard"),
+        ]);
+        if (!active) return;
+        setProfile(saved);
+        setDashboardFigures(figures);
+      } catch (caught) {
+        if (active) setError(errorMessage(caught));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (error) {
+    return (
+      <main className="app-page">
+        <PageHeader eyebrow="MY PROFILE" title="Your professional profile." copy="" />
+        <div className="empty-state">
+          <h3>Your profile could not be loaded</h3>
+          <p>{error}</p>
+        </div>
+      </main>
+    );
+  }
+  if (!profile) {
+    return (
+      <main className="app-page">
+        <PageHeader eyebrow="MY PROFILE" title="Your professional profile." copy="Loading…" />
+      </main>
+    );
+  }
+
+  const data = profile.data;
+  const name = profile.user.fullName;
+  const role = answerText(data.profession) || "Add your profession";
+  const location = answerText(data.location);
+  const percent = dashboardFigures?.profile.percent;
+  const missing = dashboardFigures?.profile.missingRequired ?? [];
+
+  // Sections with no table yet say so, rather than showing invented content.
+  const notStored = "Not added yet.";
+
   return (
     <main className="app-page">
       <PageHeader
@@ -3569,47 +3636,35 @@ function Profile({ go }: { go: (page: Page) => void }) {
         title="Your professional source of truth."
         copy="Keep this accurate, and every CV and recommendation starts stronger."
         action={
-          <Button onClick={() => setEditing(!editing)}>
-            {editing ? (
-              <>
-                <Check size={16} /> Save changes
-              </>
-            ) : (
-              <>
-                <FilePenLine size={16} /> Edit profile
-              </>
-            )}
+          <Button onClick={() => go("onboarding")}>
+            <FilePenLine size={16} /> Edit answers
           </Button>
         }
       />
       <section className="profile-layout">
         <aside className="profile-card panel">
-          <div className="profile-photo">FM</div>
-          <h2>Farai Moyo</h2>
-          <p>Product Designer</p>
+          <div className="profile-photo">{initialsOf(name)}</div>
+          <h2>{name}</h2>
+          <p>{role}</p>
           <span>
-            <MapPin size={14} /> Harare, Zimbabwe
+            <MapPin size={14} /> {location || "Add your location"}
           </span>
           <button className="profile-score" onClick={() => setCompletionOpen(!completionOpen)}>
-            <strong>82%</strong>
+            <strong>{percent === undefined ? "—" : `${percent}%`}</strong>
             <span>Profile completion</span>
             <div className="progress">
-              <i style={{ width: "82%" }} />
+              <i style={{ width: `${percent ?? 0}%` }} />
             </div>
-            <small>See what’s missing</small>
+            <small>{dashboardFigures?.profile.completed ? "Onboarding complete" : "See what’s missing"}</small>
           </button>
           {completionOpen && (
             <div className="completion-popover">
-              <b>Complete these next</b>
-              <button>
-                Add portfolio link <ArrowRight size={13} />
-              </button>
-              <button>
-                Add certification <ArrowRight size={13} />
-              </button>
-              <button>
-                Add project outcomes <ArrowRight size={13} />
-              </button>
+              <b>{missing.length > 0 ? "Complete these next" : "Nothing required is missing"}</b>
+              {missing.map((field) => (
+                <button key={field} onClick={() => go("onboarding")}>
+                  {ANSWER_PROMPTS[field] ?? field} <ArrowRight size={13} />
+                </button>
+              ))}
             </div>
           )}
           <div className="profile-visibility">
@@ -3630,87 +3685,42 @@ function Profile({ go }: { go: (page: Page) => void }) {
           <article className="panel">
             <div className="profile-section-head">
               <span>PROFESSIONAL SUMMARY</span>
-              <button onClick={() => setEditing(true)}>
-                <FilePenLine size={14} /> Edit
-              </button>
             </div>
-            {editing ? (
-              <textarea defaultValue="Product designer with 5 years of experience creating clear, inclusive digital products across fintech and essential services." />
-            ) : (
-              <p>
-                Product designer with 5 years of experience creating clear, inclusive digital
-                products across fintech and essential services.
-              </p>
-            )}
+            <p>{notStored}</p>
           </article>
           <article className="panel">
             <div className="profile-section-head">
               <span>WORK EXPERIENCE</span>
-              <button onClick={() => setEditing(true)}>
-                <FilePenLine size={14} /> Edit
-              </button>
             </div>
-            <h3>Senior Product Designer</h3>
-            <p>Northstar Digital · 2022 — Present</p>
-            <small className="profile-suggestion">
-              <Lightbulb size={14} /> Add measurable outcomes to strengthen this role.
-            </small>
-            <hr />
-            <h3>UX Designer</h3>
-            <p>Studio Form · 2020 — 2022</p>
-            <button onClick={() => setEditing(true)}>
-              <Plus size={15} /> Add experience
-            </button>
+            <p>{notStored}</p>
           </article>
           <article className="panel">
             <div className="profile-section-head">
               <span>SKILLS</span>
-              <button onClick={() => setEditing(true)}>
-                <FilePenLine size={14} /> Edit
-              </button>
             </div>
-            <div className="skill-row">
-              {[
-                "Product design",
-                "UX research",
-                "Figma",
-                "Prototyping",
-                "Design systems",
-                "Facilitation",
-              ].map((s) => (
-                <span key={s}>{s}</span>
-              ))}
-            </div>
-            <button onClick={() => setEditing(true)}>
-              <Plus size={15} /> Add skill
-            </button>
+            <p>{notStored}</p>
           </article>
           {[
-            ["EDUCATION", "BSc Information Systems", "Midlands State University · 2019"],
-            ["CERTIFICATIONS", "No certifications added", "Add credentials relevant to your work."],
-            ["PROJECTS", "Mobile money design system", "Research, interaction design and delivery"],
-            ["PORTFOLIO & LINKS", "portfolio.example", "LinkedIn · Behance"],
-            ["LANGUAGES", "English · Shona", "Professional working proficiency"],
+            ["EXPERIENCE LEVEL", answerText(data.experienceLevel), `Industry: ${answerText(data.industry) || "not set"}`],
+            ["EDUCATION", answerText(data.educationLevel), "Highest qualification"],
             [
               "CAREER PREFERENCES",
-              "Product Designer · UX Designer",
-              "Hybrid or remote · Full-time",
+              answerText(data.desiredTitles) || "Not set",
+              [answerText(data.workPreferences), answerText(data.preferredIndustries), answerText(data.preferredExperience)]
+                .filter(Boolean)
+                .join(" · ") || "Not set",
             ],
+            ["PORTFOLIO & LINKS", "Not added yet", notStored],
+            ["PROJECTS", "Not added yet", notStored],
+            ["CERTIFICATIONS", "Not added yet", notStored],
+            ["LANGUAGES", "Not added yet", notStored],
           ].map(([section, title, copy]) => (
             <article className="panel profile-compact-section" key={section}>
               <div className="profile-section-head">
                 <span>{section}</span>
-                <button onClick={() => setEditing(true)}>
-                  <FilePenLine size={14} /> Edit
-                </button>
               </div>
               <h3>{title}</h3>
               <p>{copy}</p>
-              {section === "CERTIFICATIONS" && (
-                <button onClick={() => setEditing(true)}>
-                  <Plus size={15} /> Add certification
-                </button>
-              )}
             </article>
           ))}
         </div>
