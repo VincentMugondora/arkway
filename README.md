@@ -232,6 +232,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Email verification screen matches the reference:** "Resend verification email" and "Edit registration details" now sit on their own lines as small links under the main button, as in the reference layout. The layout itself already matched.
 - **Tests cannot wipe your real database:** the API tests delete every user and listing in the database they connect to. `pnpm test:api` now first runs `scripts/check-test-db.mjs`, which refuses any database whose name does not end in `_test`. Keep your real accounts in a database with another name (for example `arcway`), and use `arcway_test` only for tests.
 - **Signed-in people skip the sign-in screens:** while a session is active, the header's Sign in and the sign-up buttons open the dashboard instead of the sign-in or sign-up forms. Email verification and password reset links still open their screen. Sessions last 7 days (cookie and server record), and a valid session restores the last screen on refresh.
 - **One command runs the whole app:** `pnpm dev` (or `npm run dev`) starts the website and the API together, from `scripts/dev.mjs`. If either one stops, the other is stopped too. `pnpm start` runs only the API once, without reload. Both programs are started with Node directly, not through a shell, so Ctrl+C stops them fully on Windows. The script exits if port 8443 or 4000 is already in use, which means a server from an earlier run is still going; stop that one first.
