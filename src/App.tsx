@@ -6077,14 +6077,23 @@ export default function App() {
   }, []);
   // Opening the auth screen from elsewhere starts at the sign-up choice; the header's Sign in starts at sign-in.
   const [authStart, setAuthStart] = useState<"role" | "login">("role");
+  // A signed-in person never sees the sign-in or sign-up screens; those buttons open their dashboard instead.
   const go = (next: Page) => {
-    if (next === "auth") setAuthStart("role");
-    setPage(next);
+    if (next === "auth" && account && !hasAuthLink()) {
+      setPage(pageToRestore(null, account.role));
+    } else {
+      if (next === "auth") setAuthStart("role");
+      setPage(next);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const goSignIn = () => {
-    setAuthStart("login");
-    setPage("auth");
+    if (account && !hasAuthLink()) {
+      setPage(pageToRestore(null, account.role));
+    } else {
+      setAuthStart("login");
+      setPage("auth");
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const openJob = (id: number) => {
