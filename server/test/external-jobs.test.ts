@@ -107,7 +107,8 @@ const arbeitnowBody = {
 before(async () => {
   pool = createPool(databaseUrl);
   await migrate(pool);
-  await pool.query("TRUNCATE external_jobs");
+  // Listings left by earlier test files would be counted in the list tests below.
+  await pool.query("TRUNCATE external_jobs, jobs");
   server = createApp({ pool, appOrigin: "http://localhost:8443", isProduction: false }).listen(0);
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const { port } = server.address() as AddressInfo;
@@ -115,7 +116,7 @@ before(async () => {
 });
 
 after(async () => {
-  await pool.query("TRUNCATE external_jobs");
+  await pool.query("TRUNCATE external_jobs, jobs");
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await pool.end();
 });
