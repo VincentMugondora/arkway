@@ -3474,6 +3474,8 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
   const [draft, setDraft] = useState<CvContentData | null>(null);
   const [loadError, setLoadError] = useState("");
   const [saveState, setSaveState] = useState<CvSaveState>("saved");
+  // Zoom for the page preview only. It does not change the saved CV.
+  const [zoom, setZoom] = useState(90);
   const [saveError, setSaveError] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
   const [activeSection, setActiveSection] = useState(0);
@@ -3639,7 +3641,16 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
               </span>
             </div>
           )}
-          <article className="cv-paper">
+          <div className="paper-toolbar">
+            <button type="button" onClick={() => setZoom((z) => Math.max(50, z - 10))} aria-label="Zoom out">
+              –
+            </button>
+            <span>{zoom}%</span>
+            <button type="button" onClick={() => setZoom((z) => Math.min(150, z + 10))} aria-label="Zoom in">
+              +
+            </button>
+          </div>
+          <article className="cv-paper" style={{ zoom: zoom / 100 }}>
             <header>
               <h1>{(personal.fullName || "Your name").toUpperCase()}</h1>
               {personal.headline && <p>{personal.headline.toUpperCase()}</p>}
