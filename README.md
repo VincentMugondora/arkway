@@ -233,6 +233,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Database settings come from a `.env` file:** `pnpm api`, `pnpm db:migrate` and `pnpm jobs:sync` read `DATABASE_URL`, `DATABASE_SSL` and `DATABASE_CA_FILE` from `.env` in the project folder. Copy `.env.example` to `.env` and fill it in. `.env` is ignored by git, and `.env.example` is committed. Values already set in the PowerShell window take precedence over the file, so close the window if an old value is still set. `pnpm test:api` does not read `.env`, so the tests keep using the database named in the window (they clear it).
 - **Uploaded CVs can be opened from the editor:** an uploaded CV's editor shows a notice explaining that its sections start empty, with a "View original" link that opens the file in a new tab (`GET /api/cvs/:id/file?view=1`). Reading the uploaded file into the sections is not built yet. 1 more CV test (94 API tests in total).
 - **Sign-in opens at sign-in, and lasts 7 days:** the header's Sign in button opens the sign-in form instead of the sign-up choice (the other buttons still open sign-up). Sessions last 7 days, down from 30, for both the cookie and the server record. Sessions already issued keep their old expiry until the person signs in again.
 - **Database certificate file is read by the app:** `DATABASE_CA_FILE` names the CA certificate for `DATABASE_SSL=true`, so the migration and API no longer depend on `NODE_EXTRA_CA_CERTS` being set in the same shell. Certificate checks stay on.
