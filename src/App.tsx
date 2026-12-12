@@ -3602,6 +3602,9 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
         <aside className="editor-structure">
           <div>
             <span>CV CONTENT</span>
+            <button disabled title="Custom sections are not available yet">
+              <Plus size={16} /> Add section
+            </button>
           </div>
           {CV_SECTIONS.map((section, i) => (
             <button
@@ -3649,6 +3652,9 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
             <button type="button" onClick={() => setZoom((z) => Math.min(150, z + 10))} aria-label="Zoom in">
               +
             </button>
+            <span className="autosave">
+              <Check size={14} /> {saveState === "saved" ? "Autosaved" : statusText}
+            </span>
           </div>
           <article className="cv-paper" style={{ zoom: zoom / 100 }}>
             <header>
@@ -3703,7 +3709,14 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
 
         <aside className="ai-panel">
           <div className="ai-head">
-            <span>{CV_SECTIONS[activeSection]}</span>
+            <span>
+              <WandSparkles size={18} /> Writing assistant
+            </span>
+          </div>
+          <div className="ai-context">
+            <span>WORKING ON</span>
+            <strong>{CV_SECTIONS[activeSection]}</strong>
+            <p>Recommendations use only information already in your profile.</p>
           </div>
 
           {activeSection === 0 && (
@@ -3926,6 +3939,33 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
               )}
             </div>
           )}
+
+          <div className="suggestion-card">
+            <span>
+              <Sparkles size={14} /> SUGGESTION
+            </span>
+            <h3>Improve writing</h3>
+            <p>Suggestions appear here once the writing assistant is connected.</p>
+            <div>
+              <Button disabled>Use suggestion</Button>
+              <Button variant="quiet" disabled>
+                Dismiss
+              </Button>
+            </div>
+          </div>
+
+          <div className="ai-actions">
+            <span>QUICK ACTIONS</span>
+            {["Improve writing", "Rewrite professionally", "Highlight relevant skills", "Tailor to a job"].map(
+              (action) => (
+                <button key={action} disabled title="Writing assistant is not connected yet">
+                  <MessageSquareText size={16} />
+                  {action}
+                  <ArrowRight size={14} />
+                </button>
+              ),
+            )}
+          </div>
 
           <div className="ai-warning">
             <ShieldCheck size={16} />
