@@ -26,14 +26,44 @@ interface Result {
   cookie?: string;
 }
 
-async function call(method: string, path: string, cookie?: string): Promise<Result> {
+async function call(method: string, path: string, cookie?: string, payload?: unknown): Promise<Result> {
   const headers: Record<string, string> = {};
   if (cookie) headers.cookie = cookie;
-  const response = await fetch(base + path, { method, headers });
+  if (payload !== undefined) headers["content-type"] = "application/json";
+  const response = await fetch(base + path, {
+    method,
+    headers,
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
   const setCookie = response.headers.get("set-cookie");
   const cookiePair = setCookie?.match(/arcway_session=[^;]*/)?.[0];
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null, cookie: cookiePair };
+}
+
+function sampleContent() {
+  return {
+    template: "Modern minimal",
+    personal: {
+      fullName: "Farai Moyo",
+      headline: "Product Designer",
+      location: "Harare, Zimbabwe",
+      email: "farai@example.com",
+      website: "portfolio.example",
+    },
+    summary: "Product designer creating clear digital products.",
+    experience: [
+      {
+        role: "Senior Product Designer",
+        employer: "Northstar Digital",
+        start: "2022",
+        end: "Present",
+        description: "Led discovery for financial products.",
+      },
+    ],
+    education: [{ qualification: "BSc Information Systems", institution: "Midlands State University", year: "2019" }],
+    skills: ["Product design", "Figma"],
+  };
 }
 
 async function register(email: string, role: "professional" | "employer"): Promise<{ cookie: string; id: string }> {
@@ -115,5 +145,91 @@ describe("CV list", () => {
     assert.equal(first.status, "Ready");
     assert.equal(first.version, 2);
     assert.match(first.updated, /^\d{4}-\d{2}-\d{2}T/);
+  });
+});
+
+describe("CV create, read and update", () => {
+  it("saves a new CV with its content and returns it", async () => {
+    const owner = await register("cv-create@example.com", "professional");
+    const created = await call("POST", "/api/cvs", owner.cookie, {
+      name: "Product Designer CV",
+      target: "Product Designer",
+      content: sampleContent(),
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.cv.name, "Product Designer CV");
+    assert.equal(created.body.cv.kind, "Original");
+    assert.equal(created.body.cv.status, "Draft");
+    assert.deepEqual(created.body.cv.content, sampleContent());
+
+    const read = await call("GET", `/api/cvs/${created.body.cv.id}`, owner.cookie);
+    assert.equal(read.status, 200);
+    assert.deepEqual(read.body.cv.content, sampleContent());
+  });
+
+  it("refuses a CV without a name", async () => {
+    const owner = await register("cv-noname@example.com", "professional");
+    const result = await call("POST", "/api/cvs", owner.cookie, { target: "Designer", content: sampleContent() });
+    assert.equal(result.status, 400);
+  });
+
+  it("refuses invalid content", async () => {
+    const owner = await register("cv-badcontent@example.com", "professional");
+    const badTemplate = { ...sampleContent(), template: "Neon" };
+    assert.equal(
+      (await call("POST", "/api/cvs", owner.cookie, { name: "A", content: badTemplate })).status,
+      400,
+    );
+    const tooManySkills = { ...sampleContent(), skills: Array.from({ length: 41 }, (_, i) => `Skill ${i}`) };
+    assert.equal(
+      (await call("POST", "/api/cvs", owner.cookie, { name: "A", content: tooManySkills })).status,
+      400,
+    );
+  });
+
+  it("updates content and name, and keeps what was not sent", async () => {
+    const owner = await register("cv-update@example.com", "professional");
+    const created = await call("POST", "/api/cvs", owner.cookie, { name: "Draft", content: sampleContent() });
+    const id = created.body.cv.id;
+
+    const updated = await call("PUT", `/api/cvs/${id}`, owner.cookie, {
+      name: "Final CV",
+      content: { ...sampleContent(), summary: "Changed summary." },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.cv.name, "Final CV");
+    assert.equal(updated.body.cv.target, "");
+    assert.equal(updated.body.cv.content.summary, "Changed summary.");
+
+    const renamed = await call("PUT", `/api/cvs/${id}`, owner.cookie, { target: "Lead Designer" });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.body.cv.name, "Final CV");
+    assert.equal(renamed.body.cv.target, "Lead Designer");
+    assert.equal(renamed.body.cv.content.summary, "Changed summary.");
+  });
+
+  it("refuses a blank name on update", async () => {
+    const owner = await register("cv-blankname@example.com", "professional");
+    const created = await call("POST", "/api/cvs", owner.cookie, { name: "Keep", content: sampleContent() });
+    const result = await call("PUT", `/api/cvs/${created.body.cv.id}`, owner.cookie, { name: "   " });
+    assert.equal(result.status, 400);
+  });
+
+  it("will not show or change another professional's CV", async () => {
+    const owner = await register("cv-private-owner@example.com", "professional");
+    const stranger = await register("cv-private-other@example.com", "professional");
+    const created = await call("POST", "/api/cvs", owner.cookie, { name: "Private", content: sampleContent() });
+    const id = created.body.cv.id;
+
+    assert.equal((await call("GET", `/api/cvs/${id}`, stranger.cookie)).status, 404);
+    assert.equal((await call("PUT", `/api/cvs/${id}`, stranger.cookie, { name: "Hijacked" })).status, 404);
+    const stillOwned = await call("GET", `/api/cvs/${id}`, owner.cookie);
+    assert.equal(stillOwned.body.cv.name, "Private");
+  });
+
+  it("returns 404 for an id that is not a CV", async () => {
+    const owner = await register("cv-missing@example.com", "professional");
+    assert.equal((await call("GET", "/api/cvs/999999", owner.cookie)).status, 404);
+    assert.equal((await call("GET", "/api/cvs/abc", owner.cookie)).status, 404);
   });
 });

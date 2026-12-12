@@ -4,7 +4,12 @@ import { createAuthRouter } from "./auth-routes.js";
 import { organisationHandler } from "./organisation.js";
 import { onboardingHandlers } from "./onboarding.js";
 import { dashboardHandler } from "./dashboard.js";
-import { cvListHandler } from "./cvs.js";
+import {
+  createCvHandler,
+  cvListHandler,
+  getCvHandler,
+  updateCvHandler,
+} from "./cvs.js";
 import { requireAuth, requireRole } from "./session.js";
 import {
   createJobHandler,
@@ -43,6 +48,9 @@ export function createApp(deps: AppDeps) {
 
   // The professional's CV versions.
   app.get("/api/cvs", ...professionalOnly, cvListHandler(deps.pool));
+  app.post("/api/cvs", ...professionalOnly, createCvHandler(deps.pool));
+  app.get("/api/cvs/:id", ...professionalOnly, getCvHandler(deps.pool));
+  app.put("/api/cvs/:id", ...professionalOnly, updateCvHandler(deps.pool));
 
   // Employer organisation, created at sign-up.
   const employerOnly = [requireAuth(deps.pool), requireRole("employer")];

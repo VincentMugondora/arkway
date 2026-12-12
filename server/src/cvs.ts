@@ -115,10 +115,11 @@ export function parseCvContent(input: unknown): CvContent | null {
 
 /** Checks the CV name and target role. The name is required; the target role may be empty. */
 function parseCvHeader(input: Record<string, unknown>, requireName: boolean) {
-  const name = input.name === undefined && !requireName ? undefined : text(input.name, 120);
+  const name = input.name === undefined ? undefined : text(input.name, 120);
   const target = input.target === undefined ? undefined : text(input.target, 120);
-  if (requireName && !name) return null;
   if (name === null || target === null) return null;
+  // A name must be present when creating, and may not be blank when changing.
+  if (name === undefined ? requireName : name === "") return null;
   return { name, target };
 }
 
