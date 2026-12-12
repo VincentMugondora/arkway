@@ -1996,7 +1996,7 @@ function AppShell({
               aria-label="Open profile"
               onClick={() => go("profile")}
             >
-              FM
+              {initialsOf(account?.fullName ?? "")}
             </button>
           </div>
           {notificationsOpen && (
@@ -4027,7 +4027,7 @@ function Applications({ go }: { go: (page: Page) => void }) {
         copy="Track progress across direct applications and external referrals."
       />
       <div className="application-tabs">
-        {["All", "Submitted", "Under Review", "Shortlisted", "Interview"].map((item) => (
+        {["All", "Draft", "Submitted", "Under Review", "Interview"].map((item) => (
           <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>
             {item}{" "}
             <span>{item === "All" ? list.length : list.filter((app) => app.status === item).length}</span>
