@@ -4634,10 +4634,17 @@ button.profile-score {
 .verification-state .button {
   width: 100%;
 }
-.verification-state > button:last-child {
-  margin-top: 16px;
+/* Resend and Edit sit on their own lines as small links under the main button. */
+.verification-state > button {
+  display: block;
+  margin: 14px auto 0;
   color: var(--blue);
-  font-size: 9px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.verification-state > button:last-child {
+  margin-top: 8px;
+  font-size: 11px;
 }
 
 /* Employer workspace */
