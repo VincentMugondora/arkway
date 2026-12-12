@@ -2131,6 +2131,7 @@ type DashboardSummary = {
   openJobs: number;
   newJobsThisWeek: number;
   applications: { total: number; newThisWeek: number };
+  cvs: { total: number; latest: { id: number; name: string; updated: string } | null };
 };
 
 /** What to ask for when a required onboarding answer is missing. */
@@ -2348,13 +2349,17 @@ function Overview({
           <div className="panel-heading">
             <div>
               <span>YOUR CV</span>
-              <h2>No CV yet</h2>
+              <h2>{dashboard && dashboard.cvs.total > 0 && dashboard.cvs.latest ? dashboard.cvs.latest.name : "No CV yet"}</h2>
             </div>
           </div>
-          <p>CVs you create will appear here.</p>
+          <p>
+            {dashboard && dashboard.cvs.total > 0 && dashboard.cvs.latest
+              ? `${dashboard.cvs.total} ${dashboard.cvs.total === 1 ? "version" : "versions"} saved. Last updated ${formatUpdated(dashboard.cvs.latest.updated)}.`
+              : "CVs you create will appear here."}
+          </p>
           <div>
             <Button variant="secondary" onClick={() => go("cvs")}>
-              <FilePenLine size={15} /> Create a CV
+              <FilePenLine size={15} /> {dashboard && dashboard.cvs.total > 0 ? "Open my CVs" : "Create a CV"}
             </Button>
           </div>
         </div>

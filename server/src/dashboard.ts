@@ -21,6 +21,11 @@ export interface DashboardSummary {
     total: number;
     newThisWeek: number;
   };
+  /** The professional's own CVs, and the most recently updated one. */
+  cvs: {
+    total: number;
+    latest: { id: number; name: string; updated: string } | null;
+  };
 }
 
 function isFilled(value: string | string[] | undefined): boolean {
@@ -67,6 +72,15 @@ export function dashboardHandler(pool: Pool) {
       [user.id],
     );
 
+    const { rows: cvRows } = await pool.query<{ id: string; name: string; updated_at: Date | null }>(
+      `SELECT id, name, updated_at FROM cvs WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1`,
+      [user.id],
+    );
+    const { rows: cvCountRows } = await pool.query<{ total: string }>(
+      "SELECT count(*) AS total FROM cvs WHERE user_id = $1",
+      [user.id],
+    );
+
     const summary: DashboardSummary = {
       profile,
       openJobs: Number(countRows[0].open_jobs),
@@ -74,6 +88,16 @@ export function dashboardHandler(pool: Pool) {
       applications: {
         total: Number(applicationRows[0].total),
         newThisWeek: Number(applicationRows[0].new_this_week),
+      },
+      cvs: {
+        total: Number(cvCountRows[0].total),
+        latest: cvRows[0]
+          ? {
+              id: Number(cvRows[0].id),
+              name: cvRows[0].name,
+              updated: cvRows[0].updated_at!.toISOString(),
+            }
+          : null,
       },
     };
     res.json(summary);

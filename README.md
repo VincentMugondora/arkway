@@ -84,7 +84,7 @@ Environment variables:
 | GET    | `/api/onboarding`               | Professional  | Saved onboarding progress and account details |
 | PUT    | `/api/onboarding`               | Professional  | Save answers for one step (`{ step, data }`) |
 | POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
-| GET    | `/api/dashboard`                | Professional  | Profile completeness and open listing counts, read from the database |
+| GET    | `/api/dashboard`                | Professional  | Profile completeness, open listing counts and the professional's application counts, read from the database |
 | GET    | `/api/cvs`                      | Professional  | The signed-in professional's CV versions, most recently updated first |
 | POST   | `/api/cvs`                      | Professional  | Create a CV with a name, target role and content (checked on the server) |
 | GET    | `/api/cvs/:id`                  | Professional  | One of the professional's CVs, with its content (404 for anyone else's) |
@@ -177,7 +177,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - [Partial] Direct applications: the apply flow sends the application with one of the professional's CVs and saves it. The employer's review of it is not built yet.
 - [Partial] External application redirects: the apply button opens the employer's site. Arcway does not record that referral yet, so the applications page shows only direct applications.
 - [Built] Application tracking: the applications page lists the professional's applications from the database, with notes and, for external referrals, status updates.
-- [Partial] Professional dashboard: the greeting and job list are real; the profile strength, applications and CV cards are still sample data.
+- [Partial] Professional dashboard: the greeting, job list, profile strength, open listings, saved jobs and applications figures are real. The CV card still shows "No CV yet" as static text.
 
 ### Employer workspace
 
@@ -230,6 +230,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Dashboard applications are real:** `GET /api/dashboard` now returns the professional's application total and how many were sent in the last 7 days. The Applications figure and the application panel on the overview show those counts (the panel says "No applications yet" only when there are none). The CV card on the overview is still static. 1 new test in `server/test/dashboard.test.ts`, and the existing dashboard checks now include the new field.
 - **Applications are saved and read from the database:** new `applications` table (migration `007_applications.sql`) and `GET`, `POST` and `PATCH /api/applications` (`server/src/applications.ts`). Applying from a job now sends the chosen CV (loaded from `GET /api/cvs`) and saves the application; applying twice to the same job is refused. The applications page lists the professional's own applications, with notes and, for external referrals, status updates. The page's sample applications, the fake CV list in the apply dialog, and the fake "Submitted" confirmation were removed. An application keeps a copy of the job title, company and CV name, so it still reads correctly if the job closes or the CV is renamed. The apply dialog's external branch is unchanged and still not reachable from the job page. 10 new API tests in `server/test/applications.test.ts`. The employer side still shows no applicants.
 - **CV writing saves to the database:** the CV editor loads the chosen CV and saves it through `PUT /api/cvs/:id`. It edits the CV name, target role, personal details, summary, work experience, education, skills and template, and autosaves about a second after the last change. The preview is drawn from what is saved. Migration `006_cv_content.sql` adds the `content` column, and `server/src/cvs.ts` checks every field's length and type on the server (for example at most 40 skills, 20 roles and 10 qualifications). The writing-assistant panel was removed: its suggestions were fixed sample text, not written from the CV. Export is still not available.
 - **My CVs reads from the backend:** new `cvs` table (migration `005_cvs.sql`) and `GET /api/cvs` (`server/src/cvs.ts`), which returns only the signed-in professional's CVs. The CVs page loads that list and shows an empty state until a CV is saved. Its sample CVs, the fake upload that claimed a successful extraction, the preview with a made-up résumé, and the rename, duplicate and delete buttons (which changed only the page, not the database) were removed. 9 API tests in `server/test/cvs.test.ts` (list, create, read, update, validation and ownership).

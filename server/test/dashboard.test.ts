@@ -112,6 +112,7 @@ describe("professional dashboard", () => {
       openJobs: 0,
       newJobsThisWeek: 0,
       applications: { total: 0, newThisWeek: 0 },
+      cvs: { total: 0, latest: null },
     });
   });
 
@@ -137,6 +138,32 @@ describe("professional dashboard", () => {
     const result = await call("GET", "/api/dashboard", undefined, professionalCookie);
     assert.equal(result.status, 200);
     assert.deepEqual(result.body.applications, { total: 3, newThisWeek: 2 });
+  });
+
+  it("counts the professional's CVs and names the most recently updated one", async () => {
+    const created = await call(
+      "POST",
+      "/api/cvs",
+      {
+        name: "Dashboard CV",
+        target: "Product Designer",
+        content: {
+          template: "Editorial clean",
+          personal: { fullName: "Job Seeker", headline: "", location: "", email: "", website: "" },
+          summary: "",
+          experience: [],
+          education: [],
+          skills: [],
+        },
+      },
+      professionalCookie,
+    );
+    assert.equal(created.status, 201);
+    const result = await call("GET", "/api/dashboard", undefined, professionalCookie);
+    assert.equal(result.body.cvs.total, 1);
+    assert.equal(result.body.cvs.latest.name, "Dashboard CV");
+    assert.equal(result.body.cvs.latest.id, created.body.cv.id);
+    assert.match(result.body.cvs.latest.updated, /^\d{4}-\d{2}-\d{2}T/);
   });
 
   it("counts a newly published listing", async () => {
