@@ -111,7 +111,7 @@ describe("professional dashboard", () => {
       },
       openJobs: 0,
       newJobsThisWeek: 0,
-      applications: { total: 0, newThisWeek: 0 },
+      applications: { total: 0, newThisWeek: 0, pipeline: { submitted: 0, review: 0, interview: 0 } },
       cvs: { total: 0, latest: null },
     });
   });
@@ -137,7 +137,11 @@ describe("professional dashboard", () => {
     );
     const result = await call("GET", "/api/dashboard", undefined, professionalCookie);
     assert.equal(result.status, 200);
-    assert.deepEqual(result.body.applications, { total: 3, newThisWeek: 2 });
+    assert.deepEqual(result.body.applications, {
+      total: 3,
+      newThisWeek: 2,
+      pipeline: { submitted: 2, review: 0, interview: 1 },
+    });
   });
 
   it("counts the professional's CVs and names the most recently updated one", async () => {

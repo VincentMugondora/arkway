@@ -2130,7 +2130,11 @@ type DashboardSummary = {
   };
   openJobs: number;
   newJobsThisWeek: number;
-  applications: { total: number; newThisWeek: number };
+  applications: {
+    total: number;
+    newThisWeek: number;
+    pipeline: { submitted: number; review: number; interview: number };
+  };
   cvs: { total: number; latest: { id: number; name: string; updated: string } | null };
 };
 
@@ -2231,6 +2235,20 @@ function Overview({
       color: "amber",
     },
   ];
+
+  // Figures for the CV and application panels, from the dashboard (null until it loads).
+  const latestCv = dashboard?.cvs.latest ?? null;
+  const cvTotal = dashboard?.cvs.total ?? 0;
+  const applicationTotal = dashboard?.applications.total ?? 0;
+  const maxStage = dashboard
+    ? Math.max(
+        dashboard.applications.pipeline.submitted,
+        dashboard.applications.pipeline.review,
+        dashboard.applications.pipeline.interview,
+      )
+    : 0;
+  // Bar heights are relative to the busiest stage. A stage with nothing in it gets no bar.
+  const barHeight = (count: number) => (count === 0 || maxStage === 0 ? 0 : Math.max(8, Math.round((count / maxStage) * 100)));
 
   return (
     <main className="app-page">

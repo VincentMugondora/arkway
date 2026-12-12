@@ -20,6 +20,8 @@ export interface DashboardSummary {
   applications: {
     total: number;
     newThisWeek: number;
+    /** How many applications are at each stage of the pipeline. */
+    pipeline: { submitted: number; review: number; interview: number };
   };
   /** The professional's own CVs, and the most recently updated one. */
   cvs: {
@@ -64,9 +66,18 @@ export function dashboardHandler(pool: Pool) {
          AS new_jobs`,
     );
 
-    const { rows: applicationRows } = await pool.query<{ total: string; new_this_week: string }>(
+    const { rows: applicationRows } = await pool.query<{
+      total: string;
+      new_this_week: string;
+      submitted: string;
+      review: string;
+      interview: string;
+    }>(
       `SELECT count(*) AS total,
-              count(*) FILTER (WHERE applied_at >= now() - interval '7 days') AS new_this_week
+              count(*) FILTER (WHERE applied_at >= now() - interval '7 days') AS new_this_week,
+              count(*) FILTER (WHERE status = 'Submitted') AS submitted,
+              count(*) FILTER (WHERE status IN ('Under Review', 'Shortlisted')) AS review,
+              count(*) FILTER (WHERE status = 'Interview') AS interview
          FROM applications
         WHERE user_id = $1`,
       [user.id],
@@ -88,6 +99,11 @@ export function dashboardHandler(pool: Pool) {
       applications: {
         total: Number(applicationRows[0].total),
         newThisWeek: Number(applicationRows[0].new_this_week),
+        pipeline: {
+          submitted: Number(applicationRows[0].submitted),
+          review: Number(applicationRows[0].review),
+          interview: Number(applicationRows[0].interview),
+        },
       },
       cvs: {
         total: Number(cvCountRows[0].total),
