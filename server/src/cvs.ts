@@ -335,7 +335,9 @@ export function downloadCvFileHandler(pool: Pool) {
       return;
     }
     res.setHeader("Content-Type", rows[0].content_type);
-    res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(rows[0].file_name)}`);
+    // Shown in the browser when ?view=1 (for the editor's "View original" link), otherwise downloaded.
+    const disposition = req.query.view === "1" ? "inline" : "attachment";
+    res.setHeader("Content-Disposition", `${disposition}; filename*=UTF-8''${encodeURIComponent(rows[0].file_name)}`);
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(rows[0].data);

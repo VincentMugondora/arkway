@@ -3452,6 +3452,18 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
         </aside>
 
         <section className="paper-wrap">
+          {cv.fileName && (
+            <div className="notice">
+              <FileText size={18} />
+              <span>
+                <b>This CV came from an uploaded file.</b> The editor cannot read uploaded files yet, so
+                the sections below start empty. Fill them in, or open the original:{" "}
+                <a href={`/api/cvs/${cv.id}/file?view=1`} target="_blank" rel="noopener noreferrer">
+                  View original <ExternalLink size={13} />
+                </a>
+              </span>
+            </div>
+          )}
           <article className="cv-paper">
             <header>
               <h1>{(personal.fullName || "Your name").toUpperCase()}</h1>

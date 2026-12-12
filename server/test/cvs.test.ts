@@ -290,6 +290,16 @@ describe("CV uploads", () => {
     assert.equal(stranger.status, 404);
   });
 
+  it("shows the original inline when asked to view it", async () => {
+    const owner = await register("upload-view@example.com", "professional");
+    const created = await upload(owner.cookie, "application/pdf", PDF_BYTES, "Viewed.pdf");
+    const response = await fetch(`${base}/api/cvs/${created.body.cv.id}/file?view=1`, {
+      headers: { cookie: owner.cookie },
+    });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-disposition") ?? "", /^inline;/);
+  });
+
   it("refuses a file that is not a PDF or DOCX", async () => {
     const owner = await register("upload-type@example.com", "professional");
     assert.equal((await upload(owner.cookie, "text/plain", Buffer.from("hello"), "notes.txt")).status, 400);
