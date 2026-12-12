@@ -2130,6 +2130,7 @@ type DashboardSummary = {
   };
   openJobs: number;
   newJobsThisWeek: number;
+  applications: { total: number; newThisWeek: number };
 };
 
 /** What to ask for when a required onboarding answer is missing. */
@@ -2220,8 +2221,12 @@ function Overview({
     {
       icon: BriefcaseBusiness,
       label: "Applications",
-      value: "0",
-      sub: "Applications are not tracked yet",
+      value: dashboard ? String(dashboard.applications.total) : "—",
+      sub: dashboard
+        ? dashboard.applications.total === 0
+          ? "No applications sent yet"
+          : `${dashboard.applications.newThisWeek} new this week`
+        : "Loading…",
       color: "amber",
     },
   ];
@@ -2357,10 +2362,18 @@ function Overview({
           <div className="panel-heading">
             <div>
               <span>APPLICATION PROGRESS</span>
-              <h2>No applications yet</h2>
+              <h2>
+                {dashboard && dashboard.applications.total > 0
+                  ? `${dashboard.applications.total} ${dashboard.applications.total === 1 ? "application" : "applications"} sent`
+                  : "No applications yet"}
+              </h2>
             </div>
           </div>
-          <p>Applications you send will appear here.</p>
+          <p>
+            {dashboard && dashboard.applications.total > 0
+              ? "Follow each one's status and add notes on the applications page."
+              : "Applications you send will appear here."}
+          </p>
           <button onClick={() => go("applications")}>
             View applications <ArrowRight size={15} />
           </button>
