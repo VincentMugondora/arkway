@@ -232,6 +232,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Email verification links match the reference:** "Resend verification email" and "Edit registration details" use the reference's small link style, one under the other under the main button. The paragraph keeps the real sentence about the email sent to the person's address.
 - **CV editor laid out as the reference:** the editor has the reference's autosave label, a disabled "Add section" button, and a writing-assistant panel (header, "Working on", suggestion card and quick actions). The assistant is not connected: its buttons are disabled and it does not write text. Saving, the section form and the preview still use your saved CV.
 - **Post Job details saved:** new migration `009_job_details.sql` adds salary minimum and maximum, number of positions, responsibilities, qualifications and additional instructions to job listings. The form has these fields, and the review step shows salary and positions. Application method ("Direct" or "External") is not built yet, because an external listing needs a website address and changes how applications work.
 - **Profile summary and skills are editable:** "Edit profile" on the profile page turns the summary and skills into editors, saved through the onboarding answers API (`summary` up to 1,000 characters, `skills` up to 500 characters, comma-separated). These answers do not count toward profile completion. Work experience is not editable yet, because there is no table for it.
