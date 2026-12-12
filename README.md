@@ -222,6 +222,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Home page blue as the primary colour:** the app's blue accent (`--blue` in `src/index.css`) is now the home page's primary blue, `#3730a3`, which was previously a brighter `#2563eb`. Links, highlights and accents across the app use it, and so do the shadows and focus outlines that were hard-coded in the same blue. Primary buttons already used `#3730a3`. The home page's dark navy (`#172033`) remains the secondary colour for dark sections and dark buttons.
 - **Stay signed in across refreshes:** the session cookie already lasts 30 days on the server. On page load the app now checks it with `GET /api/auth/me`, shows a short "Loading Arcway…" screen meanwhile, and returns the person to the screen they were on (job, professional profile and so on). The current screen is kept in the browser under `arcway-view`. A person from the other role lands on their own dashboard, and a signed-out visitor sees the landing page. Signing out clears the session on the server as before.
 - **Figma Make removed:** deleted the `.figma/` folder, the Figma-specific Vite plugins, the `figma:` placeholders in `index.html`, and the Figma CDN fonts. Vite config and project metadata are now plain.
 - **Credits added:** designer and developer credits in the site footer.

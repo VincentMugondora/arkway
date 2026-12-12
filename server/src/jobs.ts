@@ -259,6 +259,6 @@ export function updateJobStatusHandler(pool: Pool) {
       res.status(404).json({ error: "This job could not be found." });
       return;
     }
-    res.json({ ok: true });
+    res.json({ ok: true }); 
   };
 }
