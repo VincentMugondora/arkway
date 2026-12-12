@@ -16,6 +16,11 @@ export interface DashboardSummary {
   };
   openJobs: number;
   newJobsThisWeek: number;
+  /** The professional's own applications. */
+  applications: {
+    total: number;
+    newThisWeek: number;
+  };
 }
 
 function isFilled(value: string | string[] | undefined): boolean {
@@ -54,10 +59,22 @@ export function dashboardHandler(pool: Pool) {
          AS new_jobs`,
     );
 
+    const { rows: applicationRows } = await pool.query<{ total: string; new_this_week: string }>(
+      `SELECT count(*) AS total,
+              count(*) FILTER (WHERE applied_at >= now() - interval '7 days') AS new_this_week
+         FROM applications
+        WHERE user_id = $1`,
+      [user.id],
+    );
+
     const summary: DashboardSummary = {
       profile,
       openJobs: Number(countRows[0].open_jobs),
       newJobsThisWeek: Number(countRows[0].new_jobs),
+      applications: {
+        total: Number(applicationRows[0].total),
+        newThisWeek: Number(applicationRows[0].new_this_week),
+      },
     };
     res.json(summary);
   };

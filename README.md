@@ -89,6 +89,9 @@ Environment variables:
 | POST   | `/api/cvs`                      | Professional  | Create a CV with a name, target role and content (checked on the server) |
 | GET    | `/api/cvs/:id`                  | Professional  | One of the professional's CVs, with its content (404 for anyone else's) |
 | PUT    | `/api/cvs/:id`                  | Professional  | Save changes to a CV's name, target role or content |
+| GET    | `/api/applications`             | Professional  | The professional's applications, most recent first |
+| POST   | `/api/applications`             | Professional  | Apply to an employer job with one of the professional's CVs, or record a referral to an imported listing (no CV) |
+| PATCH  | `/api/applications/:id`         | Professional  | Change the note on an application, or the status of an external referral (the employer sets a direct application's status) |
 | GET    | `/api/employer/organisation`    | Employer      | The organisation saved at sign-up            |
 | GET    | `/api/jobs`                     | Public        | Active listings from employers and job sites, newest first. Imported listings have `external: true` and an `applyUrl` |
 | GET    | `/api/jobs/:id`                 | Public        | One active listing (imported listings use ids above 1000000000) |
@@ -171,9 +174,9 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - [Built] Jobs from other job sites: each has an apply button that opens the original advert in a new tab, and shows where it came from. Imported by `pnpm jobs:sync` from public job feeds: Remotive, Arbeitnow, RemoteOK, We Work Remotely, Jobicy and Himalayas (no keys needed), and Adzuna once its keys are set.
 - [Built] Saved jobs (stored in browser storage only).
 - [Missing] Match labels: hidden until the matching step calculates them from the profile.
-- [Partial] Direct applications: multi-step apply flow; nothing is stored or sent.
-- [Partial] External application redirects: the "did you complete it?" step is present.
-- [Partial] Application tracking: status filters over static data.
+- [Partial] Direct applications: the apply flow sends the application with one of the professional's CVs and saves it. The employer's review of it is not built yet.
+- [Partial] External application redirects: the apply button opens the employer's site. Arcway does not record that referral yet, so the applications page shows only direct applications.
+- [Built] Application tracking: the applications page lists the professional's applications from the database, with notes and, for external referrals, status updates.
 - [Partial] Professional dashboard: the greeting and job list are real; the profile strength, applications and CV cards are still sample data.
 
 ### Employer workspace
@@ -193,8 +196,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 ### Platform
 
 - [Built] Shared authentication and role-based permissions on the server (step 1). The workspace screens are not yet tied to role checks on their data.
-- [Partial] Backend, database and API: Node.js, Express and PostgreSQL with authentication tables. Profiles, CVs, jobs and applications are not yet on the server.
-- [Missing] Persistence for profiles, CVs and applications.
+- [Partial] Backend, database and API: Node.js, Express and PostgreSQL with authentication tables. Profiles, CVs, jobs and applications are on the server. Employer review of applications is not built yet.
+- [Missing] Employer-side application review and status management.
 - [Missing] CV parsing from PDF and DOCX, and PDF / DOCX export.
 - [Missing] Matching calculated from the profile.
 - [Missing] Secure document storage.
@@ -227,6 +230,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Applications are saved and read from the database:** new `applications` table (migration `007_applications.sql`) and `GET`, `POST` and `PATCH /api/applications` (`server/src/applications.ts`). Applying from a job now sends the chosen CV (loaded from `GET /api/cvs`) and saves the application; applying twice to the same job is refused. The applications page lists the professional's own applications, with notes and, for external referrals, status updates. The page's sample applications, the fake CV list in the apply dialog, and the fake "Submitted" confirmation were removed. An application keeps a copy of the job title, company and CV name, so it still reads correctly if the job closes or the CV is renamed. The apply dialog's external branch is unchanged and still not reachable from the job page. 10 new API tests in `server/test/applications.test.ts`. The employer side still shows no applicants.
 - **CV writing saves to the database:** the CV editor loads the chosen CV and saves it through `PUT /api/cvs/:id`. It edits the CV name, target role, personal details, summary, work experience, education, skills and template, and autosaves about a second after the last change. The preview is drawn from what is saved. Migration `006_cv_content.sql` adds the `content` column, and `server/src/cvs.ts` checks every field's length and type on the server (for example at most 40 skills, 20 roles and 10 qualifications). The writing-assistant panel was removed: its suggestions were fixed sample text, not written from the CV. Export is still not available.
 - **My CVs reads from the backend:** new `cvs` table (migration `005_cvs.sql`) and `GET /api/cvs` (`server/src/cvs.ts`), which returns only the signed-in professional's CVs. The CVs page loads that list and shows an empty state until a CV is saved. Its sample CVs, the fake upload that claimed a successful extraction, the preview with a made-up résumé, and the rename, duplicate and delete buttons (which changed only the page, not the database) were removed. 9 API tests in `server/test/cvs.test.ts` (list, create, read, update, validation and ownership).
 - **My profile reads from the backend:** the profile page loads the signed-in professional's answers from `GET /api/onboarding` and the completion figures from `GET /api/dashboard`. It shows the real name, initials, profession, location, experience level, industry, education, career preferences and completion percentage. The "Edit profile" button now opens the onboarding screens, which save through the API. The sample summary, experience, skills, projects, certifications, languages and portfolio links were removed, and those sections say "Not added yet" until tables exist for them. The employer-visibility toggle is still not saved.

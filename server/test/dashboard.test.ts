@@ -111,7 +111,32 @@ describe("professional dashboard", () => {
       },
       openJobs: 0,
       newJobsThisWeek: 0,
+      applications: { total: 0, newThisWeek: 0 },
     });
+  });
+
+  it("counts the professional's own applications", async () => {
+    const { rows } = await pool.query<{ id: string }>("SELECT id FROM users WHERE email = $1", [
+      "dash-pro@example.com",
+    ]);
+    const userId = rows[0].id;
+    // Two applications from this week and one from a month ago; another user's application is not counted.
+    await pool.query(
+      `INSERT INTO applications (user_id, job_id, job_title, company, source, method, status, applied_at)
+       VALUES ($1, 101, 'Product Designer', 'Acme', 'Arcway employer', 'Direct', 'Submitted', now()),
+              ($1, 102, 'UX Designer', 'Beta', 'Remotive', 'External', 'Interview', now() - interval '1 day'),
+              ($1, 103, 'Old Role', 'Gamma', 'Arcway employer', 'Direct', 'Submitted', now() - interval '30 days')`,
+      [userId],
+    );
+    await registerProfessional("dash-other@example.com");
+    await pool.query(
+      `INSERT INTO applications (user_id, job_id, job_title, company, source, method, status)
+       SELECT id, 104, 'Not mine', 'Delta', 'Arcway employer', 'Direct', 'Submitted'
+         FROM users WHERE email = 'dash-other@example.com'`,
+    );
+    const result = await call("GET", "/api/dashboard", undefined, professionalCookie);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.applications, { total: 3, newThisWeek: 2 });
   });
 
   it("counts a newly published listing", async () => {

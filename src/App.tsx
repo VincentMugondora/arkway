@@ -2672,6 +2672,42 @@ function JobDetail({
   const job = jobs.find((item) => item.id === jobId);
   const [showMatch, setShowMatch] = useState(true);
   const [applyStep, setApplyStep] = useState<"closed" | "method" | "review" | "success">("closed");
+  const [cvChoices, setCvChoices] = useState<CvItem[] | null>(null);
+  const [chosenCvId, setChosenCvId] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [applyError, setApplyError] = useState("");
+  // Loads the CVs the professional can send when they start an application.
+  useEffect(() => {
+    if (applyStep !== "method") return;
+    let active = true;
+    void (async () => {
+      try {
+        const { cvs } = await apiRequest<{ cvs: CvItem[] }>("/api/cvs");
+        if (!active) return;
+        setCvChoices(cvs);
+        setChosenCvId((current) => current ?? cvs[0]?.id ?? null);
+      } catch (caught) {
+        if (active) setApplyError(errorMessage(caught));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [applyStep]);
+  // Sends the application to the server. An imported listing is recorded without a CV.
+  const submitApplication = async () => {
+    if (!job) return;
+    setSubmitting(true);
+    setApplyError("");
+    try {
+      await apiRequest("/api/applications", { jobId: job.id, cvId: job.external ? undefined : chosenCvId });
+      setApplyStep("success");
+    } catch (caught) {
+      setApplyError(errorMessage(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  };
   if (!job) {
     return (
       <main className="app-page detail-page">
@@ -2846,16 +2882,37 @@ function JobDetail({
                     ? "Arcway will record the referral, but will not mark your application as submitted until you confirm it."
                     : "Review the CV that will be shared with this verified employer."}
                 </p>
-                {!job.external && (
-                  <label>
-                    CV version
-                    <select>
-                      <option>Product Designer CV · Primary</option>
-                      <option>General Professional CV</option>
-                    </select>
-                  </label>
-                )}
-                <Button onClick={() => setApplyStep("review")}>
+                {!job.external &&
+                  (cvChoices === null ? (
+                    <p>Loading your CVs…</p>
+                  ) : cvChoices.length === 0 ? (
+                    <div className="empty-state">
+                      <h3>You need a CV first</h3>
+                      <p>Create a CV, then come back to apply.</p>
+                      <Button variant="secondary" onClick={() => go("cvs")}>
+                        Go to my CVs
+                      </Button>
+                    </div>
+                  ) : (
+                    <label>
+                      CV version
+                      <select
+                        value={chosenCvId ?? ""}
+                        onChange={(event) => setChosenCvId(Number(event.target.value))}
+                      >
+                        {cvChoices.map((cv) => (
+                          <option key={cv.id} value={cv.id}>
+                            {cv.name} · v{cv.version}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                {applyError && <p className="form-error">{applyError}</p>}
+                <Button
+                  onClick={() => setApplyStep("review")}
+                  disabled={!job.external && chosenCvId === null}
+                >
                   {job.external ? "Continue to original vacancy" : "Review application"}
                   <ArrowRight size={16} />
                 </Button>
@@ -2868,15 +2925,16 @@ function JobDetail({
                 <p>
                   {job.external
                     ? "Only confirm after completing the employer’s external form."
-                    : "You’re applying with Product Designer CV. Your profile remains unchanged."}
+                    : `You’re applying with ${cvChoices?.find((cv) => cv.id === chosenCvId)?.name ?? "your selected CV"}. Your profile remains unchanged.`}
                 </p>
                 <div className="modal-summary">
                   <b>{job.title}</b>
                   <span>{job.company}</span>
                   <small>{job.external ? "External referral" : "Direct application"}</small>
                 </div>
-                <Button onClick={() => setApplyStep("success")}>
-                  {job.external ? "Yes, I applied" : "Submit application"}
+                {applyError && <p className="form-error">{applyError}</p>}
+                <Button onClick={submitApplication} disabled={submitting}>
+                  {submitting ? "Submitting…" : job.external ? "Yes, I applied" : "Submit application"}
                 </Button>
                 <Button variant="quiet" onClick={() => setApplyStep("closed")}>
                   Not yet
@@ -3563,71 +3621,89 @@ function patchEducation(list: CvEducationEntry[], index: number, patch: Partial<
   return list.map((item, i) => (i === index ? { ...item, ...patch } : item));
 }
 
-function Applications() {
-  const [apps, setApps] = useState([
-    {
-      id: 1,
-      title: "Senior Product Designer",
-      company: "Mukuru",
-      status: "Interview",
-      date: "14 Jun 2025",
-      cv: "Product Designer CV · v4",
-      method: "Direct",
-      source: "Employer update",
-      note: "Portfolio review and product critique scheduled.",
-      nextDate: "20 Jun 2025 · 10:00",
-    },
-    {
-      id: 2,
-      title: "UX / UI Designer",
-      company: "Cassava Technologies",
-      status: "Under Review",
-      date: "9 Jun 2025",
-      cv: "General Professional CV · v1",
-      method: "External",
-      source: "User reported",
-      note: "Applied through the Cassava careers website.",
-      nextDate: "No date added",
-    },
-    {
-      id: 3,
-      title: "Product Designer",
-      company: "Remote",
-      status: "Submitted",
-      date: "5 Jun 2025",
-      cv: "Remote · Product Designer · v2",
-      method: "External",
-      source: "User reported",
-      note: "External application confirmed by you.",
-      nextDate: "Follow up 24 Jun",
-    },
-    {
-      id: 4,
-      title: "Digital Experience Designer",
-      company: "Old Mutual",
-      status: "Draft",
-      date: "Not submitted",
-      cv: "—",
-      method: "Direct",
-      source: "Arcway",
-      note: "Choose a CV to continue.",
-      nextDate: "Deadline 4 Jul",
-    },
-  ]);
+/** One application, as GET /api/applications returns it (see server/src/applications.ts). */
+type ApplicationItem = {
+  id: number;
+  jobId: number;
+  title: string;
+  company: string;
+  source: string;
+  method: "Direct" | "External";
+  cv: string;
+  status: string;
+  note: string;
+  applied: string;
+  updated: string;
+};
+
+const APPLICATION_STATUSES = [
+  "Draft",
+  "Submitted",
+  "Under Review",
+  "Shortlisted",
+  "Interview",
+  "Successful",
+  "Unsuccessful",
+  "Withdrawn",
+];
+
+function Applications({ go }: { go: (page: Page) => void }) {
+  const [apps, setApps] = useState<ApplicationItem[] | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [tab, setTab] = useState("All");
   const [selected, setSelected] = useState<number | null>(null);
-  const statuses = [
-    "Draft",
-    "Submitted",
-    "Under Review",
-    "Shortlisted",
-    "Interview",
-    "Successful",
-    "Unsuccessful",
-    "Withdrawn",
-  ];
-  const filtered = tab === "All" ? apps : apps.filter((app) => app.status === tab);
-  const activeApplication = apps.find((app) => app.id === selected);
+  const [note, setNote] = useState("");
+  const [status, setStatus] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  // Loads the applications this professional has made.
+  const loadApplications = async () => {
+    try {
+      const { applications } = await apiRequest<{ applications: ApplicationItem[] }>("/api/applications");
+      setApps(applications);
+      setLoadError("");
+    } catch (caught) {
+      setLoadError(errorMessage(caught));
+    }
+  };
+
+  useEffect(() => {
+    void loadApplications();
+  }, []);
+
+  const list = apps ?? [];
+  const filtered = tab === "All" ? list : list.filter((app) => app.status === tab);
+  const active = list.find((app) => app.id === selected);
+
+  const openApplication = (app: ApplicationItem) => {
+    setSelected(app.id);
+    setNote(app.note);
+    setStatus(app.status);
+    setSaveError("");
+  };
+
+  // Saves the note, and the status for an external referral. The employer sets a direct application's status.
+  const saveApplication = async () => {
+    if (!active) return;
+    const body: { note?: string; status?: string } = {};
+    if (note !== active.note) body.note = note;
+    if (active.method === "External" && status !== active.status) body.status = status;
+    setSaving(true);
+    setSaveError("");
+    try {
+      if (Object.keys(body).length > 0) {
+        await apiRequest(`/api/applications/${active.id}`, body, "PATCH");
+      }
+      await loadApplications();
+      setSelected(null);
+    } catch (caught) {
+      setSaveError(errorMessage(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <main className="app-page">
       <PageHeader
@@ -3636,50 +3712,66 @@ function Applications() {
         copy="Track progress across direct applications and external referrals."
       />
       <div className="application-tabs">
-        {["All", "Draft", "Submitted", "Under Review", "Interview"].map((item) => (
+        {["All", "Submitted", "Under Review", "Shortlisted", "Interview"].map((item) => (
           <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>
             {item}{" "}
-            <span>
-              {item === "All" ? apps.length : apps.filter((app) => app.status === item).length}
-            </span>
+            <span>{item === "All" ? list.length : list.filter((app) => app.status === item).length}</span>
           </button>
         ))}
       </div>
-      <section className="application-table">
-        <div className="table-head">
-          <span>OPPORTUNITY</span>
-          <span>STATUS</span>
-          <span>APPLICATION DATE</span>
-          <span>CV VERSION</span>
-          <span>METHOD</span>
-          <span />
+      {loadError && (
+        <div className="empty-state">
+          <h3>Your applications could not be loaded</h3>
+          <p>{loadError}</p>
         </div>
-        {filtered.map((app) => (
-          <button className="table-row" key={app.id} onClick={() => setSelected(app.id)}>
-            <span>
-              <b>{app.title}</b>
-              <small>{app.company}</small>
-            </span>
-            <span>
-              <i className={`status ${app.status.toLowerCase().replace(" ", "-")}`} />
-              {app.status}
-            </span>
-            <span>{app.date}</span>
-            <span>{app.cv}</span>
-            <span>
-              <em>{app.method}</em>
-            </span>
-            <ArrowRight size={16} />
-          </button>
-        ))}
-        {!filtered.length && (
-          <div className="empty-state">
-            <BriefcaseBusiness size={28} />
-            <h3>No {tab.toLowerCase()} applications</h3>
-            <p>Applications with this status will appear here.</p>
+      )}
+      {!loadError && apps === null && <p>Loading your applications…</p>}
+      {apps !== null && (
+        <section className="application-table">
+          <div className="table-head">
+            <span>OPPORTUNITY</span>
+            <span>STATUS</span>
+            <span>APPLICATION DATE</span>
+            <span>CV VERSION</span>
+            <span>METHOD</span>
+            <span />
           </div>
-        )}
-      </section>
+          {filtered.map((app) => (
+            <button className="table-row" key={app.id} onClick={() => openApplication(app)}>
+              <span>
+                <b>{app.title}</b>
+                <small>{app.company}</small>
+              </span>
+              <span>
+                <i className={`status ${app.status.toLowerCase().replace(/ /g, "-")}`} />
+                {app.status}
+              </span>
+              <span>{formatUpdated(app.applied)}</span>
+              <span>{app.cv || "—"}</span>
+              <span>
+                <em>{app.method}</em>
+              </span>
+              <ArrowRight size={16} />
+            </button>
+          ))}
+          {filtered.length === 0 && (
+            <div className="empty-state">
+              <BriefcaseBusiness size={28} />
+              <h3>{list.length === 0 ? "No applications yet" : `No ${tab.toLowerCase()} applications`}</h3>
+              <p>
+                {list.length === 0
+                  ? "When you apply to a job with one of your CVs, it will appear here."
+                  : "Applications with this status will appear here."}
+              </p>
+              {list.length === 0 && (
+                <Button variant="secondary" onClick={() => go("jobs")}>
+                  Browse jobs
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
       <div className="external-note">
         <ExternalLink size={17} />
         <span>
@@ -3687,67 +3779,59 @@ function Applications() {
           never assumes an external employer has received or reviewed an application.
         </span>
       </div>
-      {activeApplication && (
+      {active && (
         <div className="modal-backdrop">
           <section className="application-detail-modal" role="dialog" aria-modal="true">
             <button className="modal-close" onClick={() => setSelected(null)}>
               <X size={18} />
             </button>
             <span className="auth-kicker">APPLICATION DETAILS</span>
-            <h2>{activeApplication.title}</h2>
-            <p>{activeApplication.company}</p>
+            <h2>{active.title}</h2>
+            <p>{active.company}</p>
             <div className="application-detail-grid">
               <span>
                 <small>Status</small>
-                <b>{activeApplication.status}</b>
+                <b>{active.status}</b>
               </span>
               <span>
                 <small>Application date</small>
-                <b>{activeApplication.date}</b>
+                <b>{formatUpdated(active.applied)}</b>
               </span>
               <span>
                 <small>CV version used</small>
-                <b>{activeApplication.cv}</b>
+                <b>{active.cv || "None sent through Arcway"}</b>
               </span>
               <span>
                 <small>Method</small>
-                <b>{activeApplication.method}</b>
+                <b>{active.method}</b>
               </span>
               <span>
-                <small>Status source</small>
-                <b>{activeApplication.source}</b>
+                <small>Job source</small>
+                <b>{active.source}</b>
               </span>
               <span>
-                <small>Important date</small>
-                <b>{activeApplication.nextDate}</b>
+                <small>Last updated</small>
+                <b>{formatUpdated(active.updated)}</b>
               </span>
             </div>
             <label>
               Notes
-              <textarea defaultValue={activeApplication.note} />
+              <textarea value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
             </label>
-            {activeApplication.method === "External" && (
+            {active.method === "External" && (
               <label>
                 Update your reported status
-                <select
-                  value={activeApplication.status}
-                  onChange={(event) =>
-                    setApps((current) =>
-                      current.map((app) =>
-                        app.id === activeApplication.id
-                          ? { ...app, status: event.target.value, source: "User reported" }
-                          : app,
-                      ),
-                    )
-                  }
-                >
-                  {statuses.map((status) => (
-                    <option key={status}>{status}</option>
+                <select value={status} onChange={(event) => setStatus(event.target.value)}>
+                  {APPLICATION_STATUSES.map((item) => (
+                    <option key={item}>{item}</option>
                   ))}
                 </select>
               </label>
             )}
-            <Button onClick={() => setSelected(null)}>Save and close</Button>
+            {saveError && <p className="form-error">{saveError}</p>}
+            <Button onClick={saveApplication} disabled={saving}>
+              {saving ? "Saving…" : "Save and close"}
+            </Button>
           </section>
         </div>
       )}
@@ -5996,7 +6080,7 @@ export default function App() {
         />
       )}
       {page === "cvs" && <Cvs openCv={openCv} />}
-      {page === "applications" && <Applications />}
+      {page === "applications" && <Applications go={go} />}
       {page === "profile" && <Profile go={go} />}
       {page === "settings" && <SettingsPage />}
     </AppShell>
