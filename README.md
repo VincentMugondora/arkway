@@ -25,13 +25,11 @@ Requirements: Node.js 22, pnpm 10 (pinned in `.mise.toml`), and a PostgreSQL dat
 
 ```powershell
 pnpm install
-$env:DATABASE_URL = "postgres://USER:PASSWORD@localhost:5432/arcway"
 pnpm db:migrate
-pnpm api
 pnpm dev
 ```
 
-Run `pnpm api` and `pnpm dev` in two terminals. The front end runs on port 8443 and forwards `/api` requests to the API on port 4000.
+`pnpm dev` starts both the website and the API in one terminal. The front end runs on port 8443 and forwards `/api` requests to the API on port 4000. Stopping `pnpm dev` (Ctrl+C) stops both. Database settings are read from `.env` (see below). `npm run dev` and `npm start` work the same way.
 
 Environment variables:
 
@@ -49,11 +47,12 @@ Environment variables:
 
 | Command             | What it does                                               |
 | ------------------- | ---------------------------------------------------------- |
-| `pnpm dev`          | Starts the Vite dev server with hot reload                 |
+| `pnpm dev`          | Starts the website (hot reload) and the API (reload on change) together, via `scripts/dev.mjs` |
 | `pnpm build`        | Production build to `dist/`                                |
 | `pnpm preview`      | Serves the production build locally                        |
 | `pnpm format`       | Formats the code with oxfmt                                |
-| `pnpm api`          | Starts the API server with reload on change                |
+| `pnpm api`          | Starts only the API server, with reload on change          |
+| `pnpm start`        | Starts only the API server once, without reload (for running it without editing) |
 | `pnpm db:migrate`   | Applies database migrations that have not run yet          |
 | `pnpm test:api`     | Runs the API tests (needs `DATABASE_URL`; use a test database) |
 | `pnpm jobs:sync`    | Imports listings from the job feeds; needs `DATABASE_URL`. Adzuna also needs `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` |
@@ -233,6 +232,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **One command runs the whole app:** `pnpm dev` (or `npm run dev`) starts the website and the API together, from `scripts/dev.mjs`. If either one stops, the other is stopped too. `pnpm start` runs only the API once, without reload. Both programs are started with Node directly, not through a shell, so Ctrl+C stops them fully on Windows. The script exits if port 8443 or 4000 is already in use, which means a server from an earlier run is still going; stop that one first.
 - **Database settings come from a `.env` file:** `pnpm api`, `pnpm db:migrate` and `pnpm jobs:sync` read `DATABASE_URL`, `DATABASE_SSL` and `DATABASE_CA_FILE` from `.env` in the project folder. Copy `.env.example` to `.env` and fill it in. `.env` is ignored by git, and `.env.example` is committed. Values already set in the PowerShell window take precedence over the file, so close the window if an old value is still set. `pnpm test:api` does not read `.env`, so the tests keep using the database named in the window (they clear it).
 - **Uploaded CVs can be opened from the editor:** an uploaded CV's editor shows a notice explaining that its sections start empty, with a "View original" link that opens the file in a new tab (`GET /api/cvs/:id/file?view=1`). Reading the uploaded file into the sections is not built yet. 1 more CV test (94 API tests in total).
 - **Sign-in opens at sign-in, and lasts 7 days:** the header's Sign in button opens the sign-in form instead of the sign-up choice (the other buttons still open sign-up). Sessions last 7 days, down from 30, for both the cookie and the server record. Sessions already issued keep their old expiry until the person signs in again.

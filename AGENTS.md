@@ -19,6 +19,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `src/index.css` - Global CSS entrypoint and Tailwind CSS v4 import
 - `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
 - `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
+- `scripts/dev.mjs` - Starts the Vite website and the API together for `npm run dev`; stopping one stops the other
 - `vite.config.ts` - Vite configuration with React and Tailwind CSS v4 plugins plus the `@` alias for `src`
 - `public/robots.txt` - Disallows search engine crawling
 - `src/lib/api.ts` - Browser helper for calling the API (`apiRequest`)
