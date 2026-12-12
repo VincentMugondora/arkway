@@ -2366,18 +2366,32 @@ function Overview({
         <div className="cv-panel panel">
           <div className="panel-heading">
             <div>
-              <span>YOUR CV</span>
-              <h2>{dashboard && dashboard.cvs.total > 0 && dashboard.cvs.latest ? dashboard.cvs.latest.name : "No CV yet"}</h2>
+              <span>RECENT CV</span>
+              <h2>{latestCv ? latestCv.name : "No CV yet"}</h2>
+            </div>
+            <button onClick={() => go("cvs")} aria-label="Open my CVs">
+              <MoreHorizontal size={18} />
+            </button>
+          </div>
+          <div className="mini-doc">
+            <div className="doc-lines">
+              <b>{latestCv ? latestCv.name.toUpperCase() : "NO CV YET"}</b>
+              <span />
+              <span />
+              <i />
             </div>
           </div>
-          <p>
-            {dashboard && dashboard.cvs.total > 0 && dashboard.cvs.latest
-              ? `${dashboard.cvs.total} ${dashboard.cvs.total === 1 ? "version" : "versions"} saved. Last updated ${formatUpdated(dashboard.cvs.latest.updated)}.`
-              : "CVs you create will appear here."}
-          </p>
           <div>
+            <span className="status-dot">
+              <i /> {latestCv ? "Saved" : "Not started"}
+            </span>
+            <p>
+              {latestCv
+                ? `${cvTotal} ${cvTotal === 1 ? "version" : "versions"} saved. Last updated ${formatUpdated(latestCv.updated)}.`
+                : "CVs you create will appear here."}
+            </p>
             <Button variant="secondary" onClick={() => go("cvs")}>
-              <FilePenLine size={15} /> {dashboard && dashboard.cvs.total > 0 ? "Open my CVs" : "Create a CV"}
+              <FilePenLine size={15} /> {latestCv ? "Open my CVs" : "Create a CV"}
             </Button>
           </div>
         </div>
@@ -2386,17 +2400,31 @@ function Overview({
             <div>
               <span>APPLICATION PROGRESS</span>
               <h2>
-                {dashboard && dashboard.applications.total > 0
-                  ? `${dashboard.applications.total} ${dashboard.applications.total === 1 ? "application" : "applications"} sent`
+                {applicationTotal > 0
+                  ? `${applicationTotal} ${applicationTotal === 1 ? "application" : "applications"} sent`
                   : "No applications yet"}
               </h2>
             </div>
           </div>
-          <p>
-            {dashboard && dashboard.applications.total > 0
-              ? "Follow each one's status and add notes on the applications page."
-              : "Applications you send will appear here."}
-          </p>
+          {applicationTotal > 0 && dashboard ? (
+            <div className="pipeline">
+              {(
+                [
+                  ["Submitted", dashboard.applications.pipeline.submitted],
+                  ["Review", dashboard.applications.pipeline.review],
+                  ["Interview", dashboard.applications.pipeline.interview],
+                ] as const
+              ).map(([label, count]) => (
+                <span key={label}>
+                  <i style={{ height: `${barHeight(count)}%` }} />
+                  {count}
+                  <strong>{label}</strong>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p>Applications you send will appear here.</p>
+          )}
           <button onClick={() => go("applications")}>
             View applications <ArrowRight size={15} />
           </button>
