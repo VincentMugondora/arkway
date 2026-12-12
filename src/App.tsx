@@ -3105,6 +3105,63 @@ function formatUpdated(iso: string): string {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
+/** A read-only CV page body: header, summary, experience, education and skills. */
+function CvPaperBody({ content }: { content: CvContentData }) {
+  const personal = content.personal;
+  const contactLine = [personal.location, personal.email, personal.website].filter(Boolean).join(" · ");
+  return (
+    <>
+      <header>
+        <h1>{(personal.fullName || "Your name").toUpperCase()}</h1>
+        {personal.headline && <p>{personal.headline.toUpperCase()}</p>}
+        {contactLine && <span>{contactLine}</span>}
+      </header>
+      {content.summary && (
+        <section className="paper-section">
+          <h2>PROFILE</h2>
+          <p className="whitespace-pre-line">{content.summary}</p>
+        </section>
+      )}
+      {content.experience.length > 0 && (
+        <section className="paper-section">
+          <h2>EXPERIENCE</h2>
+          {content.experience.map((item, i) => (
+            <div className="paper-role" key={i}>
+              <div>
+                <h3>{item.role}</h3>
+                <b>{item.employer}</b>
+              </div>
+              <span>{[item.start, item.end].filter(Boolean).join(" — ").toUpperCase()}</span>
+              {item.description && <p className="whitespace-pre-line">{item.description}</p>}
+            </div>
+          ))}
+        </section>
+      )}
+      {(content.education.length > 0 || content.skills.length > 0) && (
+        <section className="paper-section columns">
+          {content.education.length > 0 && (
+            <div>
+              <h2>EDUCATION</h2>
+              {content.education.map((item, i) => (
+                <div key={i}>
+                  <h3>{item.qualification}</h3>
+                  <p>{[item.institution, item.year].filter(Boolean).join(" · ")}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {content.skills.length > 0 && (
+            <div>
+              <h2>SKILLS</h2>
+              <p>{content.skills.filter(Boolean).join(" · ")}</p>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
 function Cvs({ openCv }: { openCv: (id: number) => void }) {
   const [cvItems, setCvItems] = useState<CvItem[] | null>(null);
   const [error, setError] = useState("");
