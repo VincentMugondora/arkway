@@ -24,6 +24,28 @@ export interface JobInput {
   experienceLevel: string;
   skills: string[];
   deadline: string | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  positions: number;
+  responsibilities: string;
+  qualifications: string;
+  additionalInstructions: string;
+}
+
+/** An optional whole number between min and max. Returns undefined when missing, null when invalid. */
+function optionalInt(value: unknown, min: number, max: number): number | null | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const number = typeof value === "string" ? Number(value) : value;
+  if (typeof number !== "number" || !Number.isInteger(number) || number < min || number > max) return null;
+  return number;
+}
+
+/** Optional long text. Empty when missing. Returns null when too long or not text. */
+function optionalText(value: unknown, max: number): string | null {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length <= max ? trimmed : null;
 }
 
 function text(value: unknown, min: number, max: number): string | null {
@@ -84,6 +106,21 @@ export function parseJob(input: unknown): JobInput | null {
     deadline = raw.deadline;
   }
 
+  // Salary is optional. When both ends are given, the minimum cannot be above the maximum.
+  const salaryMin = optionalInt(raw.salaryMin, 0, 100_000_000);
+  const salaryMax = optionalInt(raw.salaryMax, 0, 100_000_000);
+  if (salaryMin === null || salaryMax === null) return null;
+  if (salaryMin !== undefined && salaryMax !== undefined && salaryMin > salaryMax) return null;
+
+  // Number of positions is optional and defaults to 1.
+  const positions = optionalInt(raw.positions, 1, 50);
+  if (positions === null) return null;
+
+  const responsibilities = optionalText(raw.responsibilities, 3000);
+  const qualifications = optionalText(raw.qualifications, 3000);
+  const additionalInstructions = optionalText(raw.additionalInstructions, 3000);
+  if (responsibilities === null || qualifications === null || additionalInstructions === null) return null;
+
   return {
     title,
     description,
@@ -94,6 +131,12 @@ export function parseJob(input: unknown): JobInput | null {
     experienceLevel,
     skills,
     deadline,
+    salaryMin: salaryMin ?? null,
+    salaryMax: salaryMax ?? null,
+    positions: positions ?? 1,
+    responsibilities,
+    qualifications,
+    additionalInstructions,
   };
 }
 
@@ -121,6 +164,12 @@ function toJob(row: Record<string, unknown>) {
     status: row.status,
     /** Where the listing came from: "Arcway employer" or the name of the job site. */
     source: row.source,
+    salaryMin: row.salary_min ?? null,
+    salaryMax: row.salary_max ?? null,
+    positions: row.positions ?? null,
+    responsibilities: row.responsibilities ?? "",
+    qualifications: row.qualifications ?? "",
+    additionalInstructions: row.additional_instructions ?? "",
     /** True for listings from other job sites. Applying happens on their page. */
     external: row.apply_url !== null,
     applyUrl: row.apply_url ?? null,
@@ -131,12 +180,15 @@ function toJob(row: Record<string, unknown>) {
 const JOB_COLUMNS = `
   j.id, j.title, j.description, j.location, j.work_mode, j.employment_type, j.category,
   j.experience_level, j.skills, to_char(j.deadline, 'YYYY-MM-DD') AS deadline, j.status,
-  j.created_at, o.name AS company, 'Arcway employer'::text AS source, NULL::text AS apply_url`;
+  j.created_at, o.name AS company, 'Arcway employer'::text AS source, NULL::text AS apply_url,
+  j.salary_min, j.salary_max, j.positions, j.responsibilities, j.qualifications, j.additional_instructions`;
 
 const EXTERNAL_COLUMNS = `
   (${EXTERNAL_ID_OFFSET} + e.id) AS id, e.title, e.description, e.location, e.work_mode, e.employment_type,
   e.category, e.experience_level, e.skills, NULL::text AS deadline, e.status,
-  COALESCE(e.posted_at, e.created_at) AS created_at, e.company, e.source, e.apply_url`;
+  COALESCE(e.posted_at, e.created_at) AS created_at, e.company, e.source, e.apply_url,
+  NULL::integer AS salary_min, NULL::integer AS salary_max, NULL::integer AS positions,
+  NULL::text AS responsibilities, NULL::text AS qualifications, NULL::text AS additional_instructions`;
 
 /** GET /api/jobs: active listings from employers and other job sites, newest first. Public. */
 export function listJobsHandler(pool: Pool) {
@@ -214,8 +266,9 @@ export function createJobHandler(pool: Pool) {
     const user = res.locals.user as { id: string };
     const { rows } = await pool.query(
       `INSERT INTO jobs (organisation_id, title, description, location, work_mode, employment_type,
-                         category, experience_level, skills, deadline)
-       SELECT o.id, $2, $3, $4, $5, $6, $7, $8, $9, $10
+                         category, experience_level, skills, deadline, salary_min, salary_max, positions,
+                         responsibilities, qualifications, additional_instructions)
+       SELECT o.id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
          FROM organisations o WHERE o.owner_id = $1
        RETURNING id`,
       [
@@ -229,6 +282,12 @@ export function createJobHandler(pool: Pool) {
         job.experienceLevel,
         job.skills,
         job.deadline,
+        job.salaryMin,
+        job.salaryMax,
+        job.positions,
+        job.responsibilities,
+        job.qualifications,
+        job.additionalInstructions,
       ],
     );
     if (!rows[0]) {

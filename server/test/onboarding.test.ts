@@ -131,6 +131,27 @@ describe("professional onboarding", () => {
     assert.equal(resumed.body.data.profession, "Product Designer");
   });
 
+  it("saves the profile summary and skills without moving the step", async () => {
+    const saved = await call(
+      "PUT",
+      "/api/onboarding",
+      { step: 2, data: { summary: "Designer who ships clear products.", skills: "Figma, UX research" } },
+      cookie,
+    );
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.step, 2);
+    assert.equal(saved.body.data.summary, "Designer who ships clear products.");
+    assert.equal(saved.body.data.skills, "Figma, UX research");
+
+    const tooLong = await call(
+      "PUT",
+      "/api/onboarding",
+      { step: 2, data: { summary: "x".repeat(1001) } },
+      cookie,
+    );
+    assert.equal(tooLong.status, 400);
+  });
+
   it("keeps earlier answers when a later step is saved", async () => {
     await call("PUT", "/api/onboarding", { step: 4, data: { workPreferences: ["Remote", "Hybrid"] } }, cookie);
     const resumed = await call("GET", "/api/onboarding", undefined, cookie);

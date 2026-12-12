@@ -4185,6 +4185,12 @@ function Profile({ go }: { go: (page: Page) => void }) {
   const [error, setError] = useState("");
   const [completionOpen, setCompletionOpen] = useState(false);
   const [visible, setVisible] = useState(false);
+  // Inline editing of the summary and skills. Saved through the onboarding answers API.
+  const [editing, setEditing] = useState(false);
+  const [summaryDraft, setSummaryDraft] = useState("");
+  const [skillsDraft, setSkillsDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   // Load the saved answers and the completion figures from the database.
   useEffect(() => {
@@ -4235,6 +4241,40 @@ function Profile({ go }: { go: (page: Page) => void }) {
 
   // Sections with no table yet say so, rather than showing invented content.
   const notStored = "Not added yet.";
+  const skillList = answerText(data.skills)
+    .split(",")
+    .map((skill) => skill.trim())
+    .filter(Boolean);
+
+  const startEditing = () => {
+    setSummaryDraft(answerText(data.summary));
+    setSkillsDraft(answerText(data.skills));
+    setSaveError("");
+    setEditing(true);
+  };
+
+  const saveProfile = async () => {
+    setSaving(true);
+    setSaveError("");
+    try {
+      // Send the step already saved, so saving here does not change onboarding progress.
+      await apiRequest(
+        "/api/onboarding",
+        {
+          step: profile.step,
+          data: { summary: summaryDraft.trim(), skills: skillsDraft.trim() },
+        },
+        "PUT",
+      );
+      const saved = await apiRequest<ProfileResponse>("/api/onboarding");
+      setProfile(saved);
+      setEditing(false);
+    } catch (caught) {
+      setSaveError(errorMessage(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <main className="app-page">
@@ -4243,9 +4283,20 @@ function Profile({ go }: { go: (page: Page) => void }) {
         title="Your professional source of truth."
         copy="Keep this accurate, and every CV and recommendation starts stronger."
         action={
-          <Button onClick={() => go("onboarding")}>
-            <FilePenLine size={16} /> Edit answers
-          </Button>
+          <div className="header-buttons">
+            <Button variant="secondary" onClick={() => go("onboarding")}>
+              <FilePenLine size={16} /> Edit answers
+            </Button>
+            {editing ? (
+              <Button onClick={saveProfile} disabled={saving}>
+                <Check size={16} /> {saving ? "Saving…" : "Save changes"}
+              </Button>
+            ) : (
+              <Button onClick={startEditing}>
+                <FilePenLine size={16} /> Edit profile
+              </Button>
+            )}
+          </div>
         }
       />
       <section className="profile-layout">
@@ -4289,11 +4340,22 @@ function Profile({ go }: { go: (page: Page) => void }) {
           <small>{visible ? "Visible to verified employers" : "Private by default"}</small>
         </aside>
         <div className="profile-sections">
+          {saveError && <p className="form-error">{saveError}</p>}
           <article className="panel">
             <div className="profile-section-head">
               <span>PROFESSIONAL SUMMARY</span>
             </div>
-            <p>{notStored}</p>
+            {editing ? (
+              <textarea
+                rows={5}
+                maxLength={1000}
+                value={summaryDraft}
+                placeholder="A short summary of your experience and what you do best."
+                onChange={(event) => setSummaryDraft(event.target.value)}
+              />
+            ) : (
+              <p>{answerText(data.summary) || notStored}</p>
+            )}
           </article>
           <article className="panel">
             <div className="profile-section-head">
@@ -4305,7 +4367,25 @@ function Profile({ go }: { go: (page: Page) => void }) {
             <div className="profile-section-head">
               <span>SKILLS</span>
             </div>
-            <p>{notStored}</p>
+            {editing ? (
+              <>
+                <input
+                  value={skillsDraft}
+                  maxLength={500}
+                  placeholder="Product design, UX research, Figma"
+                  onChange={(event) => setSkillsDraft(event.target.value)}
+                />
+                <small>Separate skills with commas.</small>
+              </>
+            ) : skillList.length > 0 ? (
+              <div className="skill-row">
+                {skillList.map((skill) => (
+                  <span key={skill}>{skill}</span>
+                ))}
+              </div>
+            ) : (
+              <p>{notStored}</p>
+            )}
           </article>
           {[
             ["EXPERIENCE LEVEL", answerText(data.experienceLevel), `Industry: ${answerText(data.industry) || "not set"}`],
@@ -5249,7 +5329,13 @@ function PostJob({
   const [description, setDescription] = useState("");
   const [skills, setSkills] = useState("");
   const [deadline, setDeadline] = useState("");
-  const steps = ["Job information", "Description", "Deadline", "Review & publish"];
+  const [salaryMin, setSalaryMin] = useState("");
+  const [salaryMax, setSalaryMax] = useState("");
+  const [positions, setPositions] = useState("1");
+  const [responsibilities, setResponsibilities] = useState("");
+  const [qualifications, setQualifications] = useState("");
+  const [additionalInstructions, setAdditionalInstructions] = useState("");
+  const steps = ["Job information", "Description", "Compensation & application", "Review & publish"];
   const canContinue =
     step === 1
       ? title.trim().length > 0 && location.trim().length > 0
@@ -5274,6 +5360,12 @@ function PostJob({
           .map((skill) => skill.trim())
           .filter(Boolean),
         deadline: deadline || null,
+        salaryMin: salaryMin === "" ? undefined : Number(salaryMin),
+        salaryMax: salaryMax === "" ? undefined : Number(salaryMax),
+        positions: Number(positions) || 1,
+        responsibilities: responsibilities.trim(),
+        qualifications: qualifications.trim(),
+        additionalInstructions: additionalInstructions.trim(),
       });
       setPublished(true);
     } catch (caught) {
@@ -5399,10 +5491,67 @@ function PostJob({
               />
               <small>Separate skills with commas. Up to 10.</small>
             </label>
+            <label>
+              Responsibilities
+              <textarea
+                rows={4}
+                maxLength={3000}
+                value={responsibilities}
+                placeholder="One responsibility per line"
+                onChange={(event) => setResponsibilities(event.target.value)}
+              />
+            </label>
+            <label>
+              Qualifications and experience
+              <textarea
+                rows={3}
+                maxLength={3000}
+                value={qualifications}
+                onChange={(event) => setQualifications(event.target.value)}
+              />
+            </label>
+            <label>
+              Additional instructions for applicants
+              <textarea
+                rows={2}
+                maxLength={3000}
+                value={additionalInstructions}
+                placeholder="Portfolio, work samples or questions applicants should prepare."
+                onChange={(event) => setAdditionalInstructions(event.target.value)}
+              />
+            </label>
           </div>
         )}
         {step === 3 && (
           <div className="job-form-grid">
+            <label>
+              Salary minimum (optional)
+              <input
+                type="number"
+                min={0}
+                value={salaryMin}
+                onChange={(event) => setSalaryMin(event.target.value)}
+              />
+            </label>
+            <label>
+              Salary maximum (optional)
+              <input
+                type="number"
+                min={0}
+                value={salaryMax}
+                onChange={(event) => setSalaryMax(event.target.value)}
+              />
+            </label>
+            <label>
+              Number of positions
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={positions}
+                onChange={(event) => setPositions(event.target.value)}
+              />
+            </label>
             <label>
               Application deadline
               <input type="date" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
@@ -5426,6 +5575,18 @@ function PostJob({
             <div>
               <span>EXPERIENCE</span>
               <b>{experienceLevel}</b>
+            </div>
+            <div>
+              <span>SALARY</span>
+              <b>
+                {salaryMin || salaryMax
+                  ? `${salaryMin || "—"} to ${salaryMax || "—"}`
+                  : "Not stated"}
+              </b>
+            </div>
+            <div>
+              <span>POSITIONS</span>
+              <b>{positions || "1"}</b>
             </div>
             <div>
               <span>DEADLINE</span>

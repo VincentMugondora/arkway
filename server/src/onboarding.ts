@@ -29,6 +29,9 @@ export const ONBOARDING_FIELDS: Record<string, FieldSpec> = {
   preferredIndustries: { kind: "choice", options: PREFERRED_INDUSTRIES },
   preferredExperience: { kind: "choice", options: PREFERRED_EXPERIENCE },
   workPreferences: { kind: "choices", options: WORK_PREFERENCES, max: 10 },
+  // Profile summary and skills, edited on the profile page. Skills are typed as a comma-separated list.
+  summary: { kind: "text", max: 1000 },
+  skills: { kind: "text", max: 500 },
 };
 
 /** Fields that must be filled in before onboarding can be finished. */

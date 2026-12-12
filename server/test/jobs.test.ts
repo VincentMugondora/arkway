@@ -163,6 +163,47 @@ describe("job listings", () => {
     assert.equal(job.status, "Active");
   });
 
+  it("stores the salary range, positions and descriptive sections of a posting", async () => {
+    const created = await call(
+      "POST",
+      "/api/employer/jobs",
+      {
+        ...validJob,
+        title: "Product Lead",
+        salaryMin: 900,
+        salaryMax: 1400,
+        positions: 2,
+        responsibilities: "Lead discovery.\nPartner with engineering.",
+        qualifications: "Portfolio of shipped products.",
+        additionalInstructions: "Bring two case studies.",
+      },
+      employerCookie,
+    );
+    assert.equal(created.status, 201);
+
+    const detail = await call("GET", `/api/jobs/${created.body.id}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.body.job.salaryMin, 900);
+    assert.equal(detail.body.job.salaryMax, 1400);
+    assert.equal(detail.body.job.positions, 2);
+    assert.equal(detail.body.job.responsibilities, "Lead discovery.\nPartner with engineering.");
+    assert.equal(detail.body.job.qualifications, "Portfolio of shipped products.");
+    assert.equal(detail.body.job.additionalInstructions, "Bring two case studies.");
+  });
+
+  it("refuses a salary minimum above the maximum and an impossible number of positions", async () => {
+    const reversed = await call(
+      "POST",
+      "/api/employer/jobs",
+      { ...validJob, salaryMin: 2000, salaryMax: 1000 },
+      employerCookie,
+    );
+    assert.equal(reversed.status, 400);
+
+    const tooMany = await call("POST", "/api/employer/jobs", { ...validJob, positions: 51 }, employerCookie);
+    assert.equal(tooMany.status, 400);
+  });
+
   it("returns one active listing and 404 for unknown ones", async () => {
     const detail = await call("GET", `/api/jobs/${jobId}`);
     assert.equal(detail.status, 200);
