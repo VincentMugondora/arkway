@@ -84,6 +84,7 @@ Environment variables:
 | GET    | `/api/onboarding`               | Professional  | Saved onboarding progress and account details |
 | PUT    | `/api/onboarding`               | Professional  | Save answers for one step (`{ step, data }`) |
 | POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
+| GET    | `/api/dashboard`                | Professional  | Profile completeness and open listing counts, read from the database |
 | GET    | `/api/employer/organisation`    | Employer      | The organisation saved at sign-up            |
 | GET    | `/api/jobs`                     | Public        | Active listings from employers and job sites, newest first. Imported listings have `external: true` and an `applyUrl` |
 | GET    | `/api/jobs/:id`                 | Public        | One active listing (imported listings use ids above 1000000000) |
@@ -222,6 +223,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Dashboard shows real data:** the overview no longer shows sample figures. A new `GET /api/dashboard` (`server/src/dashboard.ts`) returns the professional's profile completeness (filled answers out of 11, required answers still missing, and whether onboarding is complete) and the open and new-this-week listing counts from the `jobs` and `external_jobs` tables. The overview uses these for its stat cards, its next steps and its profile panel, and shows the real greeting, date and saved-job count. Match scores stay hidden until the matching step exists. There are no CV or application tables yet, so those panels show empty states, and the application count is a fixed 0 until those tables exist. 5 new API tests in `server/test/dashboard.test.ts`.
 - **Home page blue as the primary colour:** the app's blue accent (`--blue` in `src/index.css`) is now the home page's primary blue, `#3730a3`, which was previously a brighter `#2563eb`. Links, highlights and accents across the app use it, and so do the shadows and focus outlines that were hard-coded in the same blue. Primary buttons already used `#3730a3`. The home page's dark navy (`#172033`) remains the secondary colour for dark sections and dark buttons.
 - **Stay signed in across refreshes:** the session cookie already lasts 30 days on the server. On page load the app now checks it with `GET /api/auth/me`, shows a short "Loading Arcway…" screen meanwhile, and returns the person to the screen they were on (job, professional profile and so on). The current screen is kept in the browser under `arcway-view`. A person from the other role lands on their own dashboard, and a signed-out visitor sees the landing page. Signing out clears the session on the server as before.
 - **Figma Make removed:** deleted the `.figma/` folder, the Figma-specific Vite plugins, the `figma:` placeholders in `index.html`, and the Figma CDN fonts. Vite config and project metadata are now plain.

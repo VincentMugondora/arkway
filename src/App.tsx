@@ -2119,24 +2119,118 @@ function JobRow({
   );
 }
 
+/** The figures the professional dashboard reads from the database (see server/src/dashboard.ts). */
+type DashboardSummary = {
+  profile: {
+    completed: boolean;
+    filled: number;
+    total: number;
+    percent: number;
+    missingRequired: string[];
+  };
+  openJobs: number;
+  newJobsThisWeek: number;
+};
+
+/** What to ask for when a required onboarding answer is missing. */
+const ANSWER_PROMPTS: Record<string, string> = {
+  profession: "Add your profession",
+  location: "Add your location",
+  experienceLevel: "Add your experience level",
+};
+
+function greetingFor(date: Date): string {
+  const hour = date.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 function Overview({
   go,
   openJob,
   savedCount,
   firstName,
   jobs,
+  dashboard,
 }: {
   go: (page: Page) => void;
   openJob: (id: number) => void;
   savedCount: number;
   firstName: string;
   jobs: Job[];
+  dashboard: DashboardSummary | null;
 }) {
+  const now = new Date();
+  const eyebrow = now
+    .toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })
+    .toUpperCase();
+  const greeting = greetingFor(now);
+  const profile = dashboard?.profile ?? null;
+  const missing = profile?.missingRequired ?? [];
+
+  // Next steps come from real state only: unfinished onboarding and listings that are open now.
+  const nextSteps: { icon: typeof Target; title: string; copy: string; destination: Page }[] = [];
+  if (profile && !profile.completed) {
+    nextSteps.push({
+      icon: UserRound,
+      title: "Finish your profile",
+      copy:
+        missing.length > 0
+          ? missing.map((field) => ANSWER_PROMPTS[field] ?? field).join(" · ")
+          : "Answer the remaining onboarding questions.",
+      destination: "onboarding",
+    });
+  }
+  if (dashboard && dashboard.openJobs > 0) {
+    nextSteps.push({
+      icon: Target,
+      title: "Browse open listings",
+      copy: `${dashboard.openJobs} ${dashboard.openJobs === 1 ? "listing is" : "listings are"} open now.`,
+      destination: "jobs",
+    });
+  }
+
+  const stats: { icon: typeof Target; label: string; value: string; sub: string; color: string }[] = [
+    {
+      icon: Gauge,
+      label: "Profile strength",
+      value: profile ? `${profile.percent}%` : "—",
+      sub: profile
+        ? profile.completed
+          ? "Profile complete"
+          : `${profile.filled} of ${profile.total} answers added`
+        : "Loading…",
+      color: "mint",
+    },
+    {
+      icon: Target,
+      label: "Open listings",
+      value: dashboard ? String(dashboard.openJobs) : "—",
+      sub: dashboard ? `${dashboard.newJobsThisWeek} new this week` : "Loading…",
+      color: "indigo",
+    },
+    {
+      icon: BookOpen,
+      label: "Saved jobs",
+      value: String(savedCount),
+      sub: savedCount > 0 ? "Saved in this browser" : "Save jobs to track them",
+      color: "blue",
+    },
+    {
+      icon: BriefcaseBusiness,
+      label: "Applications",
+      value: "0",
+      sub: "Applications are not tracked yet",
+      color: "amber",
+    },
+  ];
+
   return (
     <main className="app-page">
       <PageHeader
-        eyebrow="MONDAY, 16 JUNE"
-        title={firstName ? `Good morning, ${firstName}.` : "Good morning."}
+        eyebrow={eyebrow}
+        title={firstName ? `${greeting}, ${firstName}.` : `${greeting}.`}
         copy="Here’s what’s moving your career forward today."
         action={
           <Button onClick={() => go("jobs")}>
@@ -2145,21 +2239,19 @@ function Overview({
         }
       />
       <section className="stat-grid">
-        {[
-          [Gauge, "Profile strength", "82%", "Add recent projects", "mint"],
-          [Target, "Recommended", "12", "4 new this week", "indigo"],
-          [BookOpen, "Saved jobs", String(savedCount), "1 deadline soon", "blue"],
-          [BriefcaseBusiness, "Applications", "4", "2 moving forward", "amber"],
-        ].map(([Icon, label, value, sub, color]) => (
-          <article className="stat-card" key={String(label)}>
-            <div className={`stat-icon ${color}`}>
-              <Icon size={19} />
-            </div>
-            <span>{label as string}</span>
-            <strong>{value as string}</strong>
-            <small>{sub as string}</small>
-          </article>
-        ))}
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <article className="stat-card" key={stat.label}>
+              <div className={`stat-icon ${stat.color}`}>
+                <Icon size={19} />
+              </div>
+              <span>{stat.label}</span>
+              <strong>{stat.value}</strong>
+              <small>{stat.sub}</small>
+            </article>
+          );
+        })}
       </section>
       <section className="next-steps panel">
         <div className="panel-heading">
@@ -2167,34 +2259,27 @@ function Overview({
             <span>YOUR NEXT STEPS</span>
             <h2>Keep your momentum going</h2>
           </div>
-          <small>Based on your recent activity</small>
+          <small>Based on your profile and open listings</small>
         </div>
         <div>
-          {[
-            [
-              UserRound,
-              "Add a portfolio link",
-              "Strengthen your profile for design roles",
-              "profile",
-            ],
-            [Target, "Review your strongest match", "Mukuru · 94% profile alignment", "job"],
-            [FilePenLine, "Refresh your general CV", "Last updated 13 days ago", "cvs"],
-            [Clock3, "Prepare for your interview", "Mukuru · Interview stage", "applications"],
-          ].map(([Icon, title, copy, destination]) => (
-            <button
-              key={String(title)}
-              onClick={() => (destination === "job" ? openJob(1) : go(destination as Page))}
-            >
-              <span>
-                <Icon size={17} />
-              </span>
-              <div>
-                <b>{String(title)}</b>
-                <small>{String(copy)}</small>
-              </div>
-              <ArrowRight size={15} />
-            </button>
-          ))}
+          {nextSteps.length === 0 && (
+            <p>{dashboard ? "Nothing needs your attention right now." : "Loading your next steps…"}</p>
+          )}
+          {nextSteps.map((step) => {
+            const Icon = step.icon;
+            return (
+              <button key={step.title} onClick={() => go(step.destination)}>
+                <span>
+                  <Icon size={17} />
+                </span>
+                <div>
+                  <b>{step.title}</b>
+                  <small>{step.copy}</small>
+                </div>
+                <ArrowRight size={15} />
+              </button>
+            );
+          })}
         </div>
       </section>
       <section className="dashboard-grid">
@@ -2235,51 +2320,36 @@ function Overview({
           <div className="panel-heading">
             <div>
               <span>YOUR PROFILE</span>
-              <h2>Strong foundations</h2>
+              <h2>{profile?.completed ? "Profile complete" : "Strong foundations"}</h2>
             </div>
-            <div className="small-ring">82%</div>
+            <div className="small-ring">{profile ? `${profile.percent}%` : "—"}</div>
           </div>
-          <p>Two focused updates can make your recommendations and CVs even stronger.</p>
-          <button onClick={() => go("profile")}>
-            <span>
-              <Lightbulb size={17} />
-              <b>Add recent project outcomes</b>
-            </span>
-            <ArrowRight size={15} />
-          </button>
-          <button onClick={() => go("profile")}>
-            <span>
-              <Plus size={17} />
-              <b>Add a certification</b>
-            </span>
-            <ArrowRight size={15} />
-          </button>
+          <p>
+            {profile?.completed
+              ? "Your onboarding answers are saved and complete."
+              : "Answer the remaining questions to finish your profile."}
+          </p>
+          {missing.map((field) => (
+            <button key={field} onClick={() => go("onboarding")}>
+              <span>
+                <Plus size={17} />
+                <b>{ANSWER_PROMPTS[field] ?? field}</b>
+              </span>
+              <ArrowRight size={15} />
+            </button>
+          ))}
         </div>
         <div className="cv-panel panel">
           <div className="panel-heading">
             <div>
-              <span>RECENT CV</span>
-              <h2>Product Designer CV</h2>
-            </div>
-            <button onClick={() => go("cvs")}>
-              <MoreHorizontal size={18} />
-            </button>
-          </div>
-          <div className="mini-doc">
-            <div className="doc-lines">
-              <b>FARAI MOYO</b>
-              <span />
-              <span />
-              <i />
+              <span>YOUR CV</span>
+              <h2>No CV yet</h2>
             </div>
           </div>
+          <p>CVs you create will appear here.</p>
           <div>
-            <span className="status-dot">
-              <i /> Up to date
-            </span>
-            <p>Edited today at 09:24</p>
             <Button variant="secondary" onClick={() => go("editor")}>
-              <FilePenLine size={15} /> Open editor
+              <FilePenLine size={15} /> Create a CV
             </Button>
           </div>
         </div>
@@ -2287,20 +2357,10 @@ function Overview({
           <div className="panel-heading">
             <div>
               <span>APPLICATION PROGRESS</span>
-              <h2>4 active applications</h2>
+              <h2>No applications yet</h2>
             </div>
           </div>
-          <div className="pipeline">
-            <span>
-              <i style={{ height: "100%" }} />1<strong>Submitted</strong>
-            </span>
-            <span>
-              <i style={{ height: "70%" }} />2<strong>Review</strong>
-            </span>
-            <span>
-              <i style={{ height: "35%" }} />1<strong>Interview</strong>
-            </span>
-          </div>
+          <p>Applications you send will appear here.</p>
           <button onClick={() => go("applications")}>
             View applications <ArrowRight size={15} />
           </button>
@@ -5487,6 +5547,7 @@ export default function App() {
       if (user.role === "professional") {
         const saved = await apiRequest<{ data: Record<string, string | string[]> }>("/api/onboarding");
         setProfession(typeof saved.data.profession === "string" ? saved.data.profession : "");
+        void loadDashboard();
       }
       return user;
     } catch {
@@ -5519,6 +5580,10 @@ export default function App() {
       active = false;
     };
   }, []);
+  // Reload the dashboard figures each time the overview opens, so they match the latest answers and listings.
+  useEffect(() => {
+    if (page === "overview") void loadDashboard();
+  }, [page]);
   // Remember the current screen, so a refresh returns to it.
   useEffect(() => {
     if (checkingSession) return;
@@ -5526,6 +5591,15 @@ export default function App() {
   }, [checkingSession, page, selectedJobId, selectedProfessionalId]);
   // Listings come from the API. Applicants arrive with the applications step, so none are shown yet.
   const [jobList, setJobList] = useState<Job[]>([]);
+  // Dashboard figures for the signed-in professional, read from the database. Null until loaded.
+  const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
+  const loadDashboard = async () => {
+    try {
+      setDashboard(await apiRequest<DashboardSummary>("/api/dashboard"));
+    } catch {
+      setDashboard(null);
+    }
+  };
   const [employerJobs, setEmployerJobs] = useState<EmployerJob[]>([]);
   const [employerApplicants, setEmployerApplicants] = useState<EmployerApplicant[]>([]);
   const [savedJobs, setSavedJobs] = useState<number[]>(() => {
@@ -5685,6 +5759,7 @@ export default function App() {
           savedCount={savedJobs.length}
           firstName={account?.fullName.split(" ")[0] ?? ""}
           jobs={jobList}
+          dashboard={dashboard}
         />
       )}
       {page === "jobs" && (
