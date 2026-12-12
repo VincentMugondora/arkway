@@ -2348,7 +2348,7 @@ function Overview({
           </div>
           <p>CVs you create will appear here.</p>
           <div>
-            <Button variant="secondary" onClick={() => go("editor")}>
+            <Button variant="secondary" onClick={() => go("cvs")}>
               <FilePenLine size={15} /> Create a CV
             </Button>
           </div>
@@ -2707,7 +2707,7 @@ function JobDetail({
           </div>
         </div>
         <div className="detail-actions">
-          <Button onClick={() => go("editor")}>
+          <Button onClick={() => go("cvs")}>
             Tailor my CV <WandSparkles size={16} />
           </Button>
           {job.external && job.applyUrl ? (
@@ -2911,15 +2911,47 @@ type CvItem = {
   updated: string;
 };
 
+type CvExperienceEntry = { role: string; employer: string; start: string; end: string; description: string };
+type CvEducationEntry = { qualification: string; institution: string; year: string };
+
+/** What a CV says, as the editor edits it. Mirrors CvContent in server/src/cvs.ts. */
+type CvContentData = {
+  template: "Editorial clean" | "Modern minimal";
+  personal: { fullName: string; headline: string; location: string; email: string; website: string };
+  summary: string;
+  experience: CvExperienceEntry[];
+  education: CvEducationEntry[];
+  skills: string[];
+};
+
+/** A CV with its content, as GET /api/cvs/:id returns it. */
+type CvDetailItem = CvItem & { content: CvContentData };
+
+const CV_SECTIONS = ["Personal details", "Professional summary", "Work experience", "Education", "Skills"];
+const CV_LIMITS = { experience: 20, education: 10, skills: 40 };
+
+function emptyCvContent(): CvContentData {
+  return {
+    template: "Editorial clean",
+    personal: { fullName: "", headline: "", location: "", email: "", website: "" },
+    summary: "",
+    experience: [],
+    education: [],
+    skills: [],
+  };
+}
+
 function formatUpdated(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "Not set";
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-function Cvs({ go }: { go: (page: Page) => void }) {
+function Cvs({ openCv }: { openCv: (id: number) => void }) {
   const [cvItems, setCvItems] = useState<CvItem[] | null>(null);
   const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
 
   // Load the CV versions saved for this account.
   useEffect(() => {
@@ -2937,6 +2969,23 @@ function Cvs({ go }: { go: (page: Page) => void }) {
     };
   }, []);
 
+  // Saves a new, empty CV and opens it in the editor.
+  const createCv = async () => {
+    setCreating(true);
+    setCreateError("");
+    try {
+      const { cv } = await apiRequest<{ cv: CvDetailItem }>("/api/cvs", {
+        name: "Untitled CV",
+        target: "",
+        content: emptyCvContent(),
+      });
+      openCv(cv.id);
+    } catch (caught) {
+      setCreateError(errorMessage(caught));
+      setCreating(false);
+    }
+  };
+
   return (
     <main className="app-page">
       <PageHeader
@@ -2944,8 +2993,8 @@ function Cvs({ go }: { go: (page: Page) => void }) {
         title="Your story, ready for every role."
         copy="Create focused CV versions without changing your professional profile."
         action={
-          <Button onClick={() => go("editor")}>
-            <Plus size={16} /> Create CV
+          <Button onClick={createCv} disabled={creating}>
+            <Plus size={16} /> {creating ? "Creating…" : "Create CV"}
           </Button>
         }
       />
@@ -2956,6 +3005,7 @@ function Cvs({ go }: { go: (page: Page) => void }) {
           professional profile or another CV version.
         </span>
       </div>
+      {createError && <p className="form-error">{createError}</p>}
       {error && (
         <div className="empty-state">
           <h3>Your CVs could not be loaded</h3>
@@ -2967,7 +3017,7 @@ function Cvs({ go }: { go: (page: Page) => void }) {
         <div className="empty-state">
           <h3>No CVs yet</h3>
           <p>CVs you create will appear here.</p>
-          <Button onClick={() => go("editor")}>
+          <Button onClick={createCv} disabled={creating}>
             <Plus size={16} /> Create your first CV
           </Button>
         </div>
@@ -2997,19 +3047,19 @@ function Cvs({ go }: { go: (page: Page) => void }) {
                   {cv.target || "No target role"} · v{cv.version} · Updated {formatUpdated(cv.updated)}
                 </p>
                 <div>
-                  <Button variant="secondary" onClick={() => go("editor")}>
+                  <Button variant="secondary" onClick={() => openCv(cv.id)}>
                     <FilePenLine size={15} /> Edit
                   </Button>
                 </div>
               </div>
             </article>
           ))}
-          <button className="new-cv-card" onClick={() => go("editor")}>
+          <button className="new-cv-card" onClick={createCv} disabled={creating}>
             <span>
               <Plus size={22} />
             </span>
             <strong>Create a new CV</strong>
-            <small>Start from your profile or a clean template</small>
+            <small>Start with an empty CV and fill in your details</small>
           </button>
         </section>
       )}
@@ -3017,49 +3067,170 @@ function Cvs({ go }: { go: (page: Page) => void }) {
   );
 }
 
-function Editor({ go }: { go: (page: Page) => void }) {
-  const [summary, setSummary] = useState(
-    "Product designer with 5 years of experience creating clear, inclusive digital products across fintech and essential services.",
+type CvSaveState = "saved" | "unsaved" | "saving" | "error";
+
+/** A labelled input for the CV form. Limits match the server's checks. */
+function CvField({
+  label,
+  value,
+  onChange,
+  max,
+  multiline = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  max: number;
+  multiline?: boolean;
+}) {
+  const shared = "w-full rounded-md border border-[var(--line)] bg-white px-3 py-2 text-sm";
+  return (
+    <label className="grid gap-1 text-sm">
+      <span className="font-medium">{label}</span>
+      {multiline ? (
+        <textarea
+          className={`${shared} min-h-28`}
+          value={value}
+          maxLength={max}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <input
+          className={shared}
+          value={value}
+          maxLength={max}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </label>
   );
-  const [suggestion, setSuggestion] = useState(true);
-  const [saveStatus, setSaveStatus] = useState<"saved" | "saving">("saved");
-  const [aiOpen, setAiOpen] = useState(true);
-  const [aiTask, setAiTask] = useState("Improve writing");
+}
+
+function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null }) {
+  const [cv, setCv] = useState<CvDetailItem | null>(null);
+  const [name, setName] = useState("");
+  const [target, setTarget] = useState("");
+  const [draft, setDraft] = useState<CvContentData | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [saveState, setSaveState] = useState<CvSaveState>("saved");
+  const [saveError, setSaveError] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
-  const [template, setTemplate] = useState("Editorial clean");
-  const [sections, setSections] = useState([
-    "Personal details",
-    "Professional summary",
-    "Work experience",
-    "Education",
-    "Skills",
-  ]);
-  const [activeSection, setActiveSection] = useState(1);
+  const [activeSection, setActiveSection] = useState(0);
+  // Counts edits, so a save that finishes after newer edits does not mark them as saved.
+  const editsRef = useRef(0);
+
+  // Load the CV the person opened from the list.
   useEffect(() => {
-    if (saveStatus !== "saving") return;
-    const timer = window.setTimeout(() => setSaveStatus("saved"), 700);
+    if (cvId === null) return;
+    let active = true;
+    void (async () => {
+      try {
+        const { cv: loaded } = await apiRequest<{ cv: CvDetailItem }>(`/api/cvs/${cvId}`);
+        if (!active) return;
+        setCv(loaded);
+        setName(loaded.name);
+        setTarget(loaded.target);
+        setDraft(loaded.content);
+        setSaveState("saved");
+      } catch (caught) {
+        if (active) setLoadError(errorMessage(caught));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [cvId]);
+
+  // Saves the whole CV: its name, target role and content.
+  const saveNow = async () => {
+    if (cv === null || draft === null) return;
+    const version = editsRef.current;
+    setSaveState("saving");
+    setSaveError("");
+    try {
+      await apiRequest(`/api/cvs/${cv.id}`, { name, target, content: draft }, "PUT");
+      setSaveState(version === editsRef.current ? "saved" : "unsaved");
+    } catch (caught) {
+      setSaveState("error");
+      setSaveError(errorMessage(caught));
+    }
+  };
+
+  // Autosave: a short pause after the last change, then save.
+  useEffect(() => {
+    if (saveState !== "unsaved") return;
+    const timer = window.setTimeout(() => void saveNow(), 800);
     return () => window.clearTimeout(timer);
-  }, [saveStatus, summary]);
+  }, [saveState, name, target, draft]);
+
+  // Every change goes through here, so the editor knows it needs saving.
+  const edit = (change: (current: CvContentData) => CvContentData) => {
+    editsRef.current += 1;
+    setDraft((current) => (current ? change(current) : current));
+    setSaveState("unsaved");
+  };
+
+  if (cvId === null) {
+    return (
+      <main className="app-page">
+        <div className="empty-state">
+          <h3>Choose a CV to edit</h3>
+          <p>Open one from your CVs, or create a new one.</p>
+          <Button onClick={() => go("cvs")}>Go to my CVs</Button>
+        </div>
+      </main>
+    );
+  }
+  if (loadError) {
+    return (
+      <main className="app-page">
+        <div className="empty-state">
+          <h3>This CV could not be opened</h3>
+          <p>{loadError}</p>
+          <Button onClick={() => go("cvs")}>Back to my CVs</Button>
+        </div>
+      </main>
+    );
+  }
+  if (cv === null || draft === null) {
+    return (
+      <main className="app-page">
+        <p>Loading your CV…</p>
+      </main>
+    );
+  }
+
+  const personal = draft.personal;
+  const contactLine = [personal.location, personal.email, personal.website].filter(Boolean).join(" · ");
+  const statusText =
+    saveState === "saving"
+      ? "Saving changes…"
+      : saveState === "unsaved"
+        ? "Unsaved changes"
+        : saveState === "error"
+          ? `Not saved: ${saveError}`
+          : "All changes saved";
+
   return (
     <main className="editor-page">
       <header className="editor-top">
-        <button onClick={() => go("cvs")}>
+        <button onClick={() => go("cvs")} aria-label="Back to my CVs">
           <ArrowLeft size={18} />
         </button>
         <div>
-          <strong>Product Designer CV</strong>
+          <strong>{name || "Untitled CV"}</strong>
           <span>
-            <i /> {saveStatus === "saving" ? "Saving changes…" : "All changes saved locally"}
+            <i /> {statusText}
           </span>
         </div>
         <div>
           <button onClick={() => setPreviewMode(!previewMode)}>
             <Eye size={17} /> {previewMode ? "Exit preview" : "Preview"}
           </button>
-          <button onClick={() => setSaveStatus("saved")}>
+          <button onClick={saveNow} disabled={saveState === "saving" || saveState === "saved"}>
             <Check size={17} /> Save
           </button>
-          <button disabled title="Export service not connected">
+          <button disabled title="Export is not available yet">
             <Download size={17} /> Export
           </button>
         </div>
@@ -3068,196 +3239,328 @@ function Editor({ go }: { go: (page: Page) => void }) {
         <aside className="editor-structure">
           <div>
             <span>CV CONTENT</span>
-            <button
-              onClick={() => {
-                setSections((current) => [...current, "Custom section"]);
-                setActiveSection(sections.length);
-              }}
-            >
-              <Plus size={16} /> Add section
-            </button>
           </div>
-          {sections.map((s, i) => (
+          {CV_SECTIONS.map((section, i) => (
             <button
               className={i === activeSection ? "selected" : ""}
-              key={`${s}-${i}`}
+              key={section}
               onClick={() => setActiveSection(i)}
             >
               <span>{i + 1}</span>
-              {s}
-              <MoreHorizontal
-                size={15}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  const name = window.prompt("Rename section", s);
-                  if (name?.trim()) {
-                    setSections((current) =>
-                      current.map((section, index) => (index === i ? name.trim() : section)),
-                    );
-                  }
-                }}
-              />
+              {section}
             </button>
           ))}
           <div className="template-choice">
             <span>TEMPLATE</span>
             <button
               onClick={() =>
-                setTemplate(template === "Editorial clean" ? "Modern minimal" : "Editorial clean")
+                edit((current) => ({
+                  ...current,
+                  template: current.template === "Editorial clean" ? "Modern minimal" : "Editorial clean",
+                }))
               }
             >
-              {template} <ChevronDown size={14} />
+              {draft.template} <ChevronDown size={14} />
             </button>
           </div>
         </aside>
+
         <section className="paper-wrap">
-          <div className="paper-toolbar">
-            <button>–</button>
-            <span>90%</span>
-            <button>+</button>
-            <span className="autosave">
-              <Check size={14} /> Autosaved
-            </span>
-          </div>
           <article className="cv-paper">
             <header>
-              <h1>FARAI MOYO</h1>
-              <p>PRODUCT DESIGNER</p>
-              <span>Harare, Zimbabwe · farai@example.com · portfolio.example</span>
+              <h1>{(personal.fullName || "Your name").toUpperCase()}</h1>
+              {personal.headline && <p>{personal.headline.toUpperCase()}</p>}
+              {contactLine && <span>{contactLine}</span>}
             </header>
-            <section className="paper-section active">
-              <h2>PROFILE</h2>
-              <textarea
-                value={summary}
-                onChange={(e) => {
-                  setSummary(e.target.value);
-                  setSaveStatus("saving");
-                }}
-              />
-              <span className="editing-label">EDITING</span>
-            </section>
-            <section className="paper-section">
-              <h2>EXPERIENCE</h2>
-              <div className="paper-role">
-                <div>
-                  <h3>Senior Product Designer</h3>
-                  <b>Northstar Digital</b>
-                </div>
-                <span>2022 — PRESENT</span>
-                <p>
-                  Lead discovery and interface design for financial products used by customers
-                  across Southern Africa. Built a shared design system and improved team delivery
-                  consistency.
-                </p>
-              </div>
-              <div className="paper-role">
-                <div>
-                  <h3>UX Designer</h3>
-                  <b>Studio Form</b>
-                </div>
-                <span>2020 — 2022</span>
-                <p>
-                  Designed web and mobile experiences, facilitating research and collaborative
-                  product workshops.
-                </p>
-              </div>
-            </section>
-            <section className="paper-section columns">
-              <div>
-                <h2>EDUCATION</h2>
-                <h3>BSc Information Systems</h3>
-                <p>Midlands State University · 2019</p>
-              </div>
-              <div>
-                <h2>SKILLS</h2>
-                <p>Product design · UX research · Figma · Prototyping · Design systems</p>
-              </div>
-            </section>
+            {draft.summary && (
+              <section className="paper-section">
+                <h2>PROFILE</h2>
+                <p className="whitespace-pre-line">{draft.summary}</p>
+              </section>
+            )}
+            {draft.experience.length > 0 && (
+              <section className="paper-section">
+                <h2>EXPERIENCE</h2>
+                {draft.experience.map((item, i) => (
+                  <div className="paper-role" key={i}>
+                    <div>
+                      <h3>{item.role}</h3>
+                      <b>{item.employer}</b>
+                    </div>
+                    <span>{[item.start, item.end].filter(Boolean).join(" — ").toUpperCase()}</span>
+                    {item.description && <p className="whitespace-pre-line">{item.description}</p>}
+                  </div>
+                ))}
+              </section>
+            )}
+            {(draft.education.length > 0 || draft.skills.length > 0) && (
+              <section className="paper-section columns">
+                {draft.education.length > 0 && (
+                  <div>
+                    <h2>EDUCATION</h2>
+                    {draft.education.map((item, i) => (
+                      <div key={i}>
+                        <h3>{item.qualification}</h3>
+                        <p>{[item.institution, item.year].filter(Boolean).join(" · ")}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {draft.skills.length > 0 && (
+                  <div>
+                    <h2>SKILLS</h2>
+                    <p>{draft.skills.join(" · ")}</p>
+                  </div>
+                )}
+              </section>
+            )}
           </article>
         </section>
-        {aiOpen ? (
-          <aside className="ai-panel">
-            <div className="ai-head">
-              <span>
-                <WandSparkles size={18} /> Writing assistant
-              </span>
-              <button onClick={() => setAiOpen(false)} aria-label="Collapse assistant">
-                <X size={16} />
-              </button>
+
+        <aside className="ai-panel">
+          <div className="ai-head">
+            <span>{CV_SECTIONS[activeSection]}</span>
+          </div>
+
+          {activeSection === 0 && (
+            <div className="grid gap-3">
+              <CvField
+                label="Full name"
+                value={personal.fullName}
+                max={120}
+                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, fullName: value } }))}
+              />
+              <CvField
+                label="Headline"
+                value={personal.headline}
+                max={120}
+                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, headline: value } }))}
+              />
+              <CvField
+                label="Location"
+                value={personal.location}
+                max={120}
+                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, location: value } }))}
+              />
+              <CvField
+                label="Email"
+                value={personal.email}
+                max={120}
+                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, email: value } }))}
+              />
+              <CvField
+                label="Website or portfolio"
+                value={personal.website}
+                max={200}
+                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, website: value } }))}
+              />
+              <CvField
+                label="Target role for this CV"
+                value={target}
+                max={120}
+                onChange={(value) => {
+                  setTarget(value);
+                  editsRef.current += 1;
+                  setSaveState("unsaved");
+                }}
+              />
+              <CvField
+                label="CV name"
+                value={name}
+                max={120}
+                onChange={(value) => {
+                  setName(value);
+                  editsRef.current += 1;
+                  setSaveState("unsaved");
+                }}
+              />
             </div>
-            <div className="ai-context">
-              <span>WORKING ON</span>
-              <strong>Professional summary</strong>
-              <p>Recommendations use only information already in your profile.</p>
-            </div>
-            {suggestion ? (
-              <div className="suggestion-card">
-                <span>
-                  <Sparkles size={14} /> SUGGESTION
-                </span>
-                <h3>{aiTask}</h3>
-                <p>
-                  Product designer with 5 years of experience turning complex fintech and
-                  essential-service challenges into clear, inclusive digital products.
-                </p>
-                <div>
-                  <Button
-                    onClick={() => {
-                      setSummary(
-                        "Product designer with 5 years of experience turning complex fintech and essential-service challenges into clear, inclusive digital products.",
-                      );
-                      setSuggestion(false);
-                    }}
+          )}
+
+          {activeSection === 1 && (
+            <CvField
+              label="Professional summary"
+              value={draft.summary}
+              max={2000}
+              multiline
+              onChange={(value) => edit((c) => ({ ...c, summary: value }))}
+            />
+          )}
+
+          {activeSection === 2 && (
+            <div className="grid gap-4">
+              {draft.experience.map((item, i) => (
+                <div key={i} className="grid gap-3 rounded-md border border-[var(--line)] p-3">
+                  <CvField
+                    label="Role"
+                    value={item.role}
+                    max={120}
+                    onChange={(value) =>
+                      edit((c) => ({ ...c, experience: patchAt(c.experience, i, { role: value }) }))
+                    }
+                  />
+                  <CvField
+                    label="Employer"
+                    value={item.employer}
+                    max={120}
+                    onChange={(value) =>
+                      edit((c) => ({ ...c, experience: patchAt(c.experience, i, { employer: value }) }))
+                    }
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <CvField
+                      label="Start"
+                      value={item.start}
+                      max={20}
+                      onChange={(value) =>
+                        edit((c) => ({ ...c, experience: patchAt(c.experience, i, { start: value }) }))
+                      }
+                    />
+                    <CvField
+                      label="End"
+                      value={item.end}
+                      max={20}
+                      onChange={(value) =>
+                        edit((c) => ({ ...c, experience: patchAt(c.experience, i, { end: value }) }))
+                      }
+                    />
+                  </div>
+                  <CvField
+                    label="What you did"
+                    value={item.description}
+                    max={2000}
+                    multiline
+                    onChange={(value) =>
+                      edit((c) => ({ ...c, experience: patchAt(c.experience, i, { description: value }) }))
+                    }
+                  />
+                  <button
+                    className="justify-self-start text-sm underline"
+                    onClick={() => edit((c) => ({ ...c, experience: c.experience.filter((_, n) => n !== i) }))}
                   >
-                    Use suggestion
-                  </Button>
-                  <Button variant="quiet" onClick={() => setSuggestion(false)}>
-                    Dismiss
-                  </Button>
+                    Remove this role
+                  </button>
                 </div>
-              </div>
-            ) : (
-              <div className="suggestion-done">
-                <CheckCircle2 size={22} />
-                <strong>All reviewed</strong>
-                <p>You’re in control of every change.</p>
-              </div>
-            )}
-            <div className="ai-actions">
-              <span>QUICK ACTIONS</span>
-              {[
-                "Improve writing",
-                "Rewrite professionally",
-                "Highlight relevant skills",
-                "Tailor to a job",
-              ].map((a) => (
-                <button
-                  key={a}
-                  onClick={() => {
-                    setAiTask(a);
-                    setSuggestion(true);
-                  }}
-                >
-                  <MessageSquareText size={16} />
-                  {a}
-                  <ArrowRight size={14} />
-                </button>
               ))}
+              {draft.experience.length < CV_LIMITS.experience && (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    edit((c) => ({
+                      ...c,
+                      experience: [
+                        ...c.experience,
+                        { role: "", employer: "", start: "", end: "", description: "" },
+                      ],
+                    }))
+                  }
+                >
+                  <Plus size={15} /> Add a role
+                </Button>
+              )}
             </div>
-            <div className="ai-warning">
-              <ShieldCheck size={16} />
-              Arcway never invents experience or qualifications.
+          )}
+
+          {activeSection === 3 && (
+            <div className="grid gap-4">
+              {draft.education.map((item, i) => (
+                <div key={i} className="grid gap-3 rounded-md border border-[var(--line)] p-3">
+                  <CvField
+                    label="Qualification"
+                    value={item.qualification}
+                    max={120}
+                    onChange={(value) =>
+                      edit((c) => ({ ...c, education: patchEducation(c.education, i, { qualification: value }) }))
+                    }
+                  />
+                  <CvField
+                    label="Institution"
+                    value={item.institution}
+                    max={120}
+                    onChange={(value) =>
+                      edit((c) => ({ ...c, education: patchEducation(c.education, i, { institution: value }) }))
+                    }
+                  />
+                  <CvField
+                    label="Year"
+                    value={item.year}
+                    max={20}
+                    onChange={(value) =>
+                      edit((c) => ({ ...c, education: patchEducation(c.education, i, { year: value }) }))
+                    }
+                  />
+                  <button
+                    className="justify-self-start text-sm underline"
+                    onClick={() => edit((c) => ({ ...c, education: c.education.filter((_, n) => n !== i) }))}
+                  >
+                    Remove this qualification
+                  </button>
+                </div>
+              ))}
+              {draft.education.length < CV_LIMITS.education && (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    edit((c) => ({
+                      ...c,
+                      education: [...c.education, { qualification: "", institution: "", year: "" }],
+                    }))
+                  }
+                >
+                  <Plus size={15} /> Add a qualification
+                </Button>
+              )}
             </div>
-          </aside>
-        ) : (
-          <button className="ai-reopen" onClick={() => setAiOpen(true)}>
-            <WandSparkles size={18} />
-            Open assistant
-          </button>
-        )}
+          )}
+
+          {activeSection === 4 && (
+            <div className="grid gap-3">
+              {draft.skills.map((skill, i) => (
+                <div key={i} className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <CvField
+                      label={`Skill ${i + 1}`}
+                      value={skill}
+                      max={40}
+                      onChange={(value) =>
+                        edit((c) => ({ ...c, skills: c.skills.map((s, n) => (n === i ? value : s)) }))
+                      }
+                    />
+                  </div>
+                  <button
+                    className="pb-2 text-sm underline"
+                    onClick={() => edit((c) => ({ ...c, skills: c.skills.filter((_, n) => n !== i) }))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              {draft.skills.length < CV_LIMITS.skills && (
+                <Button variant="secondary" onClick={() => edit((c) => ({ ...c, skills: [...c.skills, ""] }))}>
+                  <Plus size={15} /> Add a skill
+                </Button>
+              )}
+            </div>
+          )}
+
+          <div className="ai-warning">
+            <ShieldCheck size={16} />
+            Only add what is true. Arcway does not write experience or qualifications for you.
+          </div>
+        </aside>
       </div>
     </main>
   );
+}
+
+/** Returns a copy of the list with one entry changed. */
+function patchAt(list: CvExperienceEntry[], index: number, patch: Partial<CvExperienceEntry>) {
+  return list.map((item, i) => (i === index ? { ...item, ...patch } : item));
+}
+
+/** Returns a copy of the list with one qualification changed. */
+function patchEducation(list: CvEducationEntry[], index: number, patch: Partial<CvEducationEntry>) {
+  return list.map((item, i) => (i === index ? { ...item, ...patch } : item));
 }
 
 function Applications() {
@@ -5383,7 +5686,7 @@ function EmployerSettings({ switchWorkspace }: { switchWorkspace: () => void }) 
 }
 
 /** The last screen the person was on, kept in this browser so a refresh returns them there. */
-type StoredView = { page: Page; jobId?: number; professionalId?: number };
+type StoredView = { page: Page; jobId?: number; professionalId?: number; cvId?: number };
 const VIEW_KEY = "arcway-view";
 
 const EMPLOYER_PAGES: Page[] = [
@@ -5461,6 +5764,7 @@ export default function App() {
   };
   const [selectedJobId, setSelectedJobId] = useState(1);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState(1);
+  const [selectedCvId, setSelectedCvId] = useState<number | null>(null);
   const [shortlisted, setShortlisted] = useState<number[]>([1, 2]);
   // On page load: check the saved session, then return to the screen the person was on.
   useEffect(() => {
@@ -5474,6 +5778,7 @@ export default function App() {
           setPage(pageToRestore(stored, user.role));
           if (stored?.jobId) setSelectedJobId(stored.jobId);
           if (stored?.professionalId) setSelectedProfessionalId(stored.professionalId);
+          if (stored?.cvId) setSelectedCvId(stored.cvId);
         } else {
           setPage("landing");
         }
@@ -5491,8 +5796,13 @@ export default function App() {
   // Remember the current screen, so a refresh returns to it.
   useEffect(() => {
     if (checkingSession) return;
-    writeStoredView({ page, jobId: selectedJobId, professionalId: selectedProfessionalId });
-  }, [checkingSession, page, selectedJobId, selectedProfessionalId]);
+    writeStoredView({
+      page,
+      jobId: selectedJobId,
+      professionalId: selectedProfessionalId,
+      cvId: selectedCvId ?? undefined,
+    });
+  }, [checkingSession, page, selectedJobId, selectedProfessionalId, selectedCvId]);
   // Listings come from the API. Applicants arrive with the applications step, so none are shown yet.
   const [jobList, setJobList] = useState<Job[]>([]);
   // Dashboard figures for the signed-in professional, read from the database. Null until loaded.
@@ -5557,6 +5867,10 @@ export default function App() {
     setSelectedProfessionalId(id);
     go("talent-profile");
   };
+  const openCv = (id: number) => {
+    setSelectedCvId(id);
+    go("editor");
+  };
   const toggleShortlist = (id: number) =>
     setShortlisted((current) =>
       current.includes(id) ? current.filter((personId) => personId !== id) : [...current, id],
@@ -5574,7 +5888,7 @@ export default function App() {
       />
     );
   if (page === "onboarding") return <Onboarding go={go} />;
-  if (page === "editor") return <Editor go={go} />;
+  if (page === "editor") return <Editor go={go} cvId={selectedCvId} />;
   if (EMPLOYER_PAGES.includes(page)) {
     return (
       <EmployerShell page={page} go={go} shortlistCount={shortlisted.length} account={account}>
@@ -5681,7 +5995,7 @@ export default function App() {
           jobs={jobList}
         />
       )}
-      {page === "cvs" && <Cvs go={go} />}
+      {page === "cvs" && <Cvs openCv={openCv} />}
       {page === "applications" && <Applications />}
       {page === "profile" && <Profile go={go} />}
       {page === "settings" && <SettingsPage />}

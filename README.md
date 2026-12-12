@@ -86,6 +86,9 @@ Environment variables:
 | POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
 | GET    | `/api/dashboard`                | Professional  | Profile completeness and open listing counts, read from the database |
 | GET    | `/api/cvs`                      | Professional  | The signed-in professional's CV versions, most recently updated first |
+| POST   | `/api/cvs`                      | Professional  | Create a CV with a name, target role and content (checked on the server) |
+| GET    | `/api/cvs/:id`                  | Professional  | One of the professional's CVs, with its content (404 for anyone else's) |
+| PUT    | `/api/cvs/:id`                  | Professional  | Save changes to a CV's name, target role or content |
 | GET    | `/api/employer/organisation`    | Employer      | The organisation saved at sign-up            |
 | GET    | `/api/jobs`                     | Public        | Active listings from employers and job sites, newest first. Imported listings have `external: true` and an `applyUrl` |
 | GET    | `/api/jobs/:id`                 | Public        | One active listing (imported listings use ids above 1000000000) |
@@ -198,7 +201,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - [Missing] Administration, moderation, reporting and blocking.
 - [Missing] Privacy enforcement: private contact details must never appear in search results.
 - [Missing] Employer verification review workflow.
-- [Missing] AI suggestions that the user must approve (the editor's suggestion card is static).
+- [Missing] AI writing suggestions that the user must approve. The CV editor saves what the person writes, but the writing assistant was removed until real suggestions exist.
 - [Partial] Responsive layouts: CSS exists; not tested on devices yet.
 - [Missing] Data protection review against Zimbabwean law before launch.
 
@@ -224,7 +227,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
-- **My CVs reads from the backend:** new `cvs` table (migration `005_cvs.sql`) and `GET /api/cvs` (`server/src/cvs.ts`), which returns only the signed-in professional's CVs. The CVs page loads that list and shows an empty state until a CV is saved. Its sample CVs, the fake upload that claimed a successful extraction, the preview with a made-up résumé, and the rename, duplicate and delete buttons (which changed only the page, not the database) were removed. The CV list can't be created from the app yet, because saving a CV from the editor isn't built. 3 new API tests in `server/test/cvs.test.ts`.
+- **CV writing saves to the database:** the CV editor loads the chosen CV and saves it through `PUT /api/cvs/:id`. It edits the CV name, target role, personal details, summary, work experience, education, skills and template, and autosaves about a second after the last change. The preview is drawn from what is saved. Migration `006_cv_content.sql` adds the `content` column, and `server/src/cvs.ts` checks every field's length and type on the server (for example at most 40 skills, 20 roles and 10 qualifications). The writing-assistant panel was removed: its suggestions were fixed sample text, not written from the CV. Export is still not available.
+- **My CVs reads from the backend:** new `cvs` table (migration `005_cvs.sql`) and `GET /api/cvs` (`server/src/cvs.ts`), which returns only the signed-in professional's CVs. The CVs page loads that list and shows an empty state until a CV is saved. Its sample CVs, the fake upload that claimed a successful extraction, the preview with a made-up résumé, and the rename, duplicate and delete buttons (which changed only the page, not the database) were removed. 9 API tests in `server/test/cvs.test.ts` (list, create, read, update, validation and ownership).
 - **My profile reads from the backend:** the profile page loads the signed-in professional's answers from `GET /api/onboarding` and the completion figures from `GET /api/dashboard`. It shows the real name, initials, profession, location, experience level, industry, education, career preferences and completion percentage. The "Edit profile" button now opens the onboarding screens, which save through the API. The sample summary, experience, skills, projects, certifications, languages and portfolio links were removed, and those sections say "Not added yet" until tables exist for them. The employer-visibility toggle is still not saved.
 - **Dashboard shows real data:** the overview no longer shows sample figures. A new `GET /api/dashboard` (`server/src/dashboard.ts`) returns the professional's profile completeness (filled answers out of 11, required answers still missing, and whether onboarding is complete) and the open and new-this-week listing counts from the `jobs` and `external_jobs` tables. The overview uses these for its stat cards, its next steps and its profile panel, and shows the real greeting, date and saved-job count. Match scores stay hidden until the matching step exists. There are no CV or application tables yet, so those panels show empty states, and the application count is a fixed 0 until those tables exist. 5 new API tests in `server/test/dashboard.test.ts`.
 - **Home page blue as the primary colour:** the app's blue accent (`--blue` in `src/index.css`) is now the home page's primary blue, `#3730a3`, which was previously a brighter `#2563eb`. Links, highlights and accents across the app use it, and so do the shadows and focus outlines that were hard-coded in the same blue. Primary buttons already used `#3730a3`. The home page's dark navy (`#172033`) remains the secondary colour for dark sections and dark buttons.
