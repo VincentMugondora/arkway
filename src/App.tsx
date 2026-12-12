@@ -3116,9 +3116,11 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
         copy="Create focused CV versions without changing your professional profile."
         action={
           <div className="header-buttons">
-            <Button variant="secondary" disabled title="Uploading a CV is not available yet">
-              <Upload size={16} /> Upload CV
-            </Button>
+            <span title="Uploading a CV is not available yet">
+              <Button variant="secondary" disabled>
+                <Upload size={16} /> Upload CV
+              </Button>
+            </span>
             <Button onClick={createCv} disabled={creating}>
               <Plus size={16} /> {creating ? "Creating…" : "Create CV"}
             </Button>

@@ -26,6 +26,8 @@ export interface CvSummary {
   status: string;
   version: number;
   updated: string;
+  /** The name of the uploaded file this CV came from, or null if it was written in Arcway. */
+  fileName: string | null;
 }
 
 /** A CV with its content, as the editor loads it. */
@@ -132,6 +134,7 @@ interface CvRow {
   version: number;
   updated_at: Date;
   content: CvContent;
+  file_name: string | null;
 }
 
 function toDetail(row: CvRow): CvDetail {
@@ -143,11 +146,13 @@ function toDetail(row: CvRow): CvDetail {
     status: row.status,
     version: row.version,
     updated: row.updated_at.toISOString(),
+    fileName: row.file_name ?? null,
     content: row.content,
   };
 }
 
-const CV_COLUMNS = "id, name, target, kind, status, version, updated_at, content";
+const CV_COLUMNS =
+  "id, name, target, kind, status, version, updated_at, content, (SELECT file_name FROM cv_files WHERE cv_id = cvs.id) AS file_name";
 
 /** GET /api/cvs: the signed-in professional's CVs, most recently updated first. */
 export function cvListHandler(pool: Pool) {
