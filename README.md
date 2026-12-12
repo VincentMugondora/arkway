@@ -63,7 +63,7 @@ Environment variables:
 
 - Registration asks for a name, email, password (at least 8 characters) and account type (professional or employer). It signs the user in and sends a verification email.
 - Sign-in checks the password and the account type. Failed attempts are rate-limited per IP and email: 10 failures in 15 minutes.
-- Sessions are random tokens stored as SHA-256 hashes in the database. They are sent in an `httpOnly`, `SameSite=Lax` cookie that lasts 30 days.
+- Sessions are random tokens stored as SHA-256 hashes in the database. They are sent in an `httpOnly`, `SameSite=Lax` cookie that lasts 7 days (`SESSION_TTL_DAYS` in `server/src/session.ts`).
 - Passwords are stored with bcrypt (cost 12).
 - Verification links expire after 24 hours. Password reset links expire after 1 hour and can be used once. A successful reset signs out every session for that account.
 - Workspace routes are protected by role: a professional cannot open employer routes, and the reverse.
@@ -233,6 +233,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Sign-in opens at sign-in, and lasts 7 days:** the header's Sign in button opens the sign-in form instead of the sign-up choice (the other buttons still open sign-up). Sessions last 7 days, down from 30, for both the cookie and the server record. Sessions already issued keep their old expiry until the person signs in again.
 - **Database certificate file is read by the app:** `DATABASE_CA_FILE` names the CA certificate for `DATABASE_SSL=true`, so the migration and API no longer depend on `NODE_EXTRA_CA_CERTS` being set in the same shell. Certificate checks stay on.
 - **Uploaded CVs are kept and shown:** the onboarding upload and the My CVs "Upload CV" button now send the PDF or DOCX to the server (`POST /api/cvs/uploads`). Each upload becomes one of the professional's CVs, named after the file, and appears on My CVs with a "Download original" link (`GET /api/cvs/:id/file`). Migration `008_cv_files.sql` stores the file. Files are checked for type (PDF or DOCX, by their contents) and size (5 MB). Onboarding no longer shows a fake "Information extracted" result: it says the file is saved, and that reading it isn't available yet. Files chosen before this change were never sent, so they have to be uploaded again. 6 new API tests in `server/test/cvs.test.ts`.
 - **My CVs page matches the reference design:** the page always shows the grid. With no CVs yet, the dashed "Create a new CV" card appears on its own, instead of a text empty state. The header has an Upload CV button next to Create CV. The card copy now reads "Start from a clean template". (Upload was later enabled; see the CV upload entry.)
