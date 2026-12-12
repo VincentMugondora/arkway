@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
+    "start": "tsx --env-file-if-exists=.env server/src/index.ts",
     "build": "vite build",
     "preview": "vite preview",
     "format": "oxfmt",
