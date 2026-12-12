@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,13 +7,19 @@ import { Pool, type PoolClient } from "pg";
 const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../migrations");
 
 /**
- * Creates the connection pool. Set `DATABASE_SSL=true` for hosted databases such as Supabase.
- * Certificates are always verified; if verification fails, supply the provider's CA certificate
- * rather than turning verification off.
+ * The TLS settings for the database connection. `DATABASE_SSL=true` turns TLS on for hosted databases
+ * such as Supabase. Certificates are always verified. If the provider's chain is not trusted by
+ * default, point `DATABASE_CA_FILE` at the provider's CA certificate rather than turning verification off.
  */
+export function databaseSsl(): { rejectUnauthorized: true; ca?: string } | undefined {
+  if (process.env.DATABASE_SSL !== "true") return undefined;
+  const caFile = process.env.DATABASE_CA_FILE;
+  return caFile ? { rejectUnauthorized: true, ca: readFileSync(caFile, "utf8") } : { rejectUnauthorized: true };
+}
+
+/** Creates the connection pool, using the TLS settings from `databaseSsl`. */
 export function createPool(connectionString: string): Pool {
-  const ssl = process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined;
-  return new Pool({ connectionString, ssl });
+  return new Pool({ connectionString, ssl: databaseSsl() });
 }
 
 /** Runs `fn` inside a transaction. Commits on success, rolls back on any error. */

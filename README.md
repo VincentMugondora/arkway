@@ -39,6 +39,7 @@ Environment variables:
 | -------------- | ----------------------- | ----------------------------------------------------------------------- |
 | `DATABASE_URL` | none (required)         | PostgreSQL connection string                                            |
 | `DATABASE_SSL` | off                     | Set to `true` for hosted databases such as Supabase (certificates are verified) |
+| `DATABASE_CA_FILE` | none                | Path to the provider's CA certificate, used with `DATABASE_SSL=true` when the default trust store does not accept the chain |
 | `API_PORT`     | `4000`                  | Port for the API server                                                 |
 | `APP_ORIGIN`   | `http://localhost:8443` | Front-end address used in links inside emails                           |
 | `PORT`         | `8443`                  | Port for the Vite dev server                                            |
@@ -232,6 +233,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Database certificate file is read by the app:** `DATABASE_CA_FILE` names the CA certificate for `DATABASE_SSL=true`, so the migration and API no longer depend on `NODE_EXTRA_CA_CERTS` being set in the same shell. Certificate checks stay on.
 - **Uploaded CVs are kept and shown:** the onboarding upload and the My CVs "Upload CV" button now send the PDF or DOCX to the server (`POST /api/cvs/uploads`). Each upload becomes one of the professional's CVs, named after the file, and appears on My CVs with a "Download original" link (`GET /api/cvs/:id/file`). Migration `008_cv_files.sql` stores the file. Files are checked for type (PDF or DOCX, by their contents) and size (5 MB). Onboarding no longer shows a fake "Information extracted" result: it says the file is saved, and that reading it isn't available yet. Files chosen before this change were never sent, so they have to be uploaded again. 6 new API tests in `server/test/cvs.test.ts`.
 - **My CVs page matches the reference design:** the page always shows the grid. With no CVs yet, the dashed "Create a new CV" card appears on its own, instead of a text empty state. The header has an Upload CV button next to Create CV. The card copy now reads "Start from a clean template". (Upload was later enabled; see the CV upload entry.)
 - **Dashboard matches the reference design:** the overview's CV panel now shows the latest CV as a document preview, with its status and last update, as in the reference (`code.zip`). The application panel shows a three-stage pipeline (Submitted, Review, Interview) from real counts; `GET /api/dashboard` returns those counts in `applications.pipeline`. Layout, classes and stylesheet already matched the reference; the colours and fonts are unchanged, because the home page colour was set as the site primary.
