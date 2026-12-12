@@ -1691,9 +1691,9 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
                 <Upload size={24} />
                 <strong>
                   {uploadState === "processing"
-                    ? "Reading your document…"
+                    ? "Uploading your CV…"
                     : uploadState === "success"
-                      ? "Information extracted"
+                      ? "CV saved to your CVs"
                       : "Choose a CV to upload"}
                 </strong>
                 <small>PDF or DOCX · Maximum 5 MB</small>
@@ -1704,28 +1704,30 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
                 )}
                 {uploadState === "success" && (
                   <span className="upload-review">
-                    Review extracted information before it is added to your profile.
+                    Your original file is kept with your CVs. Reading its contents is not available yet.
                   </span>
                 )}
                 <input
                   type="file"
-                  accept=".pdf,.doc,.docx"
+                  accept=".pdf,.docx"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (!file) return;
-                    if (file.size > 5 * 1024 * 1024) {
-                      setUploadState("error");
-                      return;
-                    }
+                    setUploadMessage("");
                     setUploadState("processing");
-                    window.setTimeout(() => setUploadState("success"), 900);
+                    uploadCvFile(file)
+                      .then(() => setUploadState("success"))
+                      .catch((caught) => {
+                        setUploadMessage(errorMessage(caught));
+                        setUploadState("error");
+                      });
                   }}
                 />
               </label>
             )}
             {uploadState === "error" && (
               <div className="onboard-state error">
-                <X size={18} /> Please choose a PDF or DOCX smaller than 5 MB.
+                <X size={18} /> {uploadMessage || "Please choose a PDF or DOCX smaller than 5 MB."}
               </div>
             )}
             {profileMethod === "manual" && (
@@ -1817,7 +1819,9 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
               [
                 "Professional information",
                 profileMethod === "upload"
-                  ? "CV upload selected. Reading CVs is coming with the profile step."
+                  ? uploadState === "success"
+                    ? "CV uploaded and saved to your CVs."
+                    : "CV upload selected. Choose a file to save it to your CVs."
                   : "Build manually from your profile",
               ],
               ["Preferences", list("workPreferences").join(" · ") || "Not set"],
@@ -3031,6 +3035,8 @@ type CvItem = {
   status: string;
   version: number;
   updated: string;
+  /** The uploaded file this CV came from, or null if it was written in Arcway. */
+  fileName: string | null;
 };
 
 type CvExperienceEntry = { role: string; employer: string; start: string; end: string; description: string };
@@ -3063,6 +3069,29 @@ function emptyCvContent(): CvContentData {
   };
 }
 
+/** Sends a PDF or DOCX to the server, which keeps it as one of the professional's CVs. */
+async function uploadCvFile(file: File): Promise<void> {
+  if (file.size > 5 * 1024 * 1024) throw new Error("Choose a PDF or DOCX smaller than 5 MB.");
+  const lowerName = file.name.toLowerCase();
+  const type =
+    file.type ||
+    (lowerName.endsWith(".pdf")
+      ? "application/pdf"
+      : lowerName.endsWith(".docx")
+        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        : "");
+  const response = await fetch("/api/cvs/uploads", {
+    method: "POST",
+    headers: { "content-type": type, "x-file-name": encodeURIComponent(file.name) },
+    body: file,
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? "The file could not be uploaded.");
+  }
+}
+
 function formatUpdated(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "Not set";
@@ -3075,21 +3104,38 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
-  // Load the CV versions saved for this account.
+  const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  // Loads the CV versions saved for this account.
+  const loadCvs = async () => {
+    try {
+      const { cvs } = await apiRequest<{ cvs: CvItem[] }>("/api/cvs");
+      setCvItems(cvs);
+      setError("");
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  };
+
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const { cvs } = await apiRequest<{ cvs: CvItem[] }>("/api/cvs");
-        if (active) setCvItems(cvs);
-      } catch (caught) {
-        if (active) setError(errorMessage(caught));
-      }
-    })();
-    return () => {
-      active = false;
-    };
+    void loadCvs();
   }, []);
+
+  // Keeps the chosen file as a CV, then shows it in the list.
+  const uploadFile = async (file: File) => {
+    setUploading(true);
+    setCreateError("");
+    try {
+      await uploadCvFile(file);
+      await loadCvs();
+    } catch (caught) {
+      setCreateError(errorMessage(caught));
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  };
 
   // Saves a new, empty CV and opens it in the editor.
   const createCv = async () => {
@@ -3116,11 +3162,19 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
         copy="Create focused CV versions without changing your professional profile."
         action={
           <div className="header-buttons">
-            <span title="Uploading a CV is not available yet">
-              <Button variant="secondary" disabled>
-                <Upload size={16} /> Upload CV
-              </Button>
-            </span>
+            <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={uploading}>
+              <Upload size={16} /> {uploading ? "Uploading…" : "Upload CV"}
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".pdf,.docx"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void uploadFile(file);
+              }}
+            />
             <Button onClick={createCv} disabled={creating}>
               <Plus size={16} /> {creating ? "Creating…" : "Create CV"}
             </Button>
@@ -3170,6 +3224,11 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
                   <Button variant="secondary" onClick={() => openCv(cv.id)}>
                     <FilePenLine size={15} /> Edit
                   </Button>
+                  {cv.fileName && (
+                    <a className="button button-secondary" href={`/api/cvs/${cv.id}/file`}>
+                      Download original
+                    </a>
+                  )}
                 </div>
               </div>
             </article>
