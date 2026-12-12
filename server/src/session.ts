@@ -3,7 +3,8 @@ import type { Pool } from "pg";
 import { hashToken, newToken } from "./security.js";
 
 export const SESSION_COOKIE = "arcway_session";
-export const SESSION_TTL_DAYS = 30;
+/** How long a sign-in lasts. The cookie and the server-side session both use this. */
+export const SESSION_TTL_DAYS = 7;
 
 export type Role = "professional" | "employer";
 

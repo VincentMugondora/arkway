@@ -460,7 +460,7 @@ const faqItems = [
   ],
 ];
 
-function Landing({ go }: { go: (page: Page) => void }) {
+function Landing({ go, goSignIn }: { go: (page: Page) => void; goSignIn: () => void }) {
   return (
     <div className="flex min-h-[1024px] w-full flex-col overflow-x-hidden bg-light-surface font-body text-light-on-surface antialiased selection:bg-light-primary-container selection:text-light-primary">
       <div className="relative overflow-hidden bg-light-surface">
@@ -495,7 +495,7 @@ function Landing({ go }: { go: (page: Page) => void }) {
             <button
               type="button"
               className="font-body text-body-sm font-medium text-light-on-surface transition-colors duration-state-change ease-state-change hover:text-light-primary"
-              onClick={() => go("auth")}
+              onClick={goSignIn}
             >
               Sign in
             </button>
@@ -938,10 +938,13 @@ function readAuthLinkToken(): { verify: string | null; reset: string | null } {
   return { verify: params.get("verify"), reset: params.get("reset") };
 }
 
-function initialAuthView(link: { verify: string | null; reset: string | null }): AuthView {
+function initialAuthView(
+  link: { verify: string | null; reset: string | null },
+  start: "role" | "login",
+): AuthView {
   if (link.reset) return "reset";
   if (link.verify) return "link-verify";
-  return "role";
+  return start;
 }
 
 /** Reads the organisation fields from the employer sign-up form. */
@@ -965,12 +968,15 @@ function hasAuthLink(): boolean {
 function Auth({
   go,
   setAccountRole,
+  startView,
 }: {
   go: (page: Page) => void;
   setAccountRole: (role: "professional" | "employer") => void;
+  /** "login" opens the sign-in form; "role" opens the account-type choice for sign-up. */
+  startView: "role" | "login";
 }) {
   const [linkToken] = useState(readAuthLinkToken);
-  const [view, setView] = useState<AuthView>(() => initialAuthView(linkToken));
+  const [view, setView] = useState<AuthView>(() => initialAuthView(linkToken, startView));
   const [role, setRole] = useState<"professional" | "employer">("professional");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -6057,8 +6063,16 @@ export default function App() {
   useEffect(() => {
     void loadJobs();
   }, []);
+  // Opening the auth screen from elsewhere starts at the sign-up choice; the header's Sign in starts at sign-in.
+  const [authStart, setAuthStart] = useState<"role" | "login">("role");
   const go = (next: Page) => {
+    if (next === "auth") setAuthStart("role");
     setPage(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const goSignIn = () => {
+    setAuthStart("login");
+    setPage("auth");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const openJob = (id: number) => {
@@ -6082,11 +6096,12 @@ export default function App() {
       current.includes(id) ? current.filter((personId) => personId !== id) : [...current, id],
     );
   if (checkingSession) return <SessionLoading />;
-  if (page === "landing") return <Landing go={go} />;
+  if (page === "landing") return <Landing go={go} goSignIn={goSignIn} />;
   if (page === "auth")
     return (
       <Auth
         go={go}
+        startView={authStart}
         setAccountRole={(role) => {
           setAccountRole(role);
           void loadAccount();
