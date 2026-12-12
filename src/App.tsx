@@ -3111,8 +3111,10 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
-  const [uploading, setUploading] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadState, setUploadState] = useState<"idle" | "processing" | "success">("idle");
+  const [preview, setPreview] = useState<CvDetailItem | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   // Loads the CV versions saved for this account.
   const loadCvs = async () => {
@@ -3131,16 +3133,69 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
 
   // Keeps the chosen file as a CV, then shows it in the list.
   const uploadFile = async (file: File) => {
-    setUploading(true);
+    setUploadState("processing");
     setCreateError("");
     try {
       await uploadCvFile(file);
       await loadCvs();
+      setUploadState("success");
+    } catch (caught) {
+      setCreateError(errorMessage(caught));
+      setUploadState("idle");
+    }
+  };
+
+  const closeUpload = () => {
+    setUploadOpen(false);
+    setUploadState("idle");
+  };
+
+  // Fetches a CV with its content, for the preview and for copying.
+  const loadCv = async (id: number) => {
+    const { cv } = await apiRequest<{ cv: CvDetailItem }>(`/api/cvs/${id}`);
+    return cv;
+  };
+
+  const openPreview = async (id: number) => {
+    setCreateError("");
+    try {
+      setPreview(await loadCv(id));
+    } catch (caught) {
+      setCreateError(errorMessage(caught));
+    }
+  };
+
+  // Saves a new CV with the same name, target and content, marked as a copy.
+  const duplicateCv = async (id: number) => {
+    setBusyId(id);
+    setCreateError("");
+    try {
+      const original = await loadCv(id);
+      await apiRequest("/api/cvs", {
+        name: `${original.name} copy`.slice(0, 120),
+        target: original.target,
+        content: original.content,
+      });
+      await loadCvs();
     } catch (caught) {
       setCreateError(errorMessage(caught));
     } finally {
-      setUploading(false);
-      if (fileInput.current) fileInput.current.value = "";
+      setBusyId(null);
+    }
+  };
+
+  const renameCv = async (cv: CvItem) => {
+    const name = window.prompt("Rename CV", cv.name)?.trim();
+    if (!name || name === cv.name) return;
+    setBusyId(cv.id);
+    setCreateError("");
+    try {
+      await apiRequest(`/api/cvs/${cv.id}`, { name: name.slice(0, 120) }, "PUT");
+      await loadCvs();
+    } catch (caught) {
+      setCreateError(errorMessage(caught));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -3169,19 +3224,9 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
         copy="Create focused CV versions without changing your professional profile."
         action={
           <div className="header-buttons">
-            <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={uploading}>
-              <Upload size={16} /> {uploading ? "Uploading…" : "Upload CV"}
+            <Button variant="secondary" onClick={() => setUploadOpen(true)}>
+              <Upload size={16} /> Upload CV
             </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".pdf,.docx"
-              hidden
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void uploadFile(file);
-              }}
-            />
             <Button onClick={createCv} disabled={creating}>
               <Plus size={16} /> {creating ? "Creating…" : "Create CV"}
             </Button>
@@ -3207,7 +3252,7 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
         <section className="cv-grid">
           {cvItems.map((cv, i) => (
             <article className="cv-card" key={cv.id}>
-              <div className={`cv-preview style-${i % 3}`}>
+              <button className={`cv-preview style-${i % 3}`} onClick={() => void openPreview(cv.id)}>
                 <div>
                   <b>{cv.name.toUpperCase()}</b>
                   <small>{cv.target.toUpperCase()}</small>
@@ -3217,7 +3262,7 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
                   <i />
                   <i />
                 </div>
-              </div>
+              </button>
               <div className="cv-card-copy">
                 <div className="cv-card-badges">
                   <span>{cv.kind}</span>
@@ -3231,11 +3276,27 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
                   <Button variant="secondary" onClick={() => openCv(cv.id)}>
                     <FilePenLine size={15} /> Edit
                   </Button>
+                  <button title="Preview" onClick={() => void openPreview(cv.id)}>
+                    <Eye size={17} />
+                  </button>
+                  <button
+                    title="Duplicate"
+                    disabled={busyId === cv.id}
+                    onClick={() => void duplicateCv(cv.id)}
+                  >
+                    <Plus size={17} />
+                  </button>
+                  <button title="Rename" disabled={busyId === cv.id} onClick={() => void renameCv(cv)}>
+                    <FilePenLine size={17} />
+                  </button>
                   {cv.fileName && (
-                    <a className="button button-secondary" href={`/api/cvs/${cv.id}/file`}>
-                      Download original
+                    <a title="Download original" href={`/api/cvs/${cv.id}/file`}>
+                      <Download size={17} />
                     </a>
                   )}
+                  <button title="Delete (coming soon)" disabled>
+                    <X size={17} />
+                  </button>
                 </div>
               </div>
             </article>
@@ -3245,9 +3306,66 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
               <Plus size={22} />
             </span>
             <strong>Create a new CV</strong>
-            <small>Start from a clean template</small>
+            <small>Start from your profile or a clean template</small>
           </button>
         </section>
+      )}
+      {uploadOpen && (
+        <div className="modal-backdrop">
+          <section className="application-modal" role="dialog" aria-modal="true">
+            <button className="modal-close" onClick={closeUpload} aria-label="Close">
+              <X size={18} />
+            </button>
+            <span className="auth-kicker">UPLOAD A CV</span>
+            <h2>{uploadState === "success" ? "CV saved to your CVs." : "Import an existing CV."}</h2>
+            <p>
+              Arcway keeps your PDF or DOCX with your CVs. Turning its content into editable sections
+              is coming soon.
+            </p>
+            {createError && <p className="form-error">{createError}</p>}
+            {uploadState === "success" ? (
+              <>
+                <div className="onboard-state success">
+                  <CheckCircle2 size={18} /> Your file is saved. You can download it from its CV card.
+                </div>
+                <Button onClick={closeUpload}>Back to my CVs</Button>
+              </>
+            ) : (
+              <label className={`upload-zone ${uploadState}`}>
+                <Upload size={24} />
+                <strong>{uploadState === "processing" ? "Uploading your CV…" : "Select a file"}</strong>
+                <small>PDF or DOCX · Maximum 5 MB</small>
+                {uploadState === "processing" && (
+                  <span className="upload-progress">
+                    <i />
+                  </span>
+                )}
+                <input
+                  type="file"
+                  accept=".pdf,.docx"
+                  disabled={uploadState === "processing"}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void uploadFile(file);
+                  }}
+                />
+              </label>
+            )}
+          </section>
+        </div>
+      )}
+      {preview !== null && (
+        <div className="modal-backdrop">
+          <section className="cv-preview-modal" role="dialog" aria-modal="true">
+            <button className="modal-close" onClick={() => setPreview(null)} aria-label="Close">
+              <X size={18} />
+            </button>
+            <div className="cv-paper">
+              <CvPaperBody content={preview.content} />
+            </div>
+          </section>
+        </div>
       )}
     </main>
   );
