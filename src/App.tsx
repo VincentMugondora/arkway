@@ -2900,55 +2900,43 @@ function JobDetail({
   );
 }
 
+/** One CV version, as GET /api/cvs returns it (see server/src/cvs.ts). */
+type CvItem = {
+  id: number;
+  name: string;
+  target: string;
+  kind: string;
+  status: string;
+  version: number;
+  updated: string;
+};
+
+function formatUpdated(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Not set";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 function Cvs({ go }: { go: (page: Page) => void }) {
-  const [cvItems, setCvItems] = useState([
-    {
-      id: 1,
-      name: "Product Designer CV",
-      target: "Product Designer",
-      updated: "Today, 09:24",
-      version: "v4",
-      status: "Primary",
-      kind: "Original",
-    },
-    {
-      id: 2,
-      name: "Mukuru · Senior Product Designer",
-      target: "Senior Product Designer",
-      updated: "12 Jun",
-      version: "v2",
-      status: "Ready",
-      kind: "Tailored",
-    },
-    {
-      id: 3,
-      name: "General Professional CV",
-      target: "Multiple roles",
-      updated: "3 Jun",
-      version: "v1",
-      status: "Needs review",
-      kind: "General",
-    },
-  ]);
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [uploadState, setUploadState] = useState<"idle" | "processing" | "success">("idle");
-  const [preview, setPreview] = useState<number | null>(null);
-  const duplicateCv = (id: number) => {
-    const original = cvItems.find((item) => item.id === id);
-    if (!original) return;
-    setCvItems((current) => [
-      ...current,
-      {
-        ...original,
-        id: Math.max(...current.map((item) => item.id)) + 1,
-        name: `${original.name} copy`,
-        version: "v1",
-        kind: "Duplicate",
-        status: "Draft",
-        updated: "Just now",
-      },
-    ]);
-  };
+  const [cvItems, setCvItems] = useState<CvItem[] | null>(null);
+  const [error, setError] = useState("");
+
+  // Load the CV versions saved for this account.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const { cvs } = await apiRequest<{ cvs: CvItem[] }>("/api/cvs");
+        if (active) setCvItems(cvs);
+      } catch (caught) {
+        if (active) setError(errorMessage(caught));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <main className="app-page">
       <PageHeader
@@ -2956,14 +2944,9 @@ function Cvs({ go }: { go: (page: Page) => void }) {
         title="Your story, ready for every role."
         copy="Create focused CV versions without changing your professional profile."
         action={
-          <div className="header-buttons">
-            <Button variant="secondary" onClick={() => setUploadOpen(true)}>
-              <Upload size={16} /> Upload CV
-            </Button>
-            <Button onClick={() => go("editor")}>
-              <Plus size={16} /> Create CV
-            </Button>
-          </div>
+          <Button onClick={() => go("editor")}>
+            <Plus size={16} /> Create CV
+          </Button>
         }
       />
       <div className="notice">
@@ -2973,151 +2956,62 @@ function Cvs({ go }: { go: (page: Page) => void }) {
           professional profile or another CV version.
         </span>
       </div>
-      <section className="cv-grid">
-        {cvItems.map((cv, i) => (
-          <article className="cv-card" key={cv.id}>
-            <button className={`cv-preview style-${i % 3}`} onClick={() => setPreview(cv.id)}>
-              <div>
-                <b>FARAI MOYO</b>
-                <small>{cv.target.toUpperCase()}</small>
-                <span />
-                <span />
-                <span />
-                <i />
-                <i />
-              </div>
-            </button>
-            <div className="cv-card-copy">
-              <div className="cv-card-badges">
-                <span>{cv.kind}</span>
-                <span>{cv.status}</span>
-              </div>
-              <h3>{cv.name}</h3>
-              <p>
-                {cv.target} · {cv.version} · Updated {cv.updated}
-              </p>
-              <div>
-                <Button variant="secondary" onClick={() => go("editor")}>
-                  <FilePenLine size={15} /> Edit
-                </Button>
-                <button title="Preview" onClick={() => setPreview(cv.id)}>
-                  <Eye size={17} />
-                </button>
-                <button title="Duplicate" onClick={() => duplicateCv(cv.id)}>
-                  <Plus size={17} />
-                </button>
-                <button
-                  title="Rename"
-                  onClick={() => {
-                    const name = window.prompt("Rename CV", cv.name);
-                    if (name?.trim()) {
-                      setCvItems((current) =>
-                        current.map((item) =>
-                          item.id === cv.id ? { ...item, name: name.trim() } : item,
-                        ),
-                      );
-                    }
-                  }}
-                >
-                  <FilePenLine size={17} />
-                </button>
-                <button
-                  title="Delete"
-                  onClick={() => {
-                    if (window.confirm(`Delete “${cv.name}”? This cannot be undone.`)) {
-                      setCvItems((current) => current.filter((item) => item.id !== cv.id));
-                    }
-                  }}
-                >
-                  <X size={17} />
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
-        <button className="new-cv-card" onClick={() => go("editor")}>
-          <span>
-            <Plus size={22} />
-          </span>
-          <strong>Create a new CV</strong>
-          <small>Start from your profile or a clean template</small>
-        </button>
-      </section>
-      {uploadOpen && (
-        <div className="modal-backdrop">
-          <section className="application-modal" role="dialog" aria-modal="true">
-            <button className="modal-close" onClick={() => setUploadOpen(false)}>
-              <X size={18} />
-            </button>
-            <span className="auth-kicker">UPLOAD A CV</span>
-            <h2>
-              {uploadState === "success"
-                ? "Information ready to review."
-                : "Import an existing CV."}
-            </h2>
-            <p>
-              Arcway converts PDF or DOCX content into editable sections. Original formatting may
-              not be preserved.
-            </p>
-            {uploadState === "success" ? (
-              <>
-                <div className="onboard-state success">
-                  <CheckCircle2 size={18} /> Work experience, education and 12 skills extracted.
-                </div>
-                <Button
-                  onClick={() => {
-                    setUploadOpen(false);
-                    go("editor");
-                  }}
-                >
-                  Review extracted information
-                </Button>
-              </>
-            ) : (
-              <label className={`upload-zone ${uploadState}`}>
-                <Upload size={24} />
-                <strong>
-                  {uploadState === "processing" ? "Processing document…" : "Select a file"}
-                </strong>
-                <small>PDF or DOCX · Maximum 5 MB</small>
-                {uploadState === "processing" && (
-                  <span className="upload-progress">
-                    <i />
-                  </span>
-                )}
-                <input
-                  type="file"
-                  accept=".pdf,.doc,.docx"
-                  onChange={(event) => {
-                    if (!event.target.files?.[0]) return;
-                    setUploadState("processing");
-                    window.setTimeout(() => setUploadState("success"), 900);
-                  }}
-                />
-              </label>
-            )}
-          </section>
+      {error && (
+        <div className="empty-state">
+          <h3>Your CVs could not be loaded</h3>
+          <p>{error}</p>
         </div>
       )}
-      {preview !== null && (
-        <div className="modal-backdrop">
-          <section className="cv-preview-modal" role="dialog" aria-modal="true">
-            <button className="modal-close" onClick={() => setPreview(null)}>
-              <X size={18} />
-            </button>
-            <div className="cv-paper">
-              <header>
-                <h1>FARAI MOYO</h1>
-                <p>PRODUCT DESIGNER</p>
-                <span>Harare, Zimbabwe · farai@example.com</span>
-              </header>
-              <section className="paper-section">
-                <h2>PROFILE</h2>
-                <p>Product designer creating clear, inclusive digital products.</p>
-              </section>
-            </div>
-          </section>
+      {!error && cvItems === null && <p>Loading your CVs…</p>}
+      {cvItems !== null && cvItems.length === 0 && (
+        <div className="empty-state">
+          <h3>No CVs yet</h3>
+          <p>CVs you create will appear here.</p>
+          <Button onClick={() => go("editor")}>
+            <Plus size={16} /> Create your first CV
+          </Button>
         </div>
+      )}
+      {cvItems !== null && cvItems.length > 0 && (
+        <section className="cv-grid">
+          {cvItems.map((cv, i) => (
+            <article className="cv-card" key={cv.id}>
+              <div className={`cv-preview style-${i % 3}`}>
+                <div>
+                  <b>{cv.name.toUpperCase()}</b>
+                  <small>{cv.target.toUpperCase()}</small>
+                  <span />
+                  <span />
+                  <span />
+                  <i />
+                  <i />
+                </div>
+              </div>
+              <div className="cv-card-copy">
+                <div className="cv-card-badges">
+                  <span>{cv.kind}</span>
+                  <span>{cv.status}</span>
+                </div>
+                <h3>{cv.name}</h3>
+                <p>
+                  {cv.target || "No target role"} · v{cv.version} · Updated {formatUpdated(cv.updated)}
+                </p>
+                <div>
+                  <Button variant="secondary" onClick={() => go("editor")}>
+                    <FilePenLine size={15} /> Edit
+                  </Button>
+                </div>
+              </div>
+            </article>
+          ))}
+          <button className="new-cv-card" onClick={() => go("editor")}>
+            <span>
+              <Plus size={22} />
+            </span>
+            <strong>Create a new CV</strong>
+            <small>Start from your profile or a clean template</small>
+          </button>
+        </section>
       )}
     </main>
   );

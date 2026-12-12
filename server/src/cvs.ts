@@ -1,0 +1,245 @@
+import type { Request, Response } from "express";
+import type { Pool } from "pg";
+import type { CurrentUser } from "./session.js";
+
+export const CV_TEMPLATES = ["Editorial clean", "Modern minimal"] as const;
+const MAX_EXPERIENCE = 20;
+const MAX_EDUCATION = 10;
+const MAX_SKILLS = 40;
+
+/** What a CV says. Every field may be empty while the CV is a draft. */
+export interface CvContent {
+  template: (typeof CV_TEMPLATES)[number];
+  personal: { fullName: string; headline: string; location: string; email: string; website: string };
+  summary: string;
+  experience: { role: string; employer: string; start: string; end: string; description: string }[];
+  education: { qualification: string; institution: string; year: string }[];
+  skills: string[];
+}
+
+/** The CV list the CVs page shows. */
+export interface CvSummary {
+  id: number;
+  name: string;
+  target: string;
+  kind: string;
+  status: string;
+  version: number;
+  updated: string;
+}
+
+/** A CV with its content, as the editor loads it. */
+export interface CvDetail extends CvSummary {
+  content: CvContent;
+}
+
+export function emptyCvContent(): CvContent {
+  return {
+    template: "Editorial clean",
+    personal: { fullName: "", headline: "", location: "", email: "", website: "" },
+    summary: "",
+    experience: [],
+    education: [],
+    skills: [],
+  };
+}
+
+/** Reads a text value that may be empty, within a length limit. Returns null if the value is not valid. */
+function text(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length <= max ? trimmed : null;
+}
+
+/** Checks the CV content sent by the editor. Returns the cleaned content, or null if anything is invalid. */
+export function parseCvContent(input: unknown): CvContent | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const raw = input as Record<string, unknown>;
+
+  const template = CV_TEMPLATES.find((item) => item === raw.template);
+  if (!template) return null;
+
+  const personalRaw = raw.personal as Record<string, unknown> | undefined;
+  if (!personalRaw || typeof personalRaw !== "object") return null;
+  const personal = {
+    fullName: text(personalRaw.fullName, 120),
+    headline: text(personalRaw.headline, 120),
+    location: text(personalRaw.location, 120),
+    email: text(personalRaw.email, 120),
+    website: text(personalRaw.website, 200),
+  };
+  if (Object.values(personal).some((value) => value === null)) return null;
+
+  const summary = text(raw.summary, 2000);
+  if (summary === null) return null;
+
+  if (!Array.isArray(raw.experience) || raw.experience.length > MAX_EXPERIENCE) return null;
+  const experience = [];
+  for (const item of raw.experience as Record<string, unknown>[]) {
+    const role = text(item?.role, 120);
+    const employer = text(item?.employer, 120);
+    const start = text(item?.start, 20);
+    const end = text(item?.end, 20);
+    const description = text(item?.description, 2000);
+    if ([role, employer, start, end, description].some((value) => value === null)) return null;
+    experience.push({ role: role!, employer: employer!, start: start!, end: end!, description: description! });
+  }
+
+  if (!Array.isArray(raw.education) || raw.education.length > MAX_EDUCATION) return null;
+  const education = [];
+  for (const item of raw.education as Record<string, unknown>[]) {
+    const qualification = text(item?.qualification, 120);
+    const institution = text(item?.institution, 120);
+    const year = text(item?.year, 20);
+    if ([qualification, institution, year].some((value) => value === null)) return null;
+    education.push({ qualification: qualification!, institution: institution!, year: year! });
+  }
+
+  if (!Array.isArray(raw.skills) || raw.skills.length > MAX_SKILLS) return null;
+  const skills: string[] = [];
+  for (const item of raw.skills) {
+    const skill = text(item, 40);
+    if (skill === null) return null;
+    if (skill) skills.push(skill);
+  }
+
+  return {
+    template,
+    personal: personal as CvContent["personal"],
+    summary: summary!,
+    experience,
+    education,
+    skills,
+  };
+}
+
+/** Checks the CV name and target role. The name is required; the target role may be empty. */
+function parseCvHeader(input: Record<string, unknown>, requireName: boolean) {
+  const name = input.name === undefined && !requireName ? undefined : text(input.name, 120);
+  const target = input.target === undefined ? undefined : text(input.target, 120);
+  if (requireName && !name) return null;
+  if (name === null || target === null) return null;
+  return { name, target };
+}
+
+interface CvRow {
+  id: string;
+  name: string;
+  target: string;
+  kind: string;
+  status: string;
+  version: number;
+  updated_at: Date;
+  content: CvContent;
+}
+
+function toDetail(row: CvRow): CvDetail {
+  return {
+    id: Number(row.id),
+    name: row.name,
+    target: row.target,
+    kind: row.kind,
+    status: row.status,
+    version: row.version,
+    updated: row.updated_at.toISOString(),
+    content: row.content,
+  };
+}
+
+const CV_COLUMNS = "id, name, target, kind, status, version, updated_at, content";
+
+/** GET /api/cvs: the signed-in professional's CVs, most recently updated first. */
+export function cvListHandler(pool: Pool) {
+  return async (_req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const { rows } = await pool.query<CvRow>(
+      `SELECT ${CV_COLUMNS} FROM cvs WHERE user_id = $1 ORDER BY updated_at DESC`,
+      [user.id],
+    );
+    const cvs: CvSummary[] = rows.map((row) => {
+      const { content: _content, ...summary } = toDetail(row);
+      return summary;
+    });
+    res.json({ cvs });
+  };
+}
+
+/** POST /api/cvs: save a new CV for the signed-in professional. */
+export function createCvHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const header = parseCvHeader(req.body ?? {}, true);
+    const content = parseCvContent(req.body?.content ?? emptyCvContent());
+    if (!header || !content) {
+      res.status(400).json({ error: "Check the CV details and try again." });
+      return;
+    }
+    const { rows } = await pool.query<CvRow>(
+      `INSERT INTO cvs (user_id, name, target, content)
+       VALUES ($1, $2, $3, $4::jsonb)
+       RETURNING ${CV_COLUMNS}`,
+      [user.id, header.name, header.target ?? "", JSON.stringify(content)],
+    );
+    res.status(201).json({ cv: toDetail(rows[0]) });
+  };
+}
+
+/** GET /api/cvs/:id: one of the signed-in professional's CVs, with its content. */
+export function getCvHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    const { rows } = await pool.query<CvRow>(
+      `SELECT ${CV_COLUMNS} FROM cvs WHERE id = $1 AND user_id = $2`,
+      [id, user.id],
+    );
+    if (!rows[0]) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    res.json({ cv: toDetail(rows[0]) });
+  };
+}
+
+/** PUT /api/cvs/:id: save changes to one of the signed-in professional's CVs. */
+export function updateCvHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    const header = parseCvHeader(req.body ?? {}, false);
+    const content = req.body?.content === undefined ? undefined : parseCvContent(req.body.content);
+    if (!header || content === null) {
+      res.status(400).json({ error: "Check the CV details and try again." });
+      return;
+    }
+    const { rows } = await pool.query<CvRow>(
+      `UPDATE cvs
+          SET name = COALESCE($3, name),
+              target = COALESCE($4, target),
+              content = COALESCE($5::jsonb, content),
+              updated_at = now()
+        WHERE id = $1 AND user_id = $2
+        RETURNING ${CV_COLUMNS}`,
+      [
+        id,
+        user.id,
+        header.name ?? null,
+        header.target ?? null,
+        content === undefined ? null : JSON.stringify(content),
+      ],
+    );
+    if (!rows[0]) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    res.json({ cv: toDetail(rows[0]) });
+  };
+}

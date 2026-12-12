@@ -4,6 +4,7 @@ import { createAuthRouter } from "./auth-routes.js";
 import { organisationHandler } from "./organisation.js";
 import { onboardingHandlers } from "./onboarding.js";
 import { dashboardHandler } from "./dashboard.js";
+import { cvListHandler } from "./cvs.js";
 import { requireAuth, requireRole } from "./session.js";
 import {
   createJobHandler,
@@ -39,6 +40,9 @@ export function createApp(deps: AppDeps) {
 
   // Professional dashboard figures, read from the database.
   app.get("/api/dashboard", ...professionalOnly, dashboardHandler(deps.pool));
+
+  // The professional's CV versions.
+  app.get("/api/cvs", ...professionalOnly, cvListHandler(deps.pool));
 
   // Employer organisation, created at sign-up.
   const employerOnly = [requireAuth(deps.pool), requireRole("employer")];
