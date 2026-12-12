@@ -87,6 +87,8 @@ Environment variables:
 | GET    | `/api/dashboard`                | Professional  | Profile completeness, open listing counts, the professional's application counts and CV count (with the latest CV), read from the database |
 | GET    | `/api/cvs`                      | Professional  | The signed-in professional's CV versions, most recently updated first |
 | POST   | `/api/cvs`                      | Professional  | Create a CV with a name, target role and content (checked on the server) |
+| POST   | `/api/cvs/uploads`              | Professional  | Keep an uploaded PDF or DOCX (raw file body, up to 5 MB, name in `X-File-Name`) as a new CV |
+| GET    | `/api/cvs/:id/file`             | Professional  | Download the original uploaded file of one of the professional's CVs |
 | GET    | `/api/cvs/:id`                  | Professional  | One of the professional's CVs, with its content (404 for anyone else's) |
 | PUT    | `/api/cvs/:id`                  | Professional  | Save changes to a CV's name, target role or content |
 | GET    | `/api/applications`             | Professional  | The professional's applications, most recent first |
@@ -109,7 +111,7 @@ Employer registration (`POST /api/auth/register` with `role: "employer"`) requir
 - Each Continue saves that step's answers. "Save and continue later" saves and leaves; the next sign-in resumes at the saved step.
 - Answers are checked on the server against a fixed list of fields and options. Unknown fields or values are rejected.
 - Completion requires a profession, a location and an experience level. The server records the completion time, and sign-in reports `onboardingCompleted`. Professionals who have not finished go to onboarding when they sign in.
-- CV upload is recorded as a choice only. Reading the CV is part of the profile step (step 3).
+- An uploaded CV is kept as the original file, as one of the professional's CVs. Reading its contents is not built yet.
 
 ## Project structure
 
@@ -166,7 +168,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - [Built] Registration, sign-in, sign-out, email verification and password reset (step 1, backed by the API and PostgreSQL).
 - [Built] Role selection and onboarding (5-step professional flow). Answers are saved on the server and resume at sign-in. CV upload is not read yet.
 - [Partial] My profile: the name, email, role, location, profession, experience, education, career preferences and completion come from the database. Edit them through the onboarding screens (`Edit answers`). Summary, work experience, skills, projects, certifications, languages and portfolio links are shown as "Not added yet" because they are not stored yet.
-- [Partial] CV upload: accepts PDF, DOC and DOCX, but the file is not read or parsed.
+- [Partial] CV upload: accepts PDF and DOCX (up to 5 MB), checks the file's contents, and keeps it with the professional's CVs for download. The file is not read or parsed, so its details are not added to the CV.
 - [Partial] CV creation and editing: sections, rename, duplicate and delete; edits are not saved between visits.
 - [Partial] CV preview and export: preview exists; export is disabled ("Export service not connected").
 - [Partial] Profile privacy settings: the visibility toggle saves nothing.
@@ -230,7 +232,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
-- **My CVs page matches the reference design:** the page always shows the grid. With no CVs yet, the dashed "Create a new CV" card appears on its own, instead of a text empty state. The header has an Upload CV button next to Create CV. Upload is shown but disabled, because reading uploaded files isn't built yet. The card copy now reads "Start from a clean template".
+- **Uploaded CVs are kept and shown:** the onboarding upload and the My CVs "Upload CV" button now send the PDF or DOCX to the server (`POST /api/cvs/uploads`). Each upload becomes one of the professional's CVs, named after the file, and appears on My CVs with a "Download original" link (`GET /api/cvs/:id/file`). Migration `008_cv_files.sql` stores the file. Files are checked for type (PDF or DOCX, by their contents) and size (5 MB). Onboarding no longer shows a fake "Information extracted" result: it says the file is saved, and that reading it isn't available yet. Files chosen before this change were never sent, so they have to be uploaded again. 6 new API tests in `server/test/cvs.test.ts`.
+- **My CVs page matches the reference design:** the page always shows the grid. With no CVs yet, the dashed "Create a new CV" card appears on its own, instead of a text empty state. The header has an Upload CV button next to Create CV. The card copy now reads "Start from a clean template". (Upload was later enabled; see the CV upload entry.)
 - **Dashboard matches the reference design:** the overview's CV panel now shows the latest CV as a document preview, with its status and last update, as in the reference (`code.zip`). The application panel shows a three-stage pipeline (Submitted, Review, Interview) from real counts; `GET /api/dashboard` returns those counts in `applications.pipeline`. Layout, classes and stylesheet already matched the reference; the colours and fonts are unchanged, because the home page colour was set as the site primary.
 - **Dashboard applications are real:** `GET /api/dashboard` now returns the professional's application total and how many were sent in the last 7 days. The Applications figure and the application panel on the overview show those counts (the panel says "No applications yet" only when there are none). 1 new test in `server/test/dashboard.test.ts`, and the existing dashboard checks now include the new field.
 - **Dashboard CV card is real:** `GET /api/dashboard` also returns the CV count and the most recently updated CV. The overview's CV card shows that CV's name and when it was last updated, with "Open my CVs"; it shows "No CV yet" only when there are none. 1 more dashboard test.

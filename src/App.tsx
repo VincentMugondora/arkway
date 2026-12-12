@@ -1501,6 +1501,7 @@ function Onboarding({ go }: { go: (page: Page) => void }) {
   const [uploadState, setUploadState] = useState<"idle" | "processing" | "success" | "error">(
     "idle",
   );
+  const [uploadMessage, setUploadMessage] = useState("");
   const steps = [
     ["Account details", "Secure the account you’ll use to manage your career."],
     ["Professional background", "Help Arcway understand your current professional context."],

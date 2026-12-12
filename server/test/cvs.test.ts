@@ -238,7 +238,7 @@ describe("CV create, read and update", () => {
 async function upload(cookie: string | undefined, type: string, bytes: Buffer, fileName: string) {
   const headers: Record<string, string> = { "content-type": type, "x-file-name": encodeURIComponent(fileName) };
   if (cookie) headers.cookie = cookie;
-  const response = await fetch(`${base}/api/cvs/uploads`, { method: "POST", headers, body: bytes });
+  const response = await fetch(`${base}/api/cvs/uploads`, { method: "POST", headers, body: new Uint8Array(bytes) });
   const text = await response.text();
   return { status: response.status, body: text ? safeJson(text) : null };
 }
