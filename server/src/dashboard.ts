@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import type { Pool } from "pg";
-import { missingRequiredFields, ONBOARDING_FIELDS, type OnboardingData } from "./onboarding.js";
+import { COMPLETION_FIELDS, missingRequiredFields, type OnboardingData } from "./onboarding.js";
 import type { CurrentUser } from "./session.js";
 
 /** The figures the professional dashboard shows. Each one is read from the database. */
@@ -36,7 +36,7 @@ function isFilled(value: string | string[] | undefined): boolean {
 }
 
 export function summariseProfile(data: OnboardingData, completed: boolean) {
-  const keys = Object.keys(ONBOARDING_FIELDS);
+  const keys = COMPLETION_FIELDS;
   const filled = keys.filter((key) => isFilled(data[key])).length;
   return {
     completed,

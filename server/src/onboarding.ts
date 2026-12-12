@@ -34,6 +34,14 @@ export const ONBOARDING_FIELDS: Record<string, FieldSpec> = {
   skills: { kind: "text", max: 500 },
 };
 
+/** Answers the profile page edits. They do not count toward onboarding or profile completion. */
+export const PROFILE_ONLY_FIELDS: readonly string[] = ["summary", "skills"];
+
+/** The answers that make up onboarding and profile completion. */
+export const COMPLETION_FIELDS = Object.keys(ONBOARDING_FIELDS).filter(
+  (key) => !PROFILE_ONLY_FIELDS.includes(key),
+);
+
 /** Fields that must be filled in before onboarding can be finished. */
 export const REQUIRED_FIELDS = ["profession", "location", "experienceLevel"] as const;
 
