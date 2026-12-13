@@ -2655,6 +2655,111 @@ textarea:focus-visible {
   background: #fbfbff;
   outline: 0;
 }
+
+/* Modern minimal CV template */
+.cv-paper.template-modern {
+  border-top: 6px solid var(--indigo);
+  padding: 54px 60px;
+}
+.cv-paper.template-modern header {
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 20px;
+}
+.cv-paper.template-modern header h1 {
+  font-size: 26px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.cv-paper.template-modern header p {
+  margin: 4px 0 10px;
+  color: var(--slate);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.cv-paper.template-modern .paper-section h2 {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: var(--indigo);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+}
+.cv-paper.template-modern .paper-role {
+  border-top: 0;
+  padding: 10px 0 10px 14px;
+  border-left: 2px solid #e2e8f0;
+  margin-bottom: 8px;
+}
+
+/* Clean, ATS-friendly PDF export via browser print */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: white !important;
+  }
+  .editor-page {
+    background: white !important;
+  }
+  .editor-top,
+  .editor-structure,
+  .ai-panel,
+  .ai-reopen,
+  .paper-toolbar,
+  .paper-wrap > .notice,
+  .editing-label {
+    display: none !important;
+  }
+  .editor-layout {
+    display: block !important;
+    min-height: auto !important;
+  }
+  .paper-wrap {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .cv-paper {
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    zoom: 1 !important;
+  }
+  .cv-paper.template-modern {
+    border-top: 4px solid var(--indigo) !important;
+    padding-top: 16px !important;
+  }
+  .cv-paper header h1 {
+    font-size: 22pt !important;
+  }
+  .cv-paper header p,
+  .paper-section h2 {
+    font-size: 9pt !important;
+  }
+  .cv-paper header span,
+  .paper-body-copy,
+  .paper-role p,
+  .paper-section.columns p {
+    font-size: 9.5pt !important;
+    line-height: 1.55 !important;
+  }
+  .paper-role h3,
+  .paper-section.columns h3 {
+    font-size: 10.5pt !important;
+  }
+  .paper-role b,
+  .paper-role > span {
+    font-size: 9pt !important;
+  }
+  .paper-role {
+    break-inside: avoid;
+  }
+}
 .ai-panel {
   padding: 0 16px 25px;
   border-left: 1px solid var(--line);
