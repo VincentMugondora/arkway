@@ -3378,8 +3378,8 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
             <span className="auth-kicker">UPLOAD A CV</span>
             <h2>{uploadState === "success" ? "CV saved to your CVs." : "Import an existing CV."}</h2>
             <p>
-              Arcway keeps your PDF or DOCX with your CVs. Turning its content into editable sections
-              is coming soon.
+              Arcway reads your PDF or DOCX into editable sections so you can review and improve your
+              original CV.
             </p>
             {createError && <p className="form-error">{createError}</p>}
             {uploadState === "success" ? (
@@ -3435,6 +3435,7 @@ type CvSaveState = "saved" | "unsaved" | "saving" | "error";
 type CvAiSuggestion = {
   task: string;
   section: string;
+  roleIndex?: number;
   headline: string;
   rationale: string;
   suggestedText: string;
@@ -3464,6 +3465,9 @@ function Editor({
   const [previewMode, setPreviewMode] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
   const [activeSection, setActiveSection] = useState(1);
+  const [activeRoleIndex, setActiveRoleIndex] = useState(0);
+  const [extracting, setExtracting] = useState(false);
+  const [extractError, setExtractError] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
   const [aiSuggestion, setAiSuggestion] = useState<CvAiSuggestion | null>(null);
@@ -3516,18 +3520,44 @@ function Editor({
     };
   }, [cvId, account?.fullName, account?.email]);
 
+  // Reset the active suggestion when switching sections so every section starts fresh.
+  useEffect(() => {
+    setAiSuggestion(null);
+    setAiDismissed(false);
+    setAiError("");
+  }, [activeSection]);
+
+  const extractOriginal = async () => {
+    if (!cv) return;
+    setExtracting(true);
+    setExtractError("");
+    try {
+      const { cv: updated } = await apiRequest<{ cv: CvDetailItem }>(`/api/cvs/${cv.id}/extract`, {});
+      setCv(updated);
+      setTarget(updated.target || target);
+      setDraft(updated.content);
+      setSaveState("saved");
+    } catch (caught) {
+      setExtractError(errorMessage(caught));
+    } finally {
+      setExtracting(false);
+    }
+  };
+
   const requestSuggestion = async (task: string) => {
     if (!draft) return;
     setAiLoading(true);
     setAiError("");
     setAiDismissed(false);
     try {
+      const safeRoleIndex =
+        draft.experience.length > 0 ? Math.min(activeRoleIndex, draft.experience.length - 1) : 0;
       const payload: Record<string, unknown> = {
         task,
         section: CV_SECTIONS[activeSection],
         target,
         content: draft,
-        roleIndex: 0,
+        roleIndex: safeRoleIndex,
       };
       if (selectedJobId && selectedJobId !== "custom") {
         payload.jobId = Number(selectedJobId);
@@ -3550,11 +3580,41 @@ function Editor({
       edit((c) => ({ ...c, personal: { ...c.personal, headline: aiSuggestion.suggestedText.slice(0, 120) } }));
     } else if (sec === "Professional summary") {
       edit((c) => ({ ...c, summary: aiSuggestion.suggestedText.slice(0, 2000) }));
-    } else if (sec === "Work experience" && draft.experience.length > 0) {
-      edit((c) => ({
-        ...c,
-        experience: patchAt(c.experience, 0, { description: aiSuggestion.suggestedText.slice(0, 2000) }),
-      }));
+    } else if (sec === "Work experience") {
+      const idx = aiSuggestion.roleIndex ?? 0;
+      if (draft.experience.length > 0) {
+        const safeIdx = Math.min(idx, draft.experience.length - 1);
+        edit((c) => ({
+          ...c,
+          experience: patchAt(c.experience, safeIdx, { description: aiSuggestion.suggestedText.slice(0, 2000) }),
+        }));
+      } else {
+        edit((c) => ({
+          ...c,
+          experience: [
+            {
+              role: target || c.personal.headline || "Experience",
+              employer: "",
+              start: "",
+              end: "",
+              description: aiSuggestion.suggestedText.slice(0, 2000),
+            },
+          ],
+        }));
+      }
+    } else if (sec === "Education") {
+      const qual = aiSuggestion.suggestedText.slice(0, 120);
+      if (draft.education.length > 0) {
+        edit((c) => ({
+          ...c,
+          education: patchEducation(c.education, 0, { qualification: qual }),
+        }));
+      } else {
+        edit((c) => ({
+          ...c,
+          education: [{ qualification: qual, institution: "", year: "" }],
+        }));
+      }
     } else if (sec === "Skills") {
       const nextSkills =
         aiSuggestion.suggestedSkills.length > 0
@@ -3702,11 +3762,20 @@ function Editor({
             <div className="notice">
               <FileText size={18} />
               <span>
-                <b>This CV came from an uploaded file.</b> The editor cannot read uploaded files yet, so
-                the sections below start empty. Fill them in, or open the original:{" "}
+                <b>This CV came from an uploaded file ({cv.fileName}).</b>{" "}
+                <button
+                  type="button"
+                  className="underline font-semibold"
+                  disabled={extracting}
+                  onClick={() => void extractOriginal()}
+                >
+                  {extracting ? "Reading original file…" : "Load original content into editor"}
+                </button>{" "}
+                ·{" "}
                 <a href={`/api/cvs/${cv.id}/file?view=1`} target="_blank" rel="noopener noreferrer">
                   View original <ExternalLink size={13} />
                 </a>
+                {extractError && <span className="block text-red-700 mt-1">{extractError}</span>}
               </span>
             </div>
           )}
@@ -4080,6 +4149,22 @@ function Editor({
               <p>Recommendations use only information already in your profile and CV.</p>
             </div>
             <div className="ai-job-picker">
+              {activeSection === 2 && draft.experience.length > 1 && (
+                <label>
+                  <span>ROLE TO IMPROVE</span>
+                  <select
+                    value={String(Math.min(activeRoleIndex, draft.experience.length - 1))}
+                    onChange={(event) => setActiveRoleIndex(Number(event.target.value))}
+                  >
+                    {draft.experience.map((item, i) => (
+                      <option key={i} value={String(i)}>
+                        {item.role || `Role ${i + 1}`}
+                        {item.employer ? ` · ${item.employer}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 <span>MATCH TO A JOB (OPTIONAL)</span>
                 <select
@@ -4126,15 +4211,7 @@ function Editor({
                 <p>{aiSuggestion.suggestedText}</p>
                 {aiSuggestion.rationale && <small className="ai-rationale">{aiSuggestion.rationale}</small>}
                 <div>
-                  <Button
-                    onClick={applySuggestion}
-                    disabled={
-                      aiSuggestion.section === "Education" ||
-                      (aiSuggestion.section === "Work experience" && draft.experience.length === 0)
-                    }
-                  >
-                    Use suggestion
-                  </Button>
+                  <Button onClick={applySuggestion}>Use suggestion</Button>
                   <Button
                     variant="quiet"
                     onClick={() => {

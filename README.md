@@ -92,6 +92,7 @@ Environment variables:
 | POST   | `/api/cvs/suggest`              | Professional  | Generate a grounded Gemini AI writing suggestion for a CV section (optionally tailored to a job) |
 | POST   | `/api/cvs/uploads`              | Professional  | Keep an uploaded PDF or DOCX (raw file body, up to 5 MB, name in `X-File-Name`) as a new CV |
 | GET    | `/api/cvs/:id/file`             | Professional  | Download the original uploaded file of one of the professional's CVs |
+| POST   | `/api/cvs/:id/extract`          | Professional  | Extract the original PDF or DOCX content of an uploaded CV into its editable sections |
 | GET    | `/api/cvs/:id`                  | Professional  | One of the professional's CVs, with its content (404 for anyone else's) |
 | PUT    | `/api/cvs/:id`                  | Professional  | Save changes to a CV's name, target role or content |
 | GET    | `/api/applications`             | Professional  | The professional's applications, most recent first |
@@ -235,6 +236,9 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Uploaded CV content extraction & AI improvements for every section:**
+  - **Read original PDF/DOCX CVs:** uploading a PDF or DOCX via `POST /api/cvs/uploads` now extracts the original CV's structured content (`personal`, `summary`, `experience`, `education`, `skills`) using Gemini's native PDF reader and built-in Node ZIP/XML parsing for DOCX (zero extra packages). Added `POST /api/cvs/:id/extract` and a **"Load original content into editor"** button in the CV editor so already-uploaded CVs can also be read into the editor with one click.
+  - **AI assistant enabled on every CV section:** removed the disabled restriction on `Use suggestion`, added support for applying suggestions to `Education`, `Work experience` (including a role selector when multiple roles exist, or creating an entry if none exist yet), `Personal details`, `Professional summary`, and `Skills`, and reset the assistant card automatically when switching sections.
 - **Auto-filled CV personal details & Gemini AI writing assistant:**
   - **Auto-fill from account & profile:** `POST /api/cvs` now automatically pre-fills `fullName`, `email`, `location`, `headline`, `summary`, `education`, and `skills` from the signed-in user's account and onboarding profile when `content` is omitted. Opening an existing CV in the editor also fills any blank stable personal fields (`fullName`, `email`, `location`, `headline`) automatically.
   - **Gemini AI CV writing assistant:** added `POST /api/cvs/suggest` (`server/src/cv-ai.ts`) using `GEMINI_API_KEY` (default model `gemini-3.5-flash-lite`). Wired all four quick actions (`Improve writing`, `Rewrite professionally`, `Highlight relevant skills`, `Tailor to a job`) in the CV editor's right-hand panel, with an optional job selector (active Arcway listings or a custom job title) and explicit `Use suggestion` / `Dismiss` approval.
