@@ -12,6 +12,18 @@ const isProduction = process.env.NODE_ENV === "production";
 const appOrigin = process.env.APP_ORIGIN ?? "http://localhost:8443";
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
 
+if (isProduction) {
+  if (!process.env.APP_ORIGIN || appOrigin.includes("localhost")) {
+    console.warn("[startup] APP_ORIGIN is missing or points to localhost; email links will use:", appOrigin);
+  }
+  if (!process.env.RESEND_API_KEY) {
+    console.warn("[startup] RESEND_API_KEY is not set; emails will be saved to outbound_emails instead of delivered.");
+  }
+  if (!process.env.GEMINI_API_KEY) {
+    console.warn("[startup] GEMINI_API_KEY is not set; CV AI extraction and writing suggestions will be disabled.");
+  }
+}
+
 const pool = createPool(databaseUrl);
 const app = createApp({ pool, appOrigin, isProduction });
 
