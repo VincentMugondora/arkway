@@ -3959,11 +3959,11 @@ function Editor({
             </header>
 
             <section
-              className={activeSection === 1 && !previewMode ? "paper-section active" : "paper-section"}
-              onClick={() => !previewMode && setActiveSection(1)}
+              className={activeSection === 1 && !readOnly ? "paper-section active" : "paper-section"}
+              onClick={() => !readOnly && setActiveSection(1)}
             >
               <h2>PROFILE</h2>
-              {activeSection === 1 && !previewMode ? (
+              {activeSection === 1 && !readOnly ? (
                 <>
                   <textarea
                     value={draft.summary}
@@ -3981,11 +3981,11 @@ function Editor({
             </section>
 
             <section
-              className={activeSection === 2 && !previewMode ? "paper-section active" : "paper-section"}
-              onClick={() => !previewMode && setActiveSection(2)}
+              className={activeSection === 2 && !readOnly ? "paper-section active" : "paper-section"}
+              onClick={() => !readOnly && setActiveSection(2)}
             >
               <h2>EXPERIENCE</h2>
-              {activeSection === 2 && !previewMode && <span className="editing-label">EDITING</span>}
+              {activeSection === 2 && !readOnly && <span className="editing-label">EDITING</span>}
               {draft.experience.length === 0 && activeSection !== 2 && (
                 <div className="paper-role">
                   <div>
@@ -3995,7 +3995,7 @@ function Editor({
                 </div>
               )}
               {draft.experience.map((item, i) =>
-                activeSection === 2 && !previewMode ? (
+                activeSection === 2 && !readOnly ? (
                   <div className="paper-role paper-role-edit" key={i}>
                     <div className="paper-inline-grid">
                       <div className="paper-inline-row">
@@ -4072,7 +4072,7 @@ function Editor({
                   </div>
                 ),
               )}
-              {activeSection === 2 && !previewMode && draft.experience.length < CV_LIMITS.experience && (
+              {activeSection === 2 && !readOnly && draft.experience.length < CV_LIMITS.experience && (
                 <button
                   type="button"
                   className="paper-inline-add"
@@ -4093,11 +4093,11 @@ function Editor({
 
             <section className="paper-section columns">
               <div
-                className={activeSection === 3 && !previewMode ? "paper-col-active" : undefined}
-                onClick={() => !previewMode && setActiveSection(3)}
+                className={activeSection === 3 && !readOnly ? "paper-col-active" : undefined}
+                onClick={() => !readOnly && setActiveSection(3)}
               >
                 <h2>EDUCATION</h2>
-                {activeSection === 3 && !previewMode ? (
+                {activeSection === 3 && !readOnly ? (
                   <div className="paper-inline-grid">
                     {draft.education.map((item, i) => (
                       <div className="paper-inline-card" key={i}>
@@ -4176,11 +4176,11 @@ function Editor({
               </div>
 
               <div
-                className={activeSection === 4 && !previewMode ? "paper-col-active" : undefined}
-                onClick={() => !previewMode && setActiveSection(4)}
+                className={activeSection === 4 && !readOnly ? "paper-col-active" : undefined}
+                onClick={() => !readOnly && setActiveSection(4)}
               >
                 <h2>SKILLS</h2>
-                {activeSection === 4 && !previewMode ? (
+                {activeSection === 4 && !readOnly ? (
                   <textarea
                     value={draft.skills.join(", ")}
                     maxLength={1600}
