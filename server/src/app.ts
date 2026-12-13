@@ -14,6 +14,7 @@ import {
   CV_UPLOAD_TYPES,
   createCvHandler,
   cvListHandler,
+  deleteCvHandler,
   downloadCvFileHandler,
   extractUploadedCvHandler,
   getCvHandler,
@@ -63,6 +64,7 @@ export function createApp(deps: AppDeps) {
   app.post("/api/cvs/suggest", ...professionalOnly, suggestCvHandler(deps.pool));
   app.get("/api/cvs/:id", ...professionalOnly, getCvHandler(deps.pool));
   app.put("/api/cvs/:id", ...professionalOnly, updateCvHandler(deps.pool));
+  app.delete("/api/cvs/:id", ...professionalOnly, deleteCvHandler(deps.pool));
   // An uploaded PDF or DOCX is sent as the raw file body, so only this route accepts those types.
   app.post(
     "/api/cvs/uploads",
