@@ -1886,6 +1886,7 @@ function AppShell({
   children,
   account,
   profession,
+  dashboard,
 }: {
   page: Page;
   go: (page: Page) => void;
@@ -1893,33 +1894,51 @@ function AppShell({
   children: React.ReactNode;
   account: AccountUser | null;
   profession: string;
+  dashboard: DashboardSummary | null;
 }) {
   const [menu, setMenu] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [readNotifications, setReadNotifications] = useState<number[]>([]);
-  const notifications = [
-    {
-      id: 1,
-      title: "New 94% job match",
-      copy: "Senior Product Designer at Mukuru matches your product and research experience.",
-      time: "12 min ago",
-      page: "job" as Page,
-    },
-    {
-      id: 2,
-      title: "Application moved to interview",
-      copy: "Your Mukuru application has a new employer-reported status.",
-      time: "Today",
-      page: "applications" as Page,
-    },
-    {
-      id: 3,
-      title: "Saved job deadline approaching",
-      copy: "UX / UI Designer closes in 4 days.",
-      time: "Yesterday",
-      page: "saved" as Page,
-    },
-  ];
+  const [readNotifications, setReadNotifications] = useState<string[]>([]);
+
+  const notifications: { id: string; title: string; copy: string; time: string; page: Page }[] = [];
+  if (dashboard && !dashboard.profile.completed) {
+    notifications.push({
+      id: "profile-incomplete",
+      title: `Profile ${dashboard.profile.percent}% complete`,
+      copy: "Finish your remaining profile details to improve job matches.",
+      time: "Action needed",
+      page: "profile",
+    });
+  }
+  if (dashboard && dashboard.newJobsThisWeek > 0) {
+    notifications.push({
+      id: "new-jobs",
+      title: `${dashboard.newJobsThisWeek} new ${dashboard.newJobsThisWeek === 1 ? "job" : "jobs"} this week`,
+      copy: `${dashboard.openJobs} open opportunities are currently live on Arcway.`,
+      time: "This week",
+      page: "jobs",
+    });
+  }
+  if (dashboard && dashboard.applications.total > 0) {
+    notifications.push({
+      id: "applications-active",
+      title: `${dashboard.applications.total} tracked ${dashboard.applications.total === 1 ? "application" : "applications"}`,
+      copy: "Review notes, statuses, and follow-up dates in My Applications.",
+      time: "Active",
+      page: "applications",
+    });
+  }
+  if (savedCount > 0) {
+    notifications.push({
+      id: "saved-jobs",
+      title: `${savedCount} saved ${savedCount === 1 ? "opportunity" : "opportunities"}`,
+      copy: "Review your bookmarked listings and tailor your CV before deadlines.",
+      time: "Saved",
+      page: "saved",
+    });
+  }
+
+  const profilePercent = dashboard?.profile.percent ?? 0;
   const unread = notifications.filter((item) => !readNotifications.includes(item.id)).length;
   return (
     <div className="app-shell">
@@ -1971,13 +1990,14 @@ function AppShell({
         <div className="side-progress">
           <div>
             <span>PROFILE COMPLETION</span>
-            <strong>82%</strong>
+            <strong>{dashboard ? `${profilePercent}%` : "—"}</strong>
           </div>
           <div className="progress">
-            <span style={{ width: "82%" }} />
+            <span style={{ width: `${profilePercent}%` }} />
           </div>
           <button onClick={() => go("profile")}>
-            Complete your profile <ArrowRight size={14} />
+            {dashboard?.profile.completed ? "View your profile" : "Complete your profile"}{" "}
+            <ArrowRight size={14} />
           </button>
         </div>
       </aside>
@@ -3085,6 +3105,7 @@ type CvItem = {
 
 type CvExperienceEntry = { role: string; employer: string; start: string; end: string; description: string };
 type CvEducationEntry = { qualification: string; institution: string; year: string };
+type CvCustomSection = { title: string; content: string };
 
 /** What a CV says, as the editor edits it. Mirrors CvContent in server/src/cvs.ts. */
 type CvContentData = {
@@ -3094,6 +3115,7 @@ type CvContentData = {
   experience: CvExperienceEntry[];
   education: CvEducationEntry[];
   skills: string[];
+  customSections?: CvCustomSection[];
 };
 
 /** A CV with its content, as GET /api/cvs/:id returns it. */
@@ -3195,6 +3217,12 @@ function CvPaperBody({ content }: { content: CvContentData }) {
           )}
         </section>
       )}
+      {(content.customSections ?? []).map((sec, i) => (
+        <section className="paper-section" key={i}>
+          <h2>{(sec.title || "ADDITIONAL").toUpperCase()}</h2>
+          {sec.content && <p className="paper-body-copy whitespace-pre-line">{sec.content}</p>}
+        </section>
+      ))}
     </>
   );
 }
@@ -3828,7 +3856,19 @@ function Editor({
         <aside className="editor-structure">
           <div>
             <span>CV CONTENT</span>
-            <button disabled title="Custom sections are not available yet">
+            <button
+              disabled={(draft.customSections ?? []).length >= 8}
+              onClick={() => {
+                const title = window.prompt("Section title (e.g. Projects, Certifications, Languages)")?.trim();
+                if (!title) return;
+                const nextIndex = CV_SECTIONS.length + (draft.customSections ?? []).length;
+                edit((c) => ({
+                  ...c,
+                  customSections: [...(c.customSections ?? []), { title: title.slice(0, 80), content: "" }],
+                }));
+                setActiveSection(nextIndex);
+              }}
+            >
               <Plus size={16} /> Add section
             </button>
           </div>
@@ -3843,6 +3883,20 @@ function Editor({
               <MoreHorizontal size={15} />
             </button>
           ))}
+          {(draft.customSections ?? []).map((sec, idx) => {
+            const sectionIndex = CV_SECTIONS.length + idx;
+            return (
+              <button
+                className={sectionIndex === activeSection ? "selected" : ""}
+                key={`custom-${idx}`}
+                onClick={() => setActiveSection(sectionIndex)}
+              >
+                <span>{sectionIndex + 1}</span>
+                {sec.title || "Custom section"}
+                <MoreHorizontal size={15} />
+              </button>
+            );
+          })}
           <div className="template-choice">
             <span>TEMPLATE</span>
             <button
@@ -4082,13 +4136,45 @@ function Editor({
                           }))
                         }
                       />
-                      <button
-                        type="button"
-                        className="paper-inline-link"
-                        onClick={() => edit((c) => ({ ...c, experience: c.experience.filter((_, n) => n !== i) }))}
-                      >
-                        Remove role
-                      </button>
+                      <div className="flex items-center gap-3">
+                        {i > 0 && (
+                          <button
+                            type="button"
+                            className="paper-inline-link"
+                            onClick={() =>
+                              edit((c) => {
+                                const next = [...c.experience];
+                                [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                                return { ...c, experience: next };
+                              })
+                            }
+                          >
+                            Move up
+                          </button>
+                        )}
+                        {i < draft.experience.length - 1 && (
+                          <button
+                            type="button"
+                            className="paper-inline-link"
+                            onClick={() =>
+                              edit((c) => {
+                                const next = [...c.experience];
+                                [next[i], next[i + 1]] = [next[i + 1], next[i]];
+                                return { ...c, experience: next };
+                              })
+                            }
+                          >
+                            Move down
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="paper-inline-link"
+                          onClick={() => edit((c) => ({ ...c, experience: c.experience.filter((_, n) => n !== i) }))}
+                        >
+                          Remove role
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -4231,6 +4317,69 @@ function Editor({
                 )}
               </div>
             </section>
+
+            {(draft.customSections ?? []).map((sec, idx) => {
+              const sectionIndex = CV_SECTIONS.length + idx;
+              const isEditing = activeSection === sectionIndex && !readOnly;
+              return (
+                <section
+                  key={`custom-paper-${idx}`}
+                  className={isEditing ? "paper-section active" : "paper-section"}
+                  onClick={() => !readOnly && setActiveSection(sectionIndex)}
+                >
+                  <h2>{(sec.title || "CUSTOM SECTION").toUpperCase()}</h2>
+                  {isEditing ? (
+                    <div className="paper-inline-grid">
+                      <span className="editing-label">EDITING</span>
+                      <input
+                        className="paper-inline-meta"
+                        value={sec.title}
+                        maxLength={80}
+                        placeholder="Section title"
+                        onChange={(event) =>
+                          edit((c) => ({
+                            ...c,
+                            customSections: (c.customSections ?? []).map((s, n) =>
+                              n === idx ? { ...s, title: event.target.value } : s,
+                            ),
+                          }))
+                        }
+                      />
+                      <textarea
+                        value={sec.content}
+                        maxLength={2000}
+                        placeholder="Add projects, certifications, languages, or references…"
+                        onChange={(event) =>
+                          edit((c) => ({
+                            ...c,
+                            customSections: (c.customSections ?? []).map((s, n) =>
+                              n === idx ? { ...s, content: event.target.value } : s,
+                            ),
+                          }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="paper-inline-link"
+                        onClick={() => {
+                          edit((c) => ({
+                            ...c,
+                            customSections: (c.customSections ?? []).filter((_, n) => n !== idx),
+                          }));
+                          setActiveSection(1);
+                        }}
+                      >
+                        Remove section
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="paper-body-copy whitespace-pre-line">
+                      {sec.content || "Click to edit this section."}
+                    </p>
+                  )}
+                </section>
+              );
+            })}
           </article>
         </section>
 
@@ -7700,7 +7849,14 @@ export default function App() {
   }
 
   return (
-    <AppShell page={page} go={go} savedCount={savedJobs.length} account={account} profession={profession}>
+    <AppShell
+      page={page}
+      go={go}
+      savedCount={savedJobs.length}
+      account={account}
+      profession={profession}
+      dashboard={dashboard}
+    >
       {page === "overview" && (
         <Overview
           go={go}
