@@ -237,6 +237,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Milestone 2 (Direct "Tailor my CV" from job listings):** clicking **Tailor my CV** on any job detail page opens your latest CV (or creates one pre-filled from your profile and uploaded CV if you have none) directly in the CV editor with that job pre-selected in the Writing assistant's **Match to a job** picker.
 - **Milestone 1 (CV PDF Export, Delete CV, and real templates):**
   - Added `DELETE /api/cvs/:id` (`server/src/cvs.ts`, `server/src/app.ts`) and `"DELETE"` support in `src/lib/api.ts`; enabled the delete button on CV cards with confirmation.
   - Enabled the **Export** button in the CV editor with print-ready `@media print` CSS (`src/index.css`) that outputs an ATS-friendly, selectable-text A4 PDF of only `.cv-paper` with clean read-only rendering.
