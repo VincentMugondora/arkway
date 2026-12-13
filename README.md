@@ -95,6 +95,7 @@ Environment variables:
 | POST   | `/api/cvs/:id/extract`          | Professional  | Extract the original PDF or DOCX content of an uploaded CV into its editable sections |
 | GET    | `/api/cvs/:id`                  | Professional  | One of the professional's CVs, with its content (404 for anyone else's) |
 | PUT    | `/api/cvs/:id`                  | Professional  | Save changes to a CV's name, target role or content |
+| DELETE | `/api/cvs/:id`                  | Professional  | Permanently delete one of the professional's CVs |
 | GET    | `/api/applications`             | Professional  | The professional's applications, most recent first |
 | POST   | `/api/applications`             | Professional  | Apply to an employer job with one of the professional's CVs, or record a referral to an imported listing (no CV) |
 | PATCH  | `/api/applications/:id`         | Professional  | Change the note on an application, or the status of an external referral (the employer sets a direct application's status) |
@@ -236,6 +237,10 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Milestone 1 (CV PDF Export, Delete CV, and real templates):**
+  - Added `DELETE /api/cvs/:id` (`server/src/cvs.ts`, `server/src/app.ts`) and `"DELETE"` support in `src/lib/api.ts`; enabled the delete button on CV cards with confirmation.
+  - Enabled the **Export** button in the CV editor with print-ready `@media print` CSS (`src/index.css`) that outputs an ATS-friendly, selectable-text A4 PDF of only `.cv-paper` with clean read-only rendering.
+  - Added distinct `.template-modern` styling for `Modern minimal` (accent top border, pill section labels, left-bordered experience timeline) alongside `Editorial clean` in both the CV editor and preview modal.
 - **Record "Clicked Apply" on external job clicks:** new migration `010_clicked_apply_status.sql` adds `'Clicked Apply'` to `applications.status`. Clicking **Apply on ...** on any external job (Discover jobs, Saved jobs, or Job detail) opens the original advert and immediately saves the job to **My Applications** with status `Clicked Apply` (also selectable in the tabs and editable from the application detail modal).
 - **My Applications empty state matches reference:** matched the exact empty-state markup and copy from `code.zip` (`No <tab> applications` / `Applications with this status will appear here.`, without the extra `Browse jobs` button) while keeping the live `/api/applications` backend intact.
 - **Uploaded CV content extraction & AI improvements for every section:**
