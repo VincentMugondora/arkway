@@ -23,6 +23,12 @@ import {
   updateShortlistHandler,
 } from "./employer-talent.js";
 import {
+  createConversationHandler,
+  getConversationHandler,
+  listConversationsHandler,
+  sendMessageHandler,
+} from "./messages.js";
+import {
   listSavedJobsHandler,
   removeSavedJobHandler,
   saveJobHandler,
@@ -155,6 +161,12 @@ export function createApp(deps: AppDeps) {
   app.get("/api/employer/jobs", ...employerOnly, employerJobsHandler(deps.pool));
   app.post("/api/employer/jobs", ...employerOnly, createJobHandler(deps.pool));
   app.patch("/api/employer/jobs/:id", ...employerOnly, updateJobStatusHandler(deps.pool));
+
+  // Messaging between employers and professionals (strictly scoped to participants).
+  app.get("/api/messages/conversations", requireAuth(deps.pool), listConversationsHandler(deps.pool));
+  app.post("/api/messages/conversations", requireAuth(deps.pool), createConversationHandler(deps.pool));
+  app.get("/api/messages/conversations/:id", requireAuth(deps.pool), getConversationHandler(deps.pool));
+  app.post("/api/messages/conversations/:id", requireAuth(deps.pool), sendMessageHandler(deps.pool));
 
   // Role-gate examples. Replaced by the real workspace APIs in later steps.
   app.get("/api/professional/status", ...professionalOnly, (_req, res) => {
