@@ -232,6 +232,11 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Visual parity pass on non-home pages (API preserved):** matched the remaining UI details from the Figma export (`code.zip`) while keeping the home page, indigo primary colour (`#3730a3`), and all backend API connections intact:
+  - **CV editor:** added the collapsible right-hand assistant panel (`aiOpen` toggle and `Open assistant` reopen button), inline summary editing state (`paper-section active` with `EDITING` badge) on the CV paper when editing Professional summary, and section row menu icons.
+  - **My Profile:** restored per-section `Edit` and `Add ...` buttons matching the reference (`PROFESSIONAL SUMMARY` and `SKILLS` open inline editing; `EXPERIENCE LEVEL`, `EDUCATION`, and `CAREER PREFERENCES` open onboarding; unbacked sections stay disabled with "coming soon").
+  - **Post Job:** restored the `Save as draft` button (disabled until drafts exist in the API) alongside `Publish job` on the review step.
+  - **CSS (`src/index.css`):** styled the CV card download icon link (`.cv-card-copy > div > a:not(.button)`) to match the bordered 34x34 icon buttons, and added `.form-error` styling for inline form errors.
 - **Email verification links match the reference:** "Resend verification email" and "Edit registration details" use the reference's small link style, one under the other under the main button. The paragraph keeps the real sentence about the email sent to the person's address.
 - **CV editor laid out as the reference:** the editor has the reference's autosave label, a disabled "Add section" button, and a writing-assistant panel (header, "Working on", suggestion card and quick actions). The assistant is not connected: its buttons are disabled and it does not write text. Saving, the section form and the preview still use your saved CV.
 - **Post Job details saved:** new migration `009_job_details.sql` adds salary minimum and maximum, number of positions, responsibilities, qualifications and additional instructions to job listings. The form has these fields, and the review step shows salary and positions. Application method ("Direct" or "External") is not built yet, because an external listing needs a website address and changes how applications work.

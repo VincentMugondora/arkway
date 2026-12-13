@@ -339,6 +339,7 @@ const Button = ({
   className = "",
   type = "button",
   disabled = false,
+  title,
 }: {
   children: React.ReactNode;
   variant?: "primary" | "secondary" | "quiet" | "dark";
@@ -346,12 +347,14 @@ const Button = ({
   className?: string;
   type?: "button" | "submit";
   disabled?: boolean;
+  title?: string;
 }) => (
   <button
     type={type}
     className={`button button-${variant} ${className}`}
     onClick={onClick}
     disabled={disabled}
+    title={title}
   >
     {children}
   </button>
