@@ -2746,14 +2746,17 @@ function JobDetail({
   saved,
   toggleSave,
   jobs,
+  onTailorCv,
 }: {
   go: (page: Page) => void;
   jobId: number;
   saved: boolean;
   toggleSave: () => void;
   jobs: Job[];
+  onTailorCv: (job: Job) => Promise<void>;
 }) {
   const job = jobs.find((item) => item.id === jobId);
+  const [tailoring, setTailoring] = useState(false);
   const [showMatch, setShowMatch] = useState(true);
   const [applyStep, setApplyStep] = useState<"closed" | "method" | "review" | "success">("closed");
   const [cvChoices, setCvChoices] = useState<CvItem[] | null>(null);
@@ -2827,8 +2830,14 @@ function JobDetail({
           </div>
         </div>
         <div className="detail-actions">
-          <Button onClick={() => go("cvs")}>
-            Tailor my CV <WandSparkles size={16} />
+          <Button
+            disabled={tailoring}
+            onClick={() => {
+              setTailoring(true);
+              void onTailorCv(job).finally(() => setTailoring(false));
+            }}
+          >
+            {tailoring ? "Opening editor…" : "Tailor my CV"} <WandSparkles size={16} />
           </Button>
           {job.external && job.applyUrl ? (
             <a
@@ -3483,11 +3492,13 @@ function Editor({
   cvId,
   account,
   jobs,
+  initialJobId = null,
 }: {
   go: (page: Page) => void;
   cvId: number | null;
   account: AccountUser | null;
   jobs: Job[];
+  initialJobId?: number | null;
 }) {
   const [cv, setCv] = useState<CvDetailItem | null>(null);
   const [name, setName] = useState("");
@@ -3508,8 +3519,11 @@ function Editor({
   const [aiError, setAiError] = useState("");
   const [aiSuggestions, setAiSuggestions] = useState<CvAiSuggestion[]>([]);
   const [aiReviewed, setAiReviewed] = useState(false);
-  const [selectedJobId, setSelectedJobId] = useState<string>("");
+  const [selectedJobId, setSelectedJobId] = useState<string>(() => (initialJobId ? String(initialJobId) : ""));
   const [customJobTitle, setCustomJobTitle] = useState("");
+  useEffect(() => {
+    if (initialJobId) setSelectedJobId(String(initialJobId));
+  }, [initialJobId]);
   // Counts edits, so a save that finishes after newer edits does not mark them as saved.
   const editsRef = useRef(0);
 
@@ -4299,8 +4313,12 @@ function Editor({
                   skills in one click.
                 </p>
                 <div>
-                  <Button onClick={() => void requestSuggestion("Improve writing")}>
-                    Improve whole CV
+                  <Button
+                    onClick={() =>
+                      void requestSuggestion(selectedJobId ? "Tailor to a job" : "Improve writing")
+                    }
+                  >
+                    {selectedJobId ? "Tailor CV to this job" : "Improve whole CV"}
                   </Button>
                 </div>
               </div>
@@ -6767,6 +6785,7 @@ export default function App() {
   const [selectedJobId, setSelectedJobId] = useState(1);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState(1);
   const [selectedCvId, setSelectedCvId] = useState<number | null>(null);
+  const [tailorJobId, setTailorJobId] = useState<number | null>(null);
   const [shortlisted, setShortlisted] = useState<number[]>([1, 2]);
   // On page load: check the saved session, then return to the screen the person was on.
   useEffect(() => {
@@ -6887,8 +6906,27 @@ export default function App() {
     go("talent-profile");
   };
   const openCv = (id: number) => {
+    setTailorJobId(null);
     setSelectedCvId(id);
     go("editor");
+  };
+  const tailorCvForJob = async (job: Job) => {
+    try {
+      const { cvs } = await apiRequest<{ cvs: CvItem[] }>("/api/cvs");
+      let targetCvId = cvs[0]?.id;
+      if (!targetCvId) {
+        const { cv } = await apiRequest<{ cv: CvDetailItem }>("/api/cvs", {
+          name: `${job.title} CV`.slice(0, 120),
+          target: job.title.slice(0, 120),
+        });
+        targetCvId = cv.id;
+      }
+      setTailorJobId(job.id);
+      setSelectedCvId(targetCvId);
+      go("editor");
+    } catch {
+      go("cvs");
+    }
   };
   const toggleShortlist = (id: number) =>
     setShortlisted((current) =>
@@ -6908,7 +6946,16 @@ export default function App() {
       />
     );
   if (page === "onboarding") return <Onboarding go={go} />;
-  if (page === "editor") return <Editor go={go} cvId={selectedCvId} account={account} jobs={jobList} />;
+  if (page === "editor")
+    return (
+      <Editor
+        go={go}
+        cvId={selectedCvId}
+        account={account}
+        jobs={jobList}
+        initialJobId={tailorJobId}
+      />
+    );
   if (EMPLOYER_PAGES.includes(page)) {
     return (
       <EmployerShell page={page} go={go} shortlistCount={shortlisted.length} account={account}>
@@ -7013,6 +7060,7 @@ export default function App() {
           saved={savedJobs.includes(selectedJobId)}
           toggleSave={() => toggleSave(selectedJobId)}
           jobs={jobList}
+          onTailorCv={tailorCvForJob}
         />
       )}
       {page === "cvs" && <Cvs openCv={openCv} />}
