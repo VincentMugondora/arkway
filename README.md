@@ -96,6 +96,9 @@ Environment variables:
 | GET    | `/api/cvs/:id`                  | Professional  | One of the professional's CVs, with its content (404 for anyone else's) |
 | PUT    | `/api/cvs/:id`                  | Professional  | Save changes to a CV's name, target role or content |
 | DELETE | `/api/cvs/:id`                  | Professional  | Permanently delete one of the professional's CVs |
+| GET    | `/api/saved-jobs`               | Professional  | List the signed-in professional's saved job ids, newest first |
+| POST   | `/api/saved-jobs`               | Professional  | Save (bookmark) a job (`{ jobId }`) |
+| DELETE | `/api/saved-jobs/:jobId`        | Professional  | Remove a saved job |
 | GET    | `/api/applications`             | Professional  | The professional's applications, most recent first |
 | POST   | `/api/applications`             | Professional  | Apply to an employer job with one of the professional's CVs, or record a referral to an imported listing (no CV) |
 | PATCH  | `/api/applications/:id`         | Professional  | Change the note on an application, or the status of an external referral (the employer sets a direct application's status) |
@@ -237,6 +240,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Milestone 3 (Persist Saved Jobs in PostgreSQL):** new migration `011_saved_jobs.sql` adds the `saved_jobs` table, and `server/src/saved-jobs.ts` adds `GET /api/saved-jobs`, `POST /api/saved-jobs`, and `DELETE /api/saved-jobs/:jobId`. Saved jobs now load from and sync with the database on professional sign-in instead of living only in browser `localStorage`.
 - **Milestone 2 (Direct "Tailor my CV" from job listings):** clicking **Tailor my CV** on any job detail page opens your latest CV (or creates one pre-filled from your profile and uploaded CV if you have none) directly in the CV editor with that job pre-selected in the Writing assistant's **Match to a job** picker.
 - **Milestone 1 (CV PDF Export, Delete CV, and real templates):**
   - Added `DELETE /api/cvs/:id` (`server/src/cvs.ts`, `server/src/app.ts`) and `"DELETE"` support in `src/lib/api.ts`; enabled the delete button on CV cards with confirmation.
