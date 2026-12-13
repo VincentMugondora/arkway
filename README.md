@@ -280,6 +280,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Workspace credits footer, metadata, and Job Detail category fix:** added `CreditsFooter` (`Designed by Munyaradzi Mamu · Developed by Vincent Mugondora (vincentmugondora.com · zimnovate.co.zw)`) to both `AppShell` and `EmployerShell` in `src/App.tsx`, added author metadata and `index, follow` to `index.html`, and fixed the hardcoded `"Product & Design"` chip on `JobDetail` to render `job.category`.
+
 - **Production Milestone 4 (Employer Verification Utility and Pre-Launch Cleanup):**
   - Added `server/src/verify-org-cli.ts` (`npm run org:verify`) to mark employer organisations as `verified` or `pending` safely from the CLI.
   - Added `server/src/cleanup-qa-cli.ts` (`npm run qa:cleanup`) to preview and remove `qa-emp-*` / `qa-pro-*` test accounts before launch, and cleaned up existing QA accounts from Supabase.
