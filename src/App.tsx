@@ -1900,6 +1900,10 @@ function AppShell({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [readNotifications, setReadNotifications] = useState<string[]>([]);
 
+  useEffect(() => {
+    setNotificationsOpen(false);
+  }, [page]);
+
   const notifications: { id: string; title: string; copy: string; time: string; page: Page }[] = [];
   if (dashboard && !dashboard.profile.completed) {
     notifications.push({
@@ -2727,7 +2731,7 @@ function SavedJobs({
                   {job.company} · {job.location} · {job.mode}
                 </p>
                 <small>
-                  Saved 16 Jun · Deadline {job.deadline} · Last checked {job.lastChecked}
+                  Saved · Deadline {job.deadline} · Last checked {job.lastChecked}
                 </small>
               </div>
               {job.match !== null && <span className="match strong">{job.match}% match</span>}
@@ -3943,7 +3947,8 @@ function Editor({
               +
             </button>
             <span className="autosave">
-              <Check size={14} /> {saveState === "saved" ? "Autosaved" : statusText}
+              {saveState === "saved" && <Check size={14} />}
+              {saveState === "saved" ? "Autosaved" : statusText}
             </span>
           </div>
           <article className={paperClass} style={{ zoom: printing ? 1 : zoom / 100 }}>
@@ -7618,7 +7623,10 @@ export default function App() {
   // Reload the dashboard figures each time the overview opens, so they match the latest answers and listings.
   useEffect(() => {
     if (page === "overview") void loadDashboard();
-  }, [page]);
+    if (account?.role === "professional" && (page === "overview" || page === "jobs" || page === "saved")) {
+      void loadJobs();
+    }
+  }, [page, account?.role]);
   // Remember the current screen, so a refresh returns to it.
   useEffect(() => {
     if (checkingSession) return;
