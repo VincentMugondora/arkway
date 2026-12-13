@@ -266,13 +266,19 @@ export function employerJobsHandler(pool: Pool) {
   return async (_req: Request, res: Response) => {
     const user = res.locals.user as { id: string };
     const { rows } = await pool.query(
-      `SELECT ${JOB_COLUMNS}
+      `SELECT ${JOB_COLUMNS},
+              (SELECT count(*)::int FROM applications a WHERE a.job_id = j.id) AS applicant_count
          FROM jobs j JOIN organisations o ON o.id = j.organisation_id
         WHERE o.owner_id = $1
         ORDER BY j.created_at DESC`,
       [user.id],
     );
-    res.json({ jobs: rows.map((row) => toJob(row)) });
+    res.json({
+      jobs: rows.map((row) => ({
+        ...toJob(row),
+        applicants: Number(row.applicant_count ?? 0),
+      })),
+    });
   };
 }
 
