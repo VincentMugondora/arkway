@@ -86,6 +86,8 @@ Environment variables:
 | GET    | `/api/onboarding`               | Professional  | Saved onboarding progress and account details |
 | PUT    | `/api/onboarding`               | Professional  | Save answers for one step (`{ step, data }`) |
 | POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
+| GET    | `/api/profile`                  | Professional  | Structured profile details (experience, education, projects, certifications, links, languages, employer visibility) |
+| PUT    | `/api/profile`                  | Professional  | Save structured profile details or toggle employer visibility |
 | GET    | `/api/dashboard`                | Professional  | Profile completeness, open listing counts, the professional's application counts and CV count (with the latest CV), read from the database |
 | GET    | `/api/cvs`                      | Professional  | The signed-in professional's CV versions, most recently updated first |
 | POST   | `/api/cvs`                      | Professional  | Create a CV with a name, target role and content (pre-filled from account/profile when `content` is omitted) |
@@ -240,6 +242,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Milestone 4 (Full Profile persistence and Employer visibility toggle):** new migration `012_profile_details.sql` adds `professional_profiles`, and `server/src/profile.ts` adds `GET /api/profile` and `PUT /api/profile`. Every section on **My Profile** (Work experience, Education, Projects, Certifications, Portfolio & links, Languages) plus the **Employer visibility** toggle now saves to PostgreSQL, and new CVs automatically pull profile experience, education, and portfolio links as well.
 - **Milestone 3 (Persist Saved Jobs in PostgreSQL):** new migration `011_saved_jobs.sql` adds the `saved_jobs` table, and `server/src/saved-jobs.ts` adds `GET /api/saved-jobs`, `POST /api/saved-jobs`, and `DELETE /api/saved-jobs/:jobId`. Saved jobs now load from and sync with the database on professional sign-in instead of living only in browser `localStorage`.
 - **Milestone 2 (Direct "Tailor my CV" from job listings):** clicking **Tailor my CV** on any job detail page opens your latest CV (or creates one pre-filled from your profile and uploaded CV if you have none) directly in the CV editor with that job pre-selected in the Writing assistant's **Match to a job** picker.
 - **Milestone 1 (CV PDF Export, Delete CV, and real templates):**
