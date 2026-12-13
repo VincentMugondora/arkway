@@ -138,7 +138,7 @@ type EmployerApplicant = {
   experienceLevel: string;
   skills: string[];
   cvLabel: string;
-  cvContent: CvContent | null;
+  cvContent: CvContentData | null;
   cvFileName: string | null;
   status: EmployerApplicationStatus;
   employerNote: string;
@@ -7334,8 +7334,8 @@ function EmployerApplications({
                     </p>
                   </div>
                 </section>
-                {(previewCv.cvContent.customSections ?? []).map((sec) => (
-                  <section className="paper-section" key={sec.id}>
+                {(previewCv.cvContent.customSections ?? []).map((sec, index) => (
+                  <section className="paper-section" key={`${sec.title}-${index}`}>
                     <h2>{sec.title.toUpperCase()}</h2>
                     <p>{sec.content}</p>
                   </section>
