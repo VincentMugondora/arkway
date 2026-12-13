@@ -119,6 +119,45 @@ type EmployerJob = {
   status: "Draft" | "Active" | "Paused" | "Closed";
 };
 
+type TalentProfile = {
+  id: string;
+  name: string;
+  headline: string;
+  profession: string;
+  industry: string;
+  summary: string;
+  skills: string[];
+  experienceLevel: string;
+  location: string;
+  educationSummary: string;
+  availability: string;
+  arrangement: string;
+  employmentTypes: string[];
+  experience: { role: string; employer: string; start: string; end: string; description: string }[];
+  education: { qualification: string; institution: string; year: string }[];
+  projects: { title: string; summary: string }[];
+  certifications: { name: string; issuer: string; year: string }[];
+  portfolioLinks: string;
+  languages: string;
+  completeness: number;
+  updatedAt: string;
+};
+
+type ShortlistEntry = {
+  professionalId: string;
+  listName: string;
+  note: string;
+  savedAt: string;
+  updatedAt: string;
+  profile: TalentProfile;
+};
+
+function avatarColorFor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return jobColors[hash % jobColors.length];
+}
+
 type EmployerApplicationStatus =
   | "Submitted"
   | "Under Review"
@@ -6008,13 +6047,15 @@ function EmployerOverview({
   openProfessional,
   jobsList,
   applicants,
+  talent,
   shortlistCount,
   organisationName,
 }: {
   go: (page: Page) => void;
-  openProfessional: (id: number) => void;
+  openProfessional: (id: string) => void;
   jobsList: EmployerJob[];
   applicants: EmployerApplicant[];
+  talent: TalentProfile[];
   shortlistCount: number;
   organisationName: string;
 }) {
@@ -6038,7 +6079,13 @@ function EmployerOverview({
       />
       <section className="stat-grid">
         {[
-          [UserRound, "Professionals discovered", "1,248", "42 recently active", "indigo"],
+          [
+            UserRound,
+            "Professionals discovered",
+            String(talent.length),
+            "Discoverable profiles",
+            "indigo",
+          ],
           [
             BriefcaseBusiness,
             "Active job listings",
@@ -6053,7 +6100,7 @@ function EmployerOverview({
             `${applicants.filter((a) => a.status === "Submitted").length} awaiting review`,
             "mint",
           ],
-          [BookOpen, "Shortlisted talent", String(shortlistCount), "Across 2 lists", "amber"],
+          [BookOpen, "Shortlisted talent", String(shortlistCount), "Saved for review", "amber"],
         ].map(([Icon, label, value, sub, color]) => (
           <article className="stat-card" key={String(label)}>
             <div className={`stat-icon ${color}`}>
@@ -6076,24 +6123,33 @@ function EmployerOverview({
               View directory <ArrowRight size={15} />
             </button>
           </div>
-          {professionals.slice(0, 3).map((person) => (
-            <button
-              className="employer-person-row"
-              key={person.id}
-              onClick={() => openProfessional(person.id)}
-            >
-              <span className="talent-avatar" style={{ background: person.color }}>
-                {person.initials}
-              </span>
-              <span>
-                <b>{person.name}</b>
-                <small>{person.headline}</small>
-                <i>{person.skills.slice(0, 3).join(" · ")}</i>
-              </span>
-              <em>{person.experience} yrs</em>
-              <ArrowRight size={16} />
-            </button>
-          ))}
+          {talent.length === 0 ? (
+            <div className="empty-state" style={{ padding: "20px 8px" }}>
+              <p>
+                No discoverable profiles yet. Professionals appear here once they turn on Employer
+                visibility.
+              </p>
+            </div>
+          ) : (
+            talent.slice(0, 3).map((person) => (
+              <button
+                className="employer-person-row"
+                key={person.id}
+                onClick={() => openProfessional(person.id)}
+              >
+                <span className="talent-avatar" style={{ background: avatarColorFor(person.id) }}>
+                  {initialsOf(person.name)}
+                </span>
+                <span>
+                  <b>{person.name}</b>
+                  <small>{person.headline}</small>
+                  <i>{person.skills.slice(0, 3).join(" · ") || person.profession}</i>
+                </span>
+                <em>{person.experienceLevel}</em>
+                <ArrowRight size={16} />
+              </button>
+            ))
+          )}
         </article>
         <article className="panel employer-activity-panel">
           <div className="panel-heading">
@@ -6154,20 +6210,26 @@ function EmployerOverview({
         <article className="panel recently-viewed">
           <div className="panel-heading">
             <div>
-              <span>RECENTLY VIEWED</span>
+              <span>TALENT SPOTLIGHT</span>
               <h2>Continue reviewing</h2>
             </div>
           </div>
           <div>
-            {professionals.slice(3, 6).map((person) => (
-              <button key={person.id} onClick={() => openProfessional(person.id)}>
-                <span className="talent-avatar" style={{ background: person.color }}>
-                  {person.initials}
-                </span>
-                <b>{person.name}</b>
-                <small>{person.profession}</small>
-              </button>
-            ))}
+            {talent.length === 0 ? (
+              <p style={{ color: "var(--muted)", fontSize: 13 }}>
+                Discoverable professionals will appear here as they opt in.
+              </p>
+            ) : (
+              talent.slice(0, 3).map((person) => (
+                <button key={person.id} onClick={() => openProfessional(person.id)}>
+                  <span className="talent-avatar" style={{ background: avatarColorFor(person.id) }}>
+                    {initialsOf(person.name)}
+                  </span>
+                  <b>{person.name}</b>
+                  <small>{person.profession}</small>
+                </button>
+              ))
+            )}
           </div>
         </article>
       </section>
@@ -6181,16 +6243,16 @@ function TalentCard({
   openProfessional,
   toggleShortlist,
 }: {
-  person: Professional;
+  person: TalentProfile;
   shortlisted: boolean;
-  openProfessional: (id: number) => void;
-  toggleShortlist: (id: number) => void;
+  openProfessional: (id: string) => void;
+  toggleShortlist: (id: string) => void;
 }) {
   return (
     <article className="talent-card panel">
       <div className="talent-card-head">
-        <span className="talent-avatar large" style={{ background: person.color }}>
-          {person.initials}
+        <span className="talent-avatar large" style={{ background: avatarColorFor(person.id) }}>
+          {initialsOf(person.name)}
         </span>
         <div>
           <h3>{person.name}</h3>
@@ -6206,7 +6268,7 @@ function TalentCard({
       </div>
       <div className="talent-meta">
         <span>
-          <BriefcaseBusiness size={13} /> {person.experience} years
+          <BriefcaseBusiness size={13} /> {person.experienceLevel}
         </span>
         <span>
           <MapPin size={13} /> {person.location}
@@ -6215,7 +6277,9 @@ function TalentCard({
           <Clock3 size={13} /> {person.availability}
         </span>
       </div>
-      <p className="talent-summary">{person.summary}</p>
+      <p className="talent-summary">
+        {person.summary || `${person.profession} professional based in ${person.location}.`}
+      </p>
       <div className="skill-row">
         {person.skills.slice(0, 4).map((skill) => (
           <span key={skill}>{skill}</span>
@@ -6223,7 +6287,7 @@ function TalentCard({
       </div>
       <div className="talent-card-foot">
         <span>
-          {person.completeness}% complete {person.portfolio && "· Portfolio"}
+          {person.completeness}% complete {person.portfolioLinks ? "· Portfolio" : ""}
         </span>
         <Button variant="secondary" onClick={() => openProfessional(person.id)}>
           View profile
@@ -6234,13 +6298,17 @@ function TalentCard({
 }
 
 function TalentDirectory({
+  talent,
+  loadingTalent,
   openProfessional,
   shortlisted,
   toggleShortlist,
 }: {
-  openProfessional: (id: number) => void;
-  shortlisted: number[];
-  toggleShortlist: (id: number) => void;
+  talent: TalentProfile[];
+  loadingTalent: boolean;
+  openProfessional: (id: string) => void;
+  shortlisted: string[];
+  toggleShortlist: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [profession, setProfession] = useState("All professions");
@@ -6249,21 +6317,35 @@ function TalentDirectory({
   const [availability, setAvailability] = useState("Any availability");
   const [arrangement, setArrangement] = useState("Any arrangement");
   const [sort, setSort] = useState("Best match");
-  const [loading, setLoading] = useState(false);
+
+  const professionChips = useMemo(() => {
+    const base = [
+      "All professions",
+      "Product Design",
+      "Software Development",
+      "Digital Marketing",
+      "Finance and Accounting",
+      "Human Resources",
+    ];
+    for (const person of talent) {
+      if (person.profession && person.profession !== "General" && !base.includes(person.profession)) {
+        base.push(person.profession);
+      }
+    }
+    return base.slice(0, 8);
+  }, [talent]);
+
   const results = useMemo(() => {
-    const filtered = professionals.filter((person) => {
+    const filtered = talent.filter((person) => {
       const searchable =
-        `${person.name} ${person.headline} ${person.profession} ${person.skills.join(" ")} ${person.industry}`.toLowerCase();
+        `${person.name} ${person.headline} ${person.profession} ${person.skills.join(" ")} ${person.industry} ${person.summary}`.toLowerCase();
       return (
         searchable.includes(query.toLowerCase()) &&
-        (profession === "All professions" || person.profession === profession) &&
+        (profession === "All professions" ||
+          person.profession.toLowerCase() === profession.toLowerCase()) &&
         person.location.toLowerCase().includes(location.toLowerCase()) &&
         (experience === "Any experience" ||
-          (experience === "0–3 years"
-            ? person.experience <= 3
-            : experience === "4–6 years"
-              ? person.experience >= 4 && person.experience <= 6
-              : person.experience >= 7)) &&
+          person.experienceLevel.toLowerCase().includes(experience.toLowerCase())) &&
         (availability === "Any availability" ||
           person.availability.toLowerCase().includes(availability.toLowerCase())) &&
         (arrangement === "Any arrangement" ||
@@ -6271,13 +6353,12 @@ function TalentDirectory({
       );
     });
     return [...filtered].sort((a, b) =>
-      sort === "Most experienced"
-        ? b.experience - a.experience
-        : sort === "Recently active"
-          ? b.id - a.id
-          : b.completeness - a.completeness,
+      sort === "Recently active"
+        ? b.updatedAt.localeCompare(a.updatedAt)
+        : b.completeness - a.completeness,
     );
-  }, [arrangement, availability, experience, location, profession, query, sort]);
+  }, [talent, arrangement, availability, experience, location, profession, query, sort]);
+
   const reset = () => {
     setQuery("");
     setProfession("All professions");
@@ -6286,6 +6367,7 @@ function TalentDirectory({
     setAvailability("Any availability");
     setArrangement("Any arrangement");
   };
+
   return (
     <main className="app-page employer-page">
       <PageHeader
@@ -6302,25 +6384,10 @@ function TalentDirectory({
             placeholder="Name, profession, title, skill or keyword"
           />
         </div>
-        <Button
-          onClick={() => {
-            setLoading(true);
-            window.setTimeout(() => setLoading(false), 600);
-          }}
-        >
-          Search talent
-        </Button>
+        <Button type="button">Search talent</Button>
       </section>
       <div className="profession-chips">
-        {[
-          "All professions",
-          "Product Design",
-          "UI/UX Design",
-          "Software Development",
-          "Digital Marketing",
-          "Finance and Accounting",
-          "Human Resources",
-        ].map((item) => (
+        {professionChips.map((item) => (
           <button
             key={item}
             className={profession === item ? "active" : ""}
@@ -6342,12 +6409,13 @@ function TalentDirectory({
             onChange={(event) => setLocation(event.target.value)}
             placeholder="City or country"
           />
-          <label>Years of experience</label>
+          <label>Experience level</label>
           <select value={experience} onChange={(event) => setExperience(event.target.value)}>
             <option>Any experience</option>
-            <option>0–3 years</option>
-            <option>4–6 years</option>
-            <option>7+ years</option>
+            <option>Entry</option>
+            <option>Mid</option>
+            <option>Senior</option>
+            <option>Lead</option>
           </select>
           <label>Availability</label>
           <select value={availability} onChange={(event) => setAvailability(event.target.value)}>
@@ -6363,33 +6431,22 @@ function TalentDirectory({
             <option>Hybrid</option>
             <option>On-site</option>
           </select>
-          <label>Qualification</label>
-          <select>
-            <option>Any qualification</option>
-            <option>Degree</option>
-            <option>Diploma</option>
-          </select>
-          <label>Employment preference</label>
-          <select>
-            <option>Any preference</option>
-            <option>Full-time</option>
-            <option>Contract</option>
-          </select>
         </aside>
         <div className="talent-results">
           <div className="result-head">
             <div>
               <h2>Discoverable professionals</h2>
-              <p>{results.length} profiles match your search</p>
+              <p>
+                {results.length} {results.length === 1 ? "profile matches" : "profiles match"} your
+                search
+              </p>
             </div>
             <select value={sort} onChange={(event) => setSort(event.target.value)}>
               <option>Best match</option>
-              <option>Most relevant</option>
               <option>Recently active</option>
-              <option>Most experienced</option>
             </select>
           </div>
-          {loading ? (
+          {loadingTalent ? (
             <div className="talent-loading">
               {[1, 2, 3, 4].map((item) => (
                 <span key={item} />
@@ -6410,9 +6467,17 @@ function TalentDirectory({
           ) : (
             <div className="empty-state panel">
               <Search size={28} />
-              <h3>No matching professionals</h3>
-              <p>Try removing a filter or searching a broader skill or profession.</p>
-              <Button onClick={reset}>Reset search</Button>
+              <h3>
+                {talent.length === 0
+                  ? "No discoverable profiles yet"
+                  : "No matching professionals"}
+              </h3>
+              <p>
+                {talent.length === 0
+                  ? "Professionals appear here once they enable Employer visibility in My Profile or Settings."
+                  : "Try removing a filter or searching a broader skill or profession."}
+              </p>
+              {talent.length > 0 && <Button onClick={reset}>Reset search</Button>}
             </div>
           )}
         </div>
@@ -6424,25 +6489,84 @@ function TalentDirectory({
 function EmployerTalentProfile({
   go,
   personId,
+  talent,
+  jobsList,
+  organisationName,
   shortlisted,
   toggleShortlist,
 }: {
   go: (page: Page) => void;
-  personId: number;
+  personId: string | null;
+  talent: TalentProfile[];
+  jobsList: EmployerJob[];
+  organisationName: string;
   shortlisted: boolean;
   toggleShortlist: () => void;
 }) {
-  const person = professionals.find((item) => item.id === personId) ?? professionals[0];
+  const [person, setPerson] = useState<TalentProfile | null>(
+    () => talent.find((item) => item.id === personId) ?? null,
+  );
+  const [loading, setLoading] = useState(!person && Boolean(personId));
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [contacted, setContacted] = useState(false);
+
+  useEffect(() => {
+    const cached = talent.find((item) => item.id === personId) ?? null;
+    if (cached) setPerson(cached);
+    if (!personId) {
+      setPerson(null);
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(!cached);
+    void apiRequest<{ professional: TalentProfile }>(`/api/employer/talent/${personId}`)
+      .then(({ professional }) => {
+        if (active) setPerson(professional);
+      })
+      .catch(() => {
+        if (active && !cached) setPerson(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [personId, talent]);
+
+  if (loading) {
+    return (
+      <main className="app-page employer-page">
+        <p>Loading profile…</p>
+      </main>
+    );
+  }
+
+  if (!person) {
+    return (
+      <main className="app-page employer-page">
+        <button className="back-link" onClick={() => go("talent")}>
+          <ArrowLeft size={16} /> Back to talent
+        </button>
+        <div className="empty-state panel" style={{ marginTop: 16 }}>
+          <h3>Profile not available</h3>
+          <p>This professional may have turned off employer visibility.</p>
+          <Button onClick={() => go("talent")}>Browse Discover Talent</Button>
+        </div>
+      </main>
+    );
+  }
+
+  const activeVacancies = jobsList.filter((j) => j.status === "Active");
+
   return (
     <main className="app-page employer-page">
       <button className="back-link" onClick={() => go("talent")}>
         <ArrowLeft size={16} /> Back to talent
       </button>
       <section className="talent-profile-head panel">
-        <span className="talent-avatar xl" style={{ background: person.color }}>
-          {person.initials}
+        <span className="talent-avatar xl" style={{ background: avatarColorFor(person.id) }}>
+          {initialsOf(person.name)}
         </span>
         <div>
           <span className="availability-badge">{person.availability}</span>
@@ -6453,7 +6577,7 @@ function EmployerTalentProfile({
               <MapPin size={13} /> {person.location}
             </span>
             <span>
-              <BriefcaseBusiness size={13} /> {person.experience} years
+              <BriefcaseBusiness size={13} /> {person.experienceLevel}
             </span>
             <span>
               <Eye size={13} /> Discoverable profile
@@ -6468,54 +6592,107 @@ function EmployerTalentProfile({
           <Button variant="secondary" onClick={() => setInviteOpen(true)}>
             Invite to apply
           </Button>
-          <button className="contact-link" onClick={() => setContacted(true)}>
-            <MessageSquareText size={15} /> Contact professional
+          <button className="contact-link" onClick={() => go("messages")}>
+            <MessageSquareText size={15} /> Message professional
           </button>
         </div>
       </section>
-      {contacted && (
-        <div className="notice">
-          <ShieldCheck size={17} />
-          <span>
-            <b>Prototype message created.</b> No message or email has been transmitted.
-          </span>
-        </div>
-      )}
       <section className="talent-profile-grid">
         <div className="profile-sections">
-          {[
-            ["PROFESSIONAL SUMMARY", person.summary],
-            ["SKILLS & EXPERTISE", person.skills.join(" · ")],
-            [
-              "WORK EXPERIENCE",
-              `Senior-level contributions across ${person.industry} · ${person.experience} years total experience`,
-            ],
-            ["EDUCATION", person.education],
-            ["CERTIFICATIONS", "No certifications have been shared publicly."],
-            [
-              "PROJECTS & PORTFOLIO",
-              person.portfolio
-                ? "Portfolio and selected project case studies available."
-                : "No public portfolio shared.",
-            ],
-            ["LANGUAGES", "English · Shona"],
-            ["CAREER INTERESTS", `${person.profession} opportunities · ${person.arrangement}`],
-          ].map(([title, copy]) => (
-            <article className="panel" key={title}>
-              <span>{title}</span>
-              <p>{copy}</p>
-            </article>
-          ))}
+          <article className="panel">
+            <span>PROFESSIONAL SUMMARY</span>
+            <p>{person.summary || "No summary shared yet."}</p>
+          </article>
+          <article className="panel">
+            <span>SKILLS & EXPERTISE</span>
+            <p>{person.skills.length > 0 ? person.skills.join(" · ") : "No skills listed yet."}</p>
+          </article>
+          <article className="panel">
+            <span>WORK EXPERIENCE</span>
+            {person.experience.length === 0 ? (
+              <p>Experience level: {person.experienceLevel}</p>
+            ) : (
+              person.experience.map((exp, i) => (
+                <div key={i} style={{ marginTop: i === 0 ? 6 : 12 }}>
+                  <b>{exp.role}</b>
+                  {exp.employer && ` · ${exp.employer}`}
+                  {(exp.start || exp.end) && (
+                    <small style={{ display: "block", color: "var(--muted)" }}>
+                      {[exp.start, exp.end].filter(Boolean).join(" – ")}
+                    </small>
+                  )}
+                  {exp.description && <p style={{ marginTop: 4 }}>{exp.description}</p>}
+                </div>
+              ))
+            )}
+          </article>
+          <article className="panel">
+            <span>EDUCATION</span>
+            {person.education.length === 0 ? (
+              <p>{person.educationSummary}</p>
+            ) : (
+              person.education.map((edu, i) => (
+                <div key={i} style={{ marginTop: i === 0 ? 6 : 10 }}>
+                  <b>{edu.qualification}</b>
+                  <p>{[edu.institution, edu.year].filter(Boolean).join(" · ")}</p>
+                </div>
+              ))
+            )}
+          </article>
+          <article className="panel">
+            <span>CERTIFICATIONS</span>
+            {person.certifications.length === 0 ? (
+              <p>No certifications have been shared publicly.</p>
+            ) : (
+              person.certifications.map((cert, i) => (
+                <p key={i}>
+                  <b>{cert.name}</b>
+                  {cert.issuer ? ` · ${cert.issuer}` : ""}
+                  {cert.year ? ` (${cert.year})` : ""}
+                </p>
+              ))
+            )}
+          </article>
+          <article className="panel">
+            <span>PROJECTS & PORTFOLIO</span>
+            {person.projects.length === 0 && !person.portfolioLinks ? (
+              <p>No public portfolio shared.</p>
+            ) : (
+              <>
+                {person.projects.map((proj, i) => (
+                  <div key={i} style={{ marginTop: i === 0 ? 6 : 10 }}>
+                    <b>{proj.title}</b>
+                    {proj.summary && <p>{proj.summary}</p>}
+                  </div>
+                ))}
+                {person.portfolioLinks && <p style={{ marginTop: 8 }}>{person.portfolioLinks}</p>}
+              </>
+            )}
+          </article>
+          <article className="panel">
+            <span>LANGUAGES</span>
+            <p>{person.languages || "Not specified"}</p>
+          </article>
+          <article className="panel">
+            <span>CAREER INTERESTS</span>
+            <p>
+              {[person.profession, person.arrangement, person.employmentTypes.join(", ")]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </article>
         </div>
         <aside>
           <div className="panel employer-match-card">
-            <span>SEARCH ALIGNMENT</span>
-            <h2>Why this profile appears</h2>
+            <span>PROFILE HIGHLIGHTS</span>
+            <h2>Public discovery summary</h2>
             {[
-              "Profession aligns with your search",
-              `${person.experience} years relevant experience`,
-              `${person.skills.slice(0, 2).join(" and ")} shared publicly`,
-              person.arrangement,
+              `Profession: ${person.profession}`,
+              `Experience level: ${person.experienceLevel}`,
+              person.skills.length > 0
+                ? `${person.skills.slice(0, 3).join(", ")} shared publicly`
+                : "Public profile active",
+              `Work arrangement: ${person.arrangement}`,
             ].map((item) => (
               <p key={item}>
                 <CheckCircle2 size={15} /> {item}
@@ -6531,16 +6708,9 @@ function EmployerTalentProfile({
             <div>
               <b>Public profile information</b>
               <p>
-                Private email, phone number and unpublished documents are not visible. CV access is
-                only shown when the professional permits it.
+                Private email, phone number and unpublished documents are not visible. Only details
+                the professional opted to share appear here.
               </p>
-            </div>
-          </div>
-          <div className="panel cv-access-card">
-            <FileText size={18} />
-            <div>
-              <b>CV preview</b>
-              <p>This professional has not enabled directory CV access.</p>
             </div>
           </div>
         </aside>
@@ -6557,20 +6727,27 @@ function EmployerTalentProfile({
             <label>
               Job opportunity
               <select>
-                <option>Senior Product Designer</option>
-                <option>UX Researcher</option>
+                {activeVacancies.length > 0 ? (
+                  activeVacancies.map((job) => <option key={job.id}>{job.title}</option>)
+                ) : (
+                  <option>General opportunity</option>
+                )}
               </select>
             </label>
             <label>
               Message
               <textarea
-                defaultValue={`Hi ${person.name}, your experience appears relevant to a role at Northstar Digital. We’d like to invite you to review it.`}
+                defaultValue={`Hi ${person.name}, your experience appears relevant to a role at ${organisationName || "our team"}. We'd like to invite you to review it.`}
               />
             </label>
-            <Button onClick={() => setInviteOpen(false)}>Create prototype invitation</Button>
-            <div className="form-note">
-              <ShieldCheck size={15} /> No invitation is transmitted in this prototype.
-            </div>
+            <Button
+              onClick={() => {
+                setInviteOpen(false);
+                go("messages");
+              }}
+            >
+              Continue in Messages
+            </Button>
           </section>
         </div>
       )}
@@ -7359,16 +7536,28 @@ function EmployerApplications({
 }
 
 function ShortlistedTalent({
-  shortlisted,
+  entries,
   toggleShortlist,
+  saveNote,
   openProfessional,
 }: {
-  shortlisted: number[];
-  toggleShortlist: (id: number) => void;
-  openProfessional: (id: number) => void;
+  entries: ShortlistEntry[];
+  toggleShortlist: (id: string) => void;
+  saveNote: (id: string, note: string, listName: string) => Promise<void>;
+  openProfessional: (id: string) => void;
 }) {
   const [list, setList] = useState("All saved talent");
-  const people = professionals.filter((person) => shortlisted.includes(person.id));
+  const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
+  const [draftLists, setDraftLists] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+
+  const listNames = ["All saved talent", "Product & Design", "Future opportunities"];
+  const visible =
+    list === "All saved talent"
+      ? entries
+      : entries.filter((entry) => entry.listName === list);
+
   return (
     <main className="app-page employer-page">
       <PageHeader
@@ -7377,50 +7566,112 @@ function ShortlistedTalent({
         copy="Organise saved professionals, add private notes and return to their public profiles."
       />
       <div className="application-tabs">
-        {["All saved talent", "Product & Design", "Future opportunities"].map((item) => (
-          <button
-            key={item}
-            className={list === item ? "active" : ""}
-            onClick={() => setList(item)}
-          >
-            {item}
-            <span>{people.length}</span>
-          </button>
-        ))}
+        {listNames.map((item) => {
+          const count =
+            item === "All saved talent"
+              ? entries.length
+              : entries.filter((e) => e.listName === item).length;
+          return (
+            <button
+              key={item}
+              className={list === item ? "active" : ""}
+              onClick={() => setList(item)}
+            >
+              {item}
+              <span>{count}</span>
+            </button>
+          );
+        })}
       </div>
-      {people.length ? (
+      {visible.length ? (
         <div className="talent-grid">
-          {people.map((person) => (
-            <article className="talent-card panel" key={person.id}>
-              <div className="talent-card-head">
-                <span className="talent-avatar large" style={{ background: person.color }}>
-                  {person.initials}
-                </span>
-                <div>
-                  <h3>{person.name}</h3>
-                  <p>{person.headline}</p>
+          {visible.map((entry) => {
+            const person = entry.profile;
+            const noteVal = draftNotes[entry.professionalId] ?? entry.note;
+            const listVal = draftLists[entry.professionalId] ?? entry.listName;
+            const dirty = noteVal !== entry.note || listVal !== entry.listName;
+            return (
+              <article className="talent-card panel" key={entry.professionalId}>
+                <div className="talent-card-head">
+                  <span
+                    className="talent-avatar large"
+                    style={{ background: avatarColorFor(person.id) }}
+                  >
+                    {initialsOf(person.name)}
+                  </span>
+                  <div>
+                    <h3>{person.name}</h3>
+                    <p>{person.headline}</p>
+                  </div>
                 </div>
-              </div>
-              <div className="talent-meta">
-                <span>
-                  <Clock3 size={13} /> Saved 16 Jun
-                </span>
-                <span>{person.availability}</span>
-              </div>
-              <label className="shortlist-note">
-                Private note
-                <textarea defaultValue="Strong profile to revisit for an upcoming role." />
-              </label>
-              <div className="talent-card-foot">
-                <button className="remove-saved" onClick={() => toggleShortlist(person.id)}>
-                  Remove
-                </button>
-                <Button variant="secondary" onClick={() => openProfessional(person.id)}>
-                  View profile
-                </Button>
-              </div>
-            </article>
-          ))}
+                <div className="talent-meta">
+                  <span>
+                    <Clock3 size={13} /> Saved {displayDate(entry.savedAt)}
+                  </span>
+                  <span>{person.availability}</span>
+                </div>
+                <label className="shortlist-note">
+                  List
+                  <select
+                    value={listVal}
+                    onChange={(event) =>
+                      setDraftLists((curr) => ({
+                        ...curr,
+                        [entry.professionalId]: event.target.value,
+                      }))
+                    }
+                  >
+                    {listNames.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="shortlist-note">
+                  Private note
+                  <textarea
+                    value={noteVal}
+                    placeholder="Add a private note for your hiring team..."
+                    onChange={(event) =>
+                      setDraftNotes((curr) => ({
+                        ...curr,
+                        [entry.professionalId]: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <div className="talent-card-foot">
+                  <button
+                    className="remove-saved"
+                    onClick={() => toggleShortlist(entry.professionalId)}
+                  >
+                    Remove
+                  </button>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    {dirty && (
+                      <Button
+                        disabled={savingId === entry.professionalId}
+                        onClick={async () => {
+                          setSavingId(entry.professionalId);
+                          await saveNote(entry.professionalId, noteVal, listVal);
+                          setSavingId(null);
+                          setSavedId(entry.professionalId);
+                          window.setTimeout(() => setSavedId(null), 1600);
+                        }}
+                      >
+                        {savingId === entry.professionalId ? "Saving..." : "Save note"}
+                      </Button>
+                    )}
+                    {!dirty && savedId === entry.professionalId && (
+                      <small style={{ color: "var(--muted)" }}>Saved</small>
+                    )}
+                    <Button variant="secondary" onClick={() => openProfessional(person.id)}>
+                      View profile
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="empty-state panel">
@@ -7433,7 +7684,7 @@ function ShortlistedTalent({
   );
 }
 
-function EmployerMessages({ openProfessional }: { openProfessional: (id: number) => void }) {
+function EmployerMessages({ openProfessional }: { openProfessional: (id: string) => void }) {
   const [conversation, setConversation] = useState(1);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<Record<number, string[]>>({
@@ -7472,7 +7723,7 @@ function EmployerMessages({ openProfessional }: { openProfessional: (id: number)
         </aside>
         <div className="message-thread">
           <header>
-            <button onClick={() => openProfessional(person.id)}>
+            <button onClick={() => openProfessional(String(person.id))}>
               <span className="talent-avatar" style={{ background: person.color }}>
                 {person.initials}
               </span>
@@ -7716,7 +7967,7 @@ function EmployerSettings({ switchWorkspace }: { switchWorkspace: () => void }) 
 }
 
 /** The last screen the person was on, kept in this browser so a refresh returns them there. */
-type StoredView = { page: Page; jobId?: number; professionalId?: number; cvId?: number };
+type StoredView = { page: Page; jobId?: number; professionalId?: string; cvId?: number };
 const VIEW_KEY = "arcway-view";
 
 const EMPLOYER_PAGES: Page[] = [
@@ -7783,6 +8034,8 @@ export default function App() {
       if (user.role === "employer") {
         void loadEmployerJobs();
         void loadEmployerApplications();
+        void loadEmployerTalent();
+        void loadEmployerShortlist();
       }
       if (user.role === "professional") {
         const saved = await apiRequest<{ data: Record<string, string | string[]> }>("/api/onboarding");
@@ -7798,10 +8051,16 @@ export default function App() {
     }
   };
   const [selectedJobId, setSelectedJobId] = useState(1);
-  const [selectedProfessionalId, setSelectedProfessionalId] = useState(1);
+  const [selectedProfessionalId, setSelectedProfessionalId] = useState<string | null>(null);
   const [selectedCvId, setSelectedCvId] = useState<number | null>(null);
   const [tailorJobId, setTailorJobId] = useState<number | null>(null);
-  const [shortlisted, setShortlisted] = useState<number[]>([1, 2]);
+  const [employerTalent, setEmployerTalent] = useState<TalentProfile[]>([]);
+  const [loadingTalent, setLoadingTalent] = useState(false);
+  const [shortlistEntries, setShortlistEntries] = useState<ShortlistEntry[]>([]);
+  const shortlisted = useMemo(
+    () => shortlistEntries.map((entry) => entry.professionalId),
+    [shortlistEntries],
+  );
   // On page load: check the saved session, then return to the screen the person was on.
   useEffect(() => {
     let active = true;
@@ -7813,7 +8072,9 @@ export default function App() {
           const stored = readStoredView();
           setPage(pageToRestore(stored, user.role));
           if (stored?.jobId) setSelectedJobId(stored.jobId);
-          if (stored?.professionalId) setSelectedProfessionalId(stored.professionalId);
+          if (typeof stored?.professionalId === "string") {
+            setSelectedProfessionalId(stored.professionalId);
+          }
           if (stored?.cvId) setSelectedCvId(stored.cvId);
         } else {
           setPage("landing");
@@ -7833,10 +8094,16 @@ export default function App() {
     }
     if (
       account?.role === "employer" &&
-      (page === "employer-overview" || page === "employer-jobs" || page === "employer-applications")
+      (page === "employer-overview" ||
+        page === "employer-jobs" ||
+        page === "employer-applications" ||
+        page === "talent" ||
+        page === "shortlist")
     ) {
       void loadEmployerJobs();
       void loadEmployerApplications();
+      void loadEmployerTalent();
+      void loadEmployerShortlist();
     }
   }, [page, account?.role]);
   // Remember the current screen, so a refresh returns to it.
@@ -7845,7 +8112,7 @@ export default function App() {
     writeStoredView({
       page,
       jobId: selectedJobId,
-      professionalId: selectedProfessionalId,
+      professionalId: selectedProfessionalId ?? undefined,
       cvId: selectedCvId ?? undefined,
     });
   }, [checkingSession, page, selectedJobId, selectedProfessionalId, selectedCvId]);
@@ -7899,6 +8166,29 @@ export default function App() {
       setEmployerApplicants([]);
     }
   };
+  const loadEmployerTalent = async () => {
+    setLoadingTalent(true);
+    try {
+      const { professionals: list } = await apiRequest<{ professionals: TalentProfile[] }>(
+        "/api/employer/talent",
+      );
+      setEmployerTalent(list);
+    } catch {
+      setEmployerTalent([]);
+    } finally {
+      setLoadingTalent(false);
+    }
+  };
+  const loadEmployerShortlist = async () => {
+    try {
+      const { shortlist } = await apiRequest<{ shortlist: ShortlistEntry[] }>(
+        "/api/employer/shortlist",
+      );
+      setShortlistEntries(shortlist);
+    } catch {
+      setShortlistEntries([]);
+    }
+  };
   const reloadAllJobs = async () => {
     await Promise.all([loadJobs(), loadEmployerJobs()]);
   };
@@ -7944,7 +8234,7 @@ export default function App() {
       });
     }
   };
-  const openProfessional = (id: number) => {
+  const openProfessional = (id: string) => {
     setSelectedProfessionalId(id);
     go("talent-profile");
   };
@@ -7971,10 +8261,23 @@ export default function App() {
       go("cvs");
     }
   };
-  const toggleShortlist = (id: number) =>
-    setShortlisted((current) =>
-      current.includes(id) ? current.filter((personId) => personId !== id) : [...current, id],
-    );
+  const toggleShortlist = (id: string) => {
+    const removing = shortlisted.includes(id);
+    if (removing) {
+      setShortlistEntries((current) => current.filter((entry) => entry.professionalId !== id));
+      void apiRequest(`/api/employer/shortlist/${id}`, undefined, "DELETE")
+        .then(loadEmployerShortlist)
+        .catch(loadEmployerShortlist);
+    } else {
+      void apiRequest("/api/employer/shortlist", { professionalId: id })
+        .then(loadEmployerShortlist)
+        .catch(loadEmployerShortlist);
+    }
+  };
+  const saveShortlistNote = async (id: string, note: string, listName: string) => {
+    await apiRequest(`/api/employer/shortlist/${id}`, { note, listName }, "PATCH");
+    await loadEmployerShortlist();
+  };
   if (checkingSession) return <SessionLoading />;
   if (page === "landing") return <Landing go={go} goSignIn={goSignIn} />;
   if (page === "auth")
@@ -8008,12 +8311,15 @@ export default function App() {
             openProfessional={openProfessional}
             jobsList={employerJobs}
             applicants={employerApplicants}
+            talent={employerTalent}
             shortlistCount={shortlisted.length}
             organisationName={account?.organisation?.name ?? ""}
           />
         )}
         {page === "talent" && (
           <TalentDirectory
+            talent={employerTalent}
+            loadingTalent={loadingTalent}
             openProfessional={openProfessional}
             shortlisted={shortlisted}
             toggleShortlist={toggleShortlist}
@@ -8023,8 +8329,13 @@ export default function App() {
           <EmployerTalentProfile
             go={go}
             personId={selectedProfessionalId}
-            shortlisted={shortlisted.includes(selectedProfessionalId)}
-            toggleShortlist={() => toggleShortlist(selectedProfessionalId)}
+            talent={employerTalent}
+            jobsList={employerJobs}
+            organisationName={account?.organisation?.name ?? ""}
+            shortlisted={Boolean(selectedProfessionalId && shortlisted.includes(selectedProfessionalId))}
+            toggleShortlist={() => {
+              if (selectedProfessionalId) toggleShortlist(selectedProfessionalId);
+            }}
           />
         )}
         {page === "post-job" && (
@@ -8059,8 +8370,9 @@ export default function App() {
         )}
         {page === "shortlist" && (
           <ShortlistedTalent
-            shortlisted={shortlisted}
+            entries={shortlistEntries}
             toggleShortlist={toggleShortlist}
+            saveNote={saveShortlistNote}
             openProfessional={openProfessional}
           />
         )}
