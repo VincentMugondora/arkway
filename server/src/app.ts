@@ -1,7 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { createAuthRouter } from "./auth-routes.js";
-import { organisationHandler } from "./organisation.js";
+import { organisationHandler, updateOrganisationHandler } from "./organisation.js";
 import { onboardingHandlers } from "./onboarding.js";
 import { dashboardHandler } from "./dashboard.js";
 import {
@@ -126,6 +126,7 @@ export function createApp(deps: AppDeps) {
   // Employer organisation, created at sign-up.
   const employerOnly = [requireAuth(deps.pool), requireRole("employer")];
   app.get("/api/employer/organisation", ...employerOnly, organisationHandler(deps.pool));
+  app.put("/api/employer/organisation", ...employerOnly, updateOrganisationHandler(deps.pool));
   app.get("/api/employer/applications", ...employerOnly, listEmployerApplicationsHandler(deps.pool));
   app.patch("/api/employer/applications/:id", ...employerOnly, updateEmployerApplicationHandler(deps.pool));
   app.get(
