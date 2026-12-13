@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import type { Pool } from "pg";
 import { inTransaction } from "./db.js";
 import { extractCvFromFile } from "./cv-ai.js";
+import { loadProfileDetails } from "./profile.js";
 import type { CurrentUser } from "./session.js";
 
 export const CV_TEMPLATES = ["Editorial clean", "Modern minimal"] as const;
@@ -229,12 +230,13 @@ async function profileCvDefaults(
   pool: Pool,
   user: CurrentUser,
 ): Promise<{ content: CvContent; profession: string }> {
-  const [{ rows }, uploaded] = await Promise.all([
+  const [{ rows }, uploaded, profileDetails] = await Promise.all([
     pool.query<{ data: Record<string, unknown> }>(
       "SELECT data FROM professional_onboarding WHERE user_id = $1",
       [user.id],
     ),
     latestUploadedCvContent(pool, user.id),
+    loadProfileDetails(pool, user.id),
   ]);
   const data = rows[0]?.data ?? {};
   const str = (key: string, max: number) =>
@@ -264,11 +266,18 @@ async function profileCvDefaults(
   }
 
   const education =
-    uploaded && uploaded.education.length > 0
-      ? uploaded.education
-      : educationLevel
-        ? [{ qualification: educationLevel, institution: "", year: "" }]
-        : [];
+    profileDetails.education.length > 0
+      ? profileDetails.education
+      : uploaded && uploaded.education.length > 0
+        ? uploaded.education
+        : educationLevel
+          ? [{ qualification: educationLevel, institution: "", year: "" }]
+          : [];
+
+  const experience =
+    profileDetails.experience.length > 0
+      ? profileDetails.experience
+      : (uploaded?.experience ?? []);
 
   return {
     profession,
@@ -279,10 +288,10 @@ async function profileCvDefaults(
         headline: uploaded?.personal.headline || profession,
         location: uploaded?.personal.location || location,
         email: uploaded?.personal.email || user.email.trim().slice(0, 120),
-        website: uploaded?.personal.website || "",
+        website: profileDetails.portfolioLinks.slice(0, 200) || uploaded?.personal.website || "",
       },
       summary,
-      experience: uploaded?.experience ?? [],
+      experience,
       education,
       skills,
     },
