@@ -387,6 +387,36 @@ function initialsOf(name: string): string {
     .join("");
 }
 
+function ArcwayLogoSvg({
+  size = 28,
+  color = "#3730A3",
+}: {
+  size?: number;
+  color?: string;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        fill={color}
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M14.5 48.5L24.8 14.2C26.3 9.2 29 7 32 7C35 7 37.7 9.2 39.2 14.2L47.8 36.2C38.6 42.4 27.6 46.6 14.5 48.5ZM32 21.5L26.8 36.5H37.2L32 21.5Z"
+      />
+      <path
+        fill={color}
+        d="M10.5 57L13.2 50.8C27.2 49.4 39.2 45.2 49.4 39.8L54 57H42.6L39.8 49H24.2L21.4 57H10.5Z"
+      />
+    </svg>
+  );
+}
+
 function Brand({ light = false, onClick }: { light?: boolean; onClick?: () => void }) {
   return (
     <button
@@ -394,11 +424,7 @@ function Brand({ light = false, onClick }: { light?: boolean; onClick?: () => vo
       aria-label="Go to home"
       onClick={onClick}
     >
-      <span className="brand-mark">
-        <span />
-        <span />
-        <span />
-      </span>
+      <ArcwayLogoSvg size={28} color={light ? "#FFFFFF" : "#3730A3"} />
       <span>Arcway</span>
     </button>
   );
@@ -412,23 +438,10 @@ function MaterialIcon({ name, className = "" }: { name: string; className?: stri
   );
 }
 
-function ArcwayMark({ small = false }: { small?: boolean }) {
+function ArcwayMark({ small = false, light = false }: { small?: boolean; light?: boolean }) {
   return (
-    <span
-      className={`flex items-center justify-center rounded bg-light-secondary ${small ? "h-6 w-6" : "h-7 w-7"}`}
-      aria-hidden="true"
-    >
-      <svg
-        width={small ? 12 : 14}
-        height={small ? 12 : 14}
-        viewBox="0 0 14 14"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <rect x="2" y="6" width="2" height="6" rx="1" fill="#FFFFFF" />
-        <rect x="6" y="3" width="2" height="9" rx="1" fill="#FFFFFF" />
-        <rect x="10" y="5" width="2" height="7" rx="1" fill="#FFFFFF" />
-      </svg>
+    <span className="inline-flex items-center justify-center" aria-hidden="true">
+      <ArcwayLogoSvg size={small ? 24 : 30} color={light ? "#FFFFFF" : "#3730A3"} />
     </span>
   );
 }
