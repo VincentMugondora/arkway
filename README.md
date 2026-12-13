@@ -250,6 +250,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Tightened Discover Jobs cards to match reference:** removed the extra `Apply on ...` button from `JobRow` cards (keeping it on Job Detail and Saved Jobs), capped card skill chips at 4 per card, prevented title overflow with `min-width: 0` on `.job-main`, and aligned the category filter `<select>` vertically.
 - **Browser QA bug fixes:**
   - Reload job listings with fresh match scores when a signed-in professional navigates to Overview, Discover jobs, or Saved jobs (so match badges appear immediately after finishing Onboarding or editing My Profile without needing a page reload).
   - Kept the CV editor's right-hand Writing assistant panel visible at laptop widths (`190px 1fr 260px`) instead of hiding it via `display: none`.
