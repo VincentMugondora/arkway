@@ -83,6 +83,11 @@ Environment variables:
 | POST   | `/api/auth/resend-verification` | Signed in     | Send a new verification email                |
 | POST   | `/api/auth/forgot-password`     | Public        | Send a reset link (same reply for every email) |
 | POST   | `/api/auth/reset-password`      | Public (token)| Set a new password and sign out all sessions |
+| GET    | `/api/settings`                 | Signed in     | Notification preferences (`emailAlerts`, `applicationReminders`, `vacancyChanges`) |
+| PUT    | `/api/settings`                 | Signed in     | Save notification preferences |
+| PATCH  | `/api/account`                  | Signed in     | Update the signed-in user's full name |
+| POST   | `/api/auth/change-password`     | Signed in     | Verify current password, update password hash, and revoke other sessions |
+| DELETE | `/api/account`                  | Signed in     | Permanently delete the signed-in user's account and clear the session cookie |
 | GET    | `/api/onboarding`               | Professional  | Saved onboarding progress and account details |
 | PUT    | `/api/onboarding`               | Professional  | Save answers for one step (`{ step, data }`) |
 | POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
@@ -242,6 +247,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Milestone 5 (Persist Settings: Account, Security, Visibility, Notifications):** new migration `013_user_settings.sql` adds `user_settings`, and `server/src/settings.ts` adds `GET/PUT /api/settings`, `PATCH /api/account`, `POST /api/auth/change-password`, and `DELETE /api/account`. All four tabs on **Settings** now load and persist real data to PostgreSQL (replacing the hardcoded prototype values).
 - **Milestone 4 (Full Profile persistence and Employer visibility toggle):** new migration `012_profile_details.sql` adds `professional_profiles`, and `server/src/profile.ts` adds `GET /api/profile` and `PUT /api/profile`. Every section on **My Profile** (Work experience, Education, Projects, Certifications, Portfolio & links, Languages) plus the **Employer visibility** toggle now saves to PostgreSQL, and new CVs automatically pull profile experience, education, and portfolio links as well.
 - **Milestone 3 (Persist Saved Jobs in PostgreSQL):** new migration `011_saved_jobs.sql` adds the `saved_jobs` table, and `server/src/saved-jobs.ts` adds `GET /api/saved-jobs`, `POST /api/saved-jobs`, and `DELETE /api/saved-jobs/:jobId`. Saved jobs now load from and sync with the database on professional sign-in instead of living only in browser `localStorage`.
 - **Milestone 2 (Direct "Tailor my CV" from job listings):** clicking **Tailor my CV** on any job detail page opens your latest CV (or creates one pre-filled from your profile and uploaded CV if you have none) directly in the CV editor with that job pre-selected in the Writing assistant's **Match to a job** picker.
