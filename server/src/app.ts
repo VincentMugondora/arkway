@@ -14,6 +14,7 @@ import {
   removeSavedJobHandler,
   saveJobHandler,
 } from "./saved-jobs.js";
+import { getProfileHandler, updateProfileHandler } from "./profile.js";
 import {
   CV_UPLOAD_LIMIT_BYTES,
   CV_UPLOAD_TYPES,
@@ -59,6 +60,10 @@ export function createApp(deps: AppDeps) {
   app.get("/api/onboarding", ...professionalOnly, onboarding.get);
   app.put("/api/onboarding", ...professionalOnly, onboarding.save);
   app.post("/api/onboarding/complete", ...professionalOnly, onboarding.complete);
+
+  // Professional structured profile and employer visibility.
+  app.get("/api/profile", ...professionalOnly, getProfileHandler(deps.pool));
+  app.put("/api/profile", ...professionalOnly, updateProfileHandler(deps.pool));
 
   // Professional dashboard figures, read from the database.
   app.get("/api/dashboard", ...professionalOnly, dashboardHandler(deps.pool));
