@@ -43,7 +43,7 @@ Environment variables:
 | `PORT`         | `8443`                  | Port for the Vite dev server                                            |
 | `NODE_ENV`     | unset                   | Set to `production` to turn on secure cookies and disable the dev mailer |
 | `GEMINI_API_KEY` | none                  | Google Gemini API key used by `POST /api/cvs/suggest` for CV writing suggestions |
-| `GEMINI_MODEL` | `gemini-2.5-flash`      | Optional Gemini model override for CV writing suggestions |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Optional Gemini model override for CV writing suggestions |
 
 ## Scripts
 
@@ -237,7 +237,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 - **Auto-filled CV personal details & Gemini AI writing assistant:**
   - **Auto-fill from account & profile:** `POST /api/cvs` now automatically pre-fills `fullName`, `email`, `location`, `headline`, `summary`, `education`, and `skills` from the signed-in user's account and onboarding profile when `content` is omitted. Opening an existing CV in the editor also fills any blank stable personal fields (`fullName`, `email`, `location`, `headline`) automatically.
-  - **Gemini AI CV writing assistant:** added `POST /api/cvs/suggest` (`server/src/cv-ai.ts`) using `GEMINI_API_KEY` (default model `gemini-2.5-flash`). Wired all four quick actions (`Improve writing`, `Rewrite professionally`, `Highlight relevant skills`, `Tailor to a job`) in the CV editor's right-hand panel, with an optional job selector (active Arcway listings or a custom job title) and explicit `Use suggestion` / `Dismiss` approval.
+  - **Gemini AI CV writing assistant:** added `POST /api/cvs/suggest` (`server/src/cv-ai.ts`) using `GEMINI_API_KEY` (default model `gemini-3.5-flash-lite`). Wired all four quick actions (`Improve writing`, `Rewrite professionally`, `Highlight relevant skills`, `Tailor to a job`) in the CV editor's right-hand panel, with an optional job selector (active Arcway listings or a custom job title) and explicit `Use suggestion` / `Dismiss` approval.
 - **Primary colour updated to home page dark navy (`#172033`):** set `--indigo` and `--blue` in `src/index.css` to `#172033` (hover `#0f172a`), with matching dark navy focus outlines, shadows, and `.auth-brand-panel` gradient. Home page tokens are unchanged.
 - **Visual parity pass on non-home pages (API preserved):** matched the remaining UI details from the Figma export (`code.zip`) while keeping the home page, indigo primary colour (`#3730a3`), and all backend API connections intact:
   - **CV editor:** moved all section editing directly onto the CV paper (`Personal details`, `Professional summary`, `Work experience`, `Education`, `Skills`) so the paper always renders the full editorial layout and defaults to `Professional summary` (`activeSection = 1`), leaving the right-hand collapsible `Writing assistant` panel clean and matching the export. Real autosave and `PUT /api/cvs/:id` persistence stay intact.
