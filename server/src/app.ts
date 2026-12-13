@@ -15,6 +15,7 @@ import {
   createCvHandler,
   cvListHandler,
   downloadCvFileHandler,
+  extractUploadedCvHandler,
   getCvHandler,
   updateCvHandler,
   uploadCvHandler,
@@ -70,6 +71,7 @@ export function createApp(deps: AppDeps) {
     uploadCvHandler(deps.pool),
   );
   app.get("/api/cvs/:id/file", ...professionalOnly, downloadCvFileHandler(deps.pool));
+  app.post("/api/cvs/:id/extract", ...professionalOnly, extractUploadedCvHandler(deps.pool));
 
   // The professional's applications to jobs.
   app.get("/api/applications", ...professionalOnly, listApplicationsHandler(deps.pool));

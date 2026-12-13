@@ -1,6 +1,7 @@
+import { inflateRawSync } from "node:zlib";
 import type { Request, Response } from "express";
 import type { Pool } from "pg";
-import { parseCvContent, type CvContent } from "./cvs.js";
+import { emptyCvContent, parseCvContent, type CvContent } from "./cvs.js";
 import type { CurrentUser } from "./session.js";
 
 const TASKS = [
@@ -28,6 +29,188 @@ interface JobContext {
   company: string;
   description: string;
   skills: string[];
+}
+
+function geminiConfig() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  return { apiKey, model, endpoint };
+}
+
+/** Extracts plain text from word/document.xml inside a DOCX (ZIP) buffer without external packages. */
+function extractDocxText(zip: Buffer): string {
+  // Locate End of Central Directory (signature 0x06054b50) scanning backwards.
+  let eocd = -1;
+  for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
+    if (zip.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return "";
+
+  const totalEntries = zip.readUInt16LE(eocd + 10);
+  let offset = zip.readUInt32LE(eocd + 16);
+
+  for (let n = 0; n < totalEntries && offset + 46 <= zip.length; n++) {
+    if (zip.readUInt32LE(offset) !== 0x02014b50) break;
+    const method = zip.readUInt16LE(offset + 10);
+    const compressedSize = zip.readUInt32LE(offset + 20);
+    const nameLen = zip.readUInt16LE(offset + 28);
+    const extraLen = zip.readUInt16LE(offset + 30);
+    const commentLen = zip.readUInt16LE(offset + 32);
+    const localHeaderOffset = zip.readUInt32LE(offset + 42);
+    const entryName = zip.subarray(offset + 46, offset + 46 + nameLen).toString("utf8");
+    offset += 46 + nameLen + extraLen + commentLen;
+
+    if (entryName !== "word/document.xml") continue;
+    if (localHeaderOffset + 30 > zip.length) return "";
+    const localNameLen = zip.readUInt16LE(localHeaderOffset + 26);
+    const localExtraLen = zip.readUInt16LE(localHeaderOffset + 28);
+    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    const slice = zip.subarray(dataStart, dataStart + compressedSize);
+    const xmlBuf = method === 0 ? slice : method === 8 ? inflateRawSync(slice) : null;
+    if (!xmlBuf) return "";
+    return xmlBuf
+      .toString("utf8")
+      .replace(/<\/w:p>/g, "\n")
+      .replace(/<w:tab\/>/g, " ")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+  return "";
+}
+
+function clampString(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/** Normalizes any parsed JSON from Gemini into a valid CvContent respecting server field limits. */
+function sanitizeExtractedContent(raw: unknown): CvContent {
+  const base = emptyCvContent();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  const obj = raw as Record<string, unknown>;
+  const personal =
+    obj.personal && typeof obj.personal === "object" && !Array.isArray(obj.personal)
+      ? (obj.personal as Record<string, unknown>)
+      : {};
+
+  const experience = Array.isArray(obj.experience)
+    ? obj.experience
+        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+        .slice(0, 20)
+        .map((item) => ({
+          role: clampString(item.role, 120),
+          employer: clampString(item.employer, 120),
+          start: clampString(item.start, 20),
+          end: clampString(item.end, 20),
+          description: clampString(item.description, 2000),
+        }))
+        .filter((item) => item.role || item.employer || item.description)
+    : [];
+
+  const education = Array.isArray(obj.education)
+    ? obj.education
+        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+        .slice(0, 10)
+        .map((item) => ({
+          qualification: clampString(item.qualification, 120),
+          institution: clampString(item.institution, 120),
+          year: clampString(item.year, 20),
+        }))
+        .filter((item) => item.qualification || item.institution)
+    : [];
+
+  const skills = Array.isArray(obj.skills)
+    ? obj.skills
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 40)
+    : [];
+
+  const candidate: CvContent = {
+    template: "Editorial clean",
+    personal: {
+      fullName: clampString(personal.fullName, 120),
+      headline: clampString(personal.headline, 120),
+      location: clampString(personal.location, 120),
+      email: clampString(personal.email, 120),
+      website: clampString(personal.website, 200),
+    },
+    summary: clampString(obj.summary, 2000),
+    experience,
+    education,
+    skills,
+  };
+  return parseCvContent(candidate) ?? base;
+}
+
+/**
+ * Extracts structured CV content from an uploaded PDF or DOCX file using Gemini.
+ * Returns null if GEMINI_API_KEY is not configured or extraction fails.
+ */
+export async function extractCvFromFile(bytes: Buffer, contentType: string): Promise<CvContent | null> {
+  const { apiKey, endpoint } = geminiConfig();
+  if (!apiKey) return null;
+
+  const instruction = [
+    "Extract the exact original content of this CV into JSON.",
+    "STRICT RULES:",
+    "1. Copy ONLY information present in the document. Never invent missing fields; use empty strings or empty arrays.",
+    "2. Preserve all work experience roles, employers, dates, descriptions, education entries, and skills accurately.",
+    "3. Return valid JSON with exact keys:",
+    '   { "personal": { "fullName": "", "headline": "", "location": "", "email": "", "website": "" }, "summary": "", "experience": [{ "role": "", "employer": "", "start": "", "end": "", "description": "" }], "education": [{ "qualification": "", "institution": "", "year": "" }], "skills": [""] }',
+  ].join("\n");
+
+  const parts: Record<string, unknown>[] = [{ text: instruction }];
+  if (contentType === "application/pdf") {
+    parts.push({
+      inlineData: {
+        mimeType: "application/pdf",
+        data: bytes.toString("base64"),
+      },
+    });
+  } else {
+    const docxText = extractDocxText(bytes);
+    if (!docxText) return null;
+    parts.push({ text: `CV DOCUMENT TEXT:\n${docxText.slice(0, 25000)}` });
+  }
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      console.error("Gemini CV extraction error:", response.status, errText.slice(0, 400));
+      return null;
+    }
+    const payload = (await response.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    };
+    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    if (!rawText) return null;
+    return sanitizeExtractedContent(JSON.parse(rawText));
+  } catch (err) {
+    console.error("CV extraction failed:", err);
+    return null;
+  }
 }
 
 async function loadJobContext(pool: Pool, jobId: number): Promise<JobContext | null> {
@@ -106,7 +289,9 @@ function buildPrompt(params: {
   } else if (section === "Work experience") {
     lines.push(
       "",
-      "Output `suggestedText` as a concise, impact-focused description for the focused work experience entry (2 to 4 short lines, no invented metrics).",
+      activeRole
+        ? "Output `suggestedText` as a concise, impact-focused description for the focused work experience entry (2 to 4 short lines, no invented metrics)."
+        : "The user has not added a role description yet. Output `suggestedText` as a concise, grounded role summary based only on their existing CV/profile profession and skills (no invented employers or metrics).",
     );
   } else if (section === "Skills") {
     lines.push(
@@ -116,7 +301,7 @@ function buildPrompt(params: {
   } else {
     lines.push(
       "",
-      "Output `suggestedText` as a short, practical suggestion for improving the Education section based only on the user's existing details.",
+      "Output `suggestedText` as a clean, polished qualification title for the user's primary Education entry (under 110 characters), grounded strictly in their existing education details.",
     );
   }
 
@@ -127,7 +312,7 @@ function buildPrompt(params: {
 export function suggestCvHandler(pool: Pool) {
   return async (req: Request, res: Response) => {
     const user = res.locals.user as CurrentUser;
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    const { apiKey, endpoint } = geminiConfig();
     if (!apiKey) {
       res.status(503).json({
         error: "AI writing assistant is not configured yet. Add GEMINI_API_KEY to .env and restart the server.",
@@ -167,8 +352,6 @@ export function suggestCvHandler(pool: Pool) {
     const profile = rows[0]?.data ?? {};
 
     const prompt = buildPrompt({ task, section, cv, target, roleIndex, profile, job });
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     let response: globalThis.Response;
     try {
@@ -232,6 +415,7 @@ export function suggestCvHandler(pool: Pool) {
       suggestion: {
         task,
         section,
+        roleIndex,
         headline,
         rationale,
         suggestedText: suggestedText || suggestedSkills.join(", "),

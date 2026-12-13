@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import type { Pool } from "pg";
 import { inTransaction } from "./db.js";
+import { extractCvFromFile } from "./cv-ai.js";
 import type { CurrentUser } from "./session.js";
 
 export const CV_TEMPLATES = ["Editorial clean", "Modern minimal"] as const;
@@ -358,13 +359,16 @@ export function uploadCvHandler(pool: Pool) {
       return;
     }
     const name = fileName.replace(/\.(pdf|docx)$/i, "").trim().slice(0, 120) || "Uploaded CV";
+    const extracted = await extractCvFromFile(bytes, type);
+    const initialContent = extracted ?? emptyCvContent();
+    const initialTarget = initialContent.personal.headline || "";
 
     const row = await inTransaction(pool, async (client) => {
       const inserted = await client.query<{ id: string }>(
         `INSERT INTO cvs (user_id, name, target, content)
-         VALUES ($1, $2, '', $3::jsonb)
+         VALUES ($1, $2, $3, $4::jsonb)
          RETURNING id`,
-        [user.id, name, JSON.stringify(emptyCvContent())],
+        [user.id, name, initialTarget, JSON.stringify(initialContent)],
       );
       await client.query(
         `INSERT INTO cv_files (cv_id, file_name, content_type, size_bytes, data)
@@ -376,6 +380,47 @@ export function uploadCvHandler(pool: Pool) {
       return rows[0];
     });
     res.status(201).json({ cv: toDetail(row) });
+  };
+}
+
+/** POST /api/cvs/:id/extract: read the stored PDF or DOCX of an uploaded CV into its editable sections. */
+export function extractUploadedCvHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    const { rows: fileRows } = await pool.query<{ content_type: string; data: Buffer }>(
+      `SELECT f.content_type, f.data
+         FROM cv_files f JOIN cvs c ON c.id = f.cv_id
+        WHERE f.cv_id = $1 AND c.user_id = $2`,
+      [id, user.id],
+    );
+    if (!fileRows[0]) {
+      res.status(404).json({ error: "No uploaded file is attached to this CV." });
+      return;
+    }
+    if (!process.env.GEMINI_API_KEY?.trim()) {
+      res.status(503).json({ error: "Add GEMINI_API_KEY to .env and restart the server to read uploaded CVs." });
+      return;
+    }
+    const extracted = await extractCvFromFile(fileRows[0].data, fileRows[0].content_type);
+    if (!extracted) {
+      res.status(502).json({ error: "Could not read content from the uploaded file. Try again or fill in manually." });
+      return;
+    }
+    const { rows } = await pool.query<CvRow>(
+      `UPDATE cvs
+          SET content = $3::jsonb,
+              target = CASE WHEN target = '' THEN $4 ELSE target END,
+              updated_at = now()
+        WHERE id = $1 AND user_id = $2
+        RETURNING ${CV_COLUMNS}`,
+      [id, user.id, JSON.stringify(extracted), extracted.personal.headline || ""],
+    );
+    res.json({ cv: toDetail(rows[0]) });
   };
 }
 
