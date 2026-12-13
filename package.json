@@ -7,6 +7,8 @@
     "dev": "node scripts/dev.mjs",
     "start": "tsx --env-file-if-exists=.env server/src/index.ts",
     "build": "vite build",
+    "build:prod": "vite build && tsc -p server/tsconfig.json --noEmit",
+    "start:prod": "tsx --env-file-if-exists=.env server/src/migrate-cli.ts && tsx --env-file-if-exists=.env server/src/index.ts",
     "preview": "vite preview",
     "format": "oxfmt",
     "api": "tsx watch --env-file-if-exists=.env server/src/index.ts",
