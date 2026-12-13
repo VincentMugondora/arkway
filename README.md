@@ -264,6 +264,12 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Production Milestone 2 (Environment, Robots, and Deployment Scripts):**
+  - Added production startup warnings in `server/src/index.ts` when `APP_ORIGIN`, `RESEND_API_KEY`, or `GEMINI_API_KEY` are missing in `NODE_ENV=production`.
+  - Cleaned and expanded `.env.example` with all production variables (`NODE_ENV`, `PORT`, `APP_ORIGIN`, database SSL, Gemini, Resend, and scheduled job sync).
+  - Added `build:prod` and `start:prod` scripts to `package.json` (running `migrate-cli.ts` safely before starting the server).
+  - Updated `public/robots.txt` to allow crawling public pages while keeping `/api/` disallowed.
+
 - **Production Milestone 1 (Server, Static Serving, and Security Hardening):**
   - Updated `server/src/app.ts` to enable `trust proxy` in production, set security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and production `Strict-Transport-Security`), raise JSON body limit to `256kb` for large CVs, return JSON `404` for unknown `/api/*` routes, and serve the built `dist/` SPA with an `index.html` fallback when `NODE_ENV=production`.
   - Updated `server/src/index.ts` to read `PORT ?? API_PORT ?? 4000` and handle graceful `SIGTERM` / `SIGINT` shutdown.
