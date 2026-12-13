@@ -10,6 +10,11 @@ import {
   updateApplicationHandler,
 } from "./applications.js";
 import {
+  listSavedJobsHandler,
+  removeSavedJobHandler,
+  saveJobHandler,
+} from "./saved-jobs.js";
+import {
   CV_UPLOAD_LIMIT_BYTES,
   CV_UPLOAD_TYPES,
   createCvHandler,
@@ -74,6 +79,11 @@ export function createApp(deps: AppDeps) {
   );
   app.get("/api/cvs/:id/file", ...professionalOnly, downloadCvFileHandler(deps.pool));
   app.post("/api/cvs/:id/extract", ...professionalOnly, extractUploadedCvHandler(deps.pool));
+
+  // The professional's saved (bookmarked) jobs.
+  app.get("/api/saved-jobs", ...professionalOnly, listSavedJobsHandler(deps.pool));
+  app.post("/api/saved-jobs", ...professionalOnly, saveJobHandler(deps.pool));
+  app.delete("/api/saved-jobs/:jobId", ...professionalOnly, removeSavedJobHandler(deps.pool));
 
   // The professional's applications to jobs.
   app.get("/api/applications", ...professionalOnly, listApplicationsHandler(deps.pool));
