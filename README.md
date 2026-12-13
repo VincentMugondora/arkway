@@ -280,6 +280,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Final UI polish pass (`src/index.css`):** vertically centered `<select>` text across Onboarding and modals, added clean spacing for the My Profile Skills input and helper text, and constrained `.messages-layout` height with internal scrolling so the message composer stays above the fold on desktop screens.
+
 - **Workspace credits footer, metadata, and Job Detail category fix:** added `CreditsFooter` (`Designed by Munyaradzi Mamu · Developed by Vincent Mugondora (vincentmugondora.com · zimnovate.co.zw)`) to both `AppShell` and `EmployerShell` in `src/App.tsx`, added author metadata and `index, follow` to `index.html`, and fixed the hardcoded `"Product & Design"` chip on `JobDetail` to render `job.category`.
 
 - **Production Milestone 4 (Employer Verification Utility and Pre-Launch Cleanup):**
