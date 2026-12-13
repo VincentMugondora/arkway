@@ -112,7 +112,8 @@ Environment variables:
 | GET    | `/api/applications`             | Professional  | The professional's applications, most recent first |
 | POST   | `/api/applications`             | Professional  | Apply to an employer job with one of the professional's CVs, or record a referral to an imported listing (no CV) |
 | PATCH  | `/api/applications/:id`         | Professional  | Change the note on an application, or the status of an external referral (the employer sets a direct application's status) |
-| GET    | `/api/employer/organisation`    | Employer      | The organisation saved at sign-up            |
+| GET    | `/api/employer/organisation`    | Employer      | The employer's organisation profile (including description, culture note, and contact email) |
+| PUT    | `/api/employer/organisation`    | Employer      | Update the employer's organisation profile details |
 | GET    | `/api/jobs`                     | Public        | Active listings from employers and job sites, newest first. Imported listings have `external: true` and an `applyUrl` |
 | GET    | `/api/jobs/:id`                 | Public        | One active listing (imported listings use ids above 1000000000) |
 | GET    | `/api/employer/jobs`            | Employer      | The organisation's listings, all statuses    |
@@ -258,6 +259,11 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - Product name: the PRD uses both "Arcway" and "Kwanisa". The app uses Arcway.
 
 ## Changelog
+
+- **Employer Milestone 3 (Organisation Profile and Employer Settings):**
+  - Added migration `016_organisation_profile.sql` (`description`, `culture_note`, `contact_email` on `organisations`) and `PUT /api/employer/organisation` in `server/src/organisation.ts` and `server/src/app.ts`.
+  - Wired `OrganisationProfile` in `src/App.tsx` to `GET/PUT /api/employer/organisation` (replacing hardcoded `"Northstar Digital"` values) and refreshed the signed-in sidebar organisation name on save.
+  - Wired `EmployerSettings` in `src/App.tsx` to the real `/api/account`, `/api/auth/change-password`, `/api/settings`, and `DELETE /api/account` endpoints.
 
 - **Employer Milestone 2 (Discover Talent Directory and Shortlist):**
   - Added migration `015_employer_shortlist.sql` (`employer_shortlist` table) and `server/src/employer-talent.ts` (`GET /api/employer/talent`, `GET /api/employer/talent/:id`, `GET/POST/PATCH/DELETE /api/employer/shortlist`).
