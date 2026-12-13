@@ -42,6 +42,8 @@ Environment variables:
 | `APP_ORIGIN`   | `http://localhost:8443` | Front-end address used in links inside emails                           |
 | `PORT`         | `8443`                  | Port for the Vite dev server                                            |
 | `NODE_ENV`     | unset                   | Set to `production` to turn on secure cookies and disable the dev mailer |
+| `GEMINI_API_KEY` | none                  | Google Gemini API key used by `POST /api/cvs/suggest` for CV writing suggestions |
+| `GEMINI_MODEL` | `gemini-2.5-flash`      | Optional Gemini model override for CV writing suggestions |
 
 ## Scripts
 
@@ -86,7 +88,8 @@ Environment variables:
 | POST   | `/api/onboarding/complete`      | Professional  | Finish onboarding; 400 lists missing required answers |
 | GET    | `/api/dashboard`                | Professional  | Profile completeness, open listing counts, the professional's application counts and CV count (with the latest CV), read from the database |
 | GET    | `/api/cvs`                      | Professional  | The signed-in professional's CV versions, most recently updated first |
-| POST   | `/api/cvs`                      | Professional  | Create a CV with a name, target role and content (checked on the server) |
+| POST   | `/api/cvs`                      | Professional  | Create a CV with a name, target role and content (pre-filled from account/profile when `content` is omitted) |
+| POST   | `/api/cvs/suggest`              | Professional  | Generate a grounded Gemini AI writing suggestion for a CV section (optionally tailored to a job) |
 | POST   | `/api/cvs/uploads`              | Professional  | Keep an uploaded PDF or DOCX (raw file body, up to 5 MB, name in `X-File-Name`) as a new CV |
 | GET    | `/api/cvs/:id/file`             | Professional  | Download the original uploaded file of one of the professional's CVs |
 | GET    | `/api/cvs/:id`                  | Professional  | One of the professional's CVs, with its content (404 for anyone else's) |
@@ -232,6 +235,9 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Auto-filled CV personal details & Gemini AI writing assistant:**
+  - **Auto-fill from account & profile:** `POST /api/cvs` now automatically pre-fills `fullName`, `email`, `location`, `headline`, `summary`, `education`, and `skills` from the signed-in user's account and onboarding profile when `content` is omitted. Opening an existing CV in the editor also fills any blank stable personal fields (`fullName`, `email`, `location`, `headline`) automatically.
+  - **Gemini AI CV writing assistant:** added `POST /api/cvs/suggest` (`server/src/cv-ai.ts`) using `GEMINI_API_KEY` (default model `gemini-2.5-flash`). Wired all four quick actions (`Improve writing`, `Rewrite professionally`, `Highlight relevant skills`, `Tailor to a job`) in the CV editor's right-hand panel, with an optional job selector (active Arcway listings or a custom job title) and explicit `Use suggestion` / `Dismiss` approval.
 - **Primary colour updated to home page dark navy (`#172033`):** set `--indigo` and `--blue` in `src/index.css` to `#172033` (hover `#0f172a`), with matching dark navy focus outlines, shadows, and `.auth-brand-panel` gradient. Home page tokens are unchanged.
 - **Visual parity pass on non-home pages (API preserved):** matched the remaining UI details from the Figma export (`code.zip`) while keeping the home page, indigo primary colour (`#3730a3`), and all backend API connections intact:
   - **CV editor:** moved all section editing directly onto the CV paper (`Personal details`, `Professional summary`, `Work experience`, `Education`, `Skills`) so the paper always renders the full editorial layout and defaults to `Professional summary` (`activeSection = 1`), leaving the right-hand collapsible `Writing assistant` panel clean and matching the export. Real autosave and `PUT /api/cvs/:id` persistence stay intact.

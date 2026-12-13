@@ -171,13 +171,77 @@ export function cvListHandler(pool: Pool) {
   };
 }
 
+/** Loads stable account and profile details so a new CV starts pre-filled instead of blank. */
+async function profileCvDefaults(
+  pool: Pool,
+  user: CurrentUser,
+): Promise<{ content: CvContent; profession: string }> {
+  const { rows } = await pool.query<{ data: Record<string, unknown> }>(
+    "SELECT data FROM professional_onboarding WHERE user_id = $1",
+    [user.id],
+  );
+  const data = rows[0]?.data ?? {};
+  const str = (key: string, max: number) =>
+    typeof data[key] === "string" ? data[key].trim().slice(0, max) : "";
+
+  const profession = str("profession", 120);
+  const location = str("location", 120);
+  const summary = str("summary", 2000);
+  const educationLevel = str("educationLevel", 120);
+  const rawSkills = str("skills", 500);
+  const skills = rawSkills
+    ? rawSkills
+        .split(",")
+        .map((s) => s.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, MAX_SKILLS)
+    : [];
+
+  return {
+    profession,
+    content: {
+      template: "Editorial clean",
+      personal: {
+        fullName: user.fullName.trim().slice(0, 120),
+        headline: profession,
+        location,
+        email: user.email.trim().slice(0, 120),
+        website: "",
+      },
+      summary,
+      experience: [],
+      education: educationLevel ? [{ qualification: educationLevel, institution: "", year: "" }] : [],
+      skills,
+    },
+  };
+}
+
 /** POST /api/cvs: save a new CV for the signed-in professional. */
 export function createCvHandler(pool: Pool) {
   return async (req: Request, res: Response) => {
     const user = res.locals.user as CurrentUser;
     const header = parseCvHeader(req.body ?? {}, true);
-    const content = parseCvContent(req.body?.content ?? emptyCvContent());
-    if (!header || !content) {
+    if (!header) {
+      res.status(400).json({ error: "Check the CV details and try again." });
+      return;
+    }
+
+    let content: CvContent | null;
+    let name = header.name;
+    let target = header.target ?? "";
+
+    if (req.body?.content === undefined) {
+      const defaults = await profileCvDefaults(pool, user);
+      content = defaults.content;
+      if (!target && defaults.profession) target = defaults.profession;
+      if (name === "Untitled CV" && defaults.profession) {
+        name = `${defaults.profession} CV`.slice(0, 120);
+      }
+    } else {
+      content = parseCvContent(req.body.content);
+    }
+
+    if (!content) {
       res.status(400).json({ error: "Check the CV details and try again." });
       return;
     }
@@ -185,7 +249,7 @@ export function createCvHandler(pool: Pool) {
       `INSERT INTO cvs (user_id, name, target, content)
        VALUES ($1, $2, $3, $4::jsonb)
        RETURNING ${CV_COLUMNS}`,
-      [user.id, header.name, header.target ?? "", JSON.stringify(content)],
+      [user.id, name, target, JSON.stringify(content)],
     );
     res.status(201).json({ cv: toDetail(rows[0]) });
   };

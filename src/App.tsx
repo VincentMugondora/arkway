@@ -3259,7 +3259,7 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
     }
   };
 
-  // Saves a new, empty CV and opens it in the editor.
+  // Saves a new CV pre-filled from the user's account and profile, then opens it in the editor.
   const createCv = async () => {
     setCreating(true);
     setCreateError("");
@@ -3267,7 +3267,6 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
       const { cv } = await apiRequest<{ cv: CvDetailItem }>("/api/cvs", {
         name: "Untitled CV",
         target: "",
-        content: emptyCvContent(),
       });
       openCv(cv.id);
     } catch (caught) {
@@ -3433,7 +3432,26 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
 
 type CvSaveState = "saved" | "unsaved" | "saving" | "error";
 
-function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null }) {
+type CvAiSuggestion = {
+  task: string;
+  section: string;
+  headline: string;
+  rationale: string;
+  suggestedText: string;
+  suggestedSkills: string[];
+};
+
+function Editor({
+  go,
+  cvId,
+  account,
+  jobs,
+}: {
+  go: (page: Page) => void;
+  cvId: number | null;
+  account: AccountUser | null;
+  jobs: Job[];
+}) {
   const [cv, setCv] = useState<CvDetailItem | null>(null);
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
@@ -3446,22 +3464,49 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
   const [previewMode, setPreviewMode] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
   const [activeSection, setActiveSection] = useState(1);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiSuggestion, setAiSuggestion] = useState<CvAiSuggestion | null>(null);
+  const [aiDismissed, setAiDismissed] = useState(false);
+  const [selectedJobId, setSelectedJobId] = useState<string>("");
+  const [customJobTitle, setCustomJobTitle] = useState("");
   // Counts edits, so a save that finishes after newer edits does not mark them as saved.
   const editsRef = useRef(0);
 
-  // Load the CV the person opened from the list.
+  // Load the CV the person opened from the list, and pre-fill any missing stable personal details from their profile.
   useEffect(() => {
     if (cvId === null) return;
     let active = true;
     void (async () => {
       try {
-        const { cv: loaded } = await apiRequest<{ cv: CvDetailItem }>(`/api/cvs/${cvId}`);
+        const [{ cv: loaded }, onboarding] = await Promise.all([
+          apiRequest<{ cv: CvDetailItem }>(`/api/cvs/${cvId}`),
+          apiRequest<ProfileResponse>("/api/onboarding").catch(() => null),
+        ]);
         if (!active) return;
+        const p = loaded.content.personal;
+        const fallbackName = onboarding?.user.fullName || account?.fullName || "";
+        const fallbackEmail = onboarding?.user.email || account?.email || "";
+        const fallbackLocation = onboarding ? answerText(onboarding.data.location) : "";
+        const fallbackHeadline = onboarding ? answerText(onboarding.data.profession) : "";
+        const mergedPersonal = {
+          fullName: p.fullName || fallbackName,
+          email: p.email || fallbackEmail,
+          location: p.location || fallbackLocation,
+          headline: p.headline || fallbackHeadline,
+          website: p.website,
+        };
+        const prefilled =
+          mergedPersonal.fullName !== p.fullName ||
+          mergedPersonal.email !== p.email ||
+          mergedPersonal.location !== p.location ||
+          mergedPersonal.headline !== p.headline;
+
         setCv(loaded);
         setName(loaded.name);
-        setTarget(loaded.target);
-        setDraft(loaded.content);
-        setSaveState("saved");
+        setTarget(loaded.target || fallbackHeadline);
+        setDraft({ ...loaded.content, personal: mergedPersonal });
+        setSaveState(prefilled ? "unsaved" : "saved");
       } catch (caught) {
         if (active) setLoadError(errorMessage(caught));
       }
@@ -3469,7 +3514,60 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
     return () => {
       active = false;
     };
-  }, [cvId]);
+  }, [cvId, account?.fullName, account?.email]);
+
+  const requestSuggestion = async (task: string) => {
+    if (!draft) return;
+    setAiLoading(true);
+    setAiError("");
+    setAiDismissed(false);
+    try {
+      const payload: Record<string, unknown> = {
+        task,
+        section: CV_SECTIONS[activeSection],
+        target,
+        content: draft,
+        roleIndex: 0,
+      };
+      if (selectedJobId && selectedJobId !== "custom") {
+        payload.jobId = Number(selectedJobId);
+      } else if (selectedJobId === "custom" && customJobTitle.trim()) {
+        payload.jobTitle = customJobTitle.trim();
+      }
+      const { suggestion } = await apiRequest<{ suggestion: CvAiSuggestion }>("/api/cvs/suggest", payload);
+      setAiSuggestion(suggestion);
+    } catch (caught) {
+      setAiError(errorMessage(caught));
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const applySuggestion = () => {
+    if (!aiSuggestion || !draft) return;
+    const sec = aiSuggestion.section;
+    if (sec === "Personal details") {
+      edit((c) => ({ ...c, personal: { ...c.personal, headline: aiSuggestion.suggestedText.slice(0, 120) } }));
+    } else if (sec === "Professional summary") {
+      edit((c) => ({ ...c, summary: aiSuggestion.suggestedText.slice(0, 2000) }));
+    } else if (sec === "Work experience" && draft.experience.length > 0) {
+      edit((c) => ({
+        ...c,
+        experience: patchAt(c.experience, 0, { description: aiSuggestion.suggestedText.slice(0, 2000) }),
+      }));
+    } else if (sec === "Skills") {
+      const nextSkills =
+        aiSuggestion.suggestedSkills.length > 0
+          ? aiSuggestion.suggestedSkills
+          : aiSuggestion.suggestedText
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+      edit((c) => ({ ...c, skills: nextSkills.slice(0, CV_LIMITS.skills) }));
+    }
+    setAiSuggestion(null);
+    setAiDismissed(true);
+  };
 
   // Saves the whole CV: its name, target role and content.
   const saveNow = async () => {
@@ -3979,26 +4077,104 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
             <div className="ai-context">
               <span>WORKING ON</span>
               <strong>{CV_SECTIONS[activeSection]}</strong>
-              <p>Recommendations use only information already in your profile.</p>
+              <p>Recommendations use only information already in your profile and CV.</p>
             </div>
-            <div className="suggestion-card">
-              <span>
-                <Sparkles size={14} /> SUGGESTION
-              </span>
-              <h3>Improve writing</h3>
-              <p>Suggestions appear here once the writing assistant is connected.</p>
-              <div>
-                <Button disabled>Use suggestion</Button>
-                <Button variant="quiet" disabled>
-                  Dismiss
-                </Button>
+            <div className="ai-job-picker">
+              <label>
+                <span>MATCH TO A JOB (OPTIONAL)</span>
+                <select
+                  value={selectedJobId}
+                  onChange={(event) => setSelectedJobId(event.target.value)}
+                >
+                  <option value="">General improvement</option>
+                  {jobs.map((job) => (
+                    <option key={job.id} value={String(job.id)}>
+                      {job.title} · {job.company}
+                    </option>
+                  ))}
+                  <option value="custom">Custom job title…</option>
+                </select>
+              </label>
+              {selectedJobId === "custom" && (
+                <input
+                  value={customJobTitle}
+                  maxLength={120}
+                  placeholder="e.g. Senior Frontend Engineer"
+                  onChange={(event) => setCustomJobTitle(event.target.value)}
+                />
+              )}
+            </div>
+            {aiError && (
+              <p className="form-error" role="alert">
+                {aiError}
+              </p>
+            )}
+            {aiLoading ? (
+              <div className="suggestion-card">
+                <span>
+                  <Sparkles size={14} /> THINKING
+                </span>
+                <h3>Reviewing your {CV_SECTIONS[activeSection].toLowerCase()}…</h3>
+                <p>Writing a grounded suggestion based on your real details.</p>
               </div>
-            </div>
+            ) : aiSuggestion ? (
+              <div className="suggestion-card">
+                <span>
+                  <Sparkles size={14} /> SUGGESTION
+                </span>
+                <h3>{aiSuggestion.headline}</h3>
+                <p>{aiSuggestion.suggestedText}</p>
+                {aiSuggestion.rationale && <small className="ai-rationale">{aiSuggestion.rationale}</small>}
+                <div>
+                  <Button
+                    onClick={applySuggestion}
+                    disabled={
+                      aiSuggestion.section === "Education" ||
+                      (aiSuggestion.section === "Work experience" && draft.experience.length === 0)
+                    }
+                  >
+                    Use suggestion
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    onClick={() => {
+                      setAiSuggestion(null);
+                      setAiDismissed(true);
+                    }}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            ) : aiDismissed ? (
+              <div className="suggestion-done">
+                <CheckCircle2 size={22} />
+                <strong>All reviewed</strong>
+                <p>You’re in control of every change.</p>
+              </div>
+            ) : (
+              <div className="suggestion-card">
+                <span>
+                  <Sparkles size={14} /> SUGGESTION
+                </span>
+                <h3>Make this section stronger</h3>
+                <p>Pick a quick action below to get a tailored suggestion you can approve or dismiss.</p>
+                <div>
+                  <Button onClick={() => void requestSuggestion("Improve writing")}>
+                    Improve writing
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="ai-actions">
               <span>QUICK ACTIONS</span>
               {["Improve writing", "Rewrite professionally", "Highlight relevant skills", "Tailor to a job"].map(
                 (action) => (
-                  <button key={action} disabled title="Writing assistant is not connected yet">
+                  <button
+                    key={action}
+                    disabled={aiLoading}
+                    onClick={() => void requestSuggestion(action)}
+                  >
                     <MessageSquareText size={16} />
                     {action}
                     <ArrowRight size={14} />
@@ -6601,7 +6777,7 @@ export default function App() {
       />
     );
   if (page === "onboarding") return <Onboarding go={go} />;
-  if (page === "editor") return <Editor go={go} cvId={selectedCvId} />;
+  if (page === "editor") return <Editor go={go} cvId={selectedCvId} account={account} jobs={jobList} />;
   if (EMPLOYER_PAGES.includes(page)) {
     return (
       <EmployerShell page={page} go={go} shortlistCount={shortlisted.length} account={account}>

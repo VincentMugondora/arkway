@@ -19,6 +19,7 @@ import {
   updateCvHandler,
   uploadCvHandler,
 } from "./cvs.js";
+import { suggestCvHandler } from "./cv-ai.js";
 import { requireAuth, requireRole } from "./session.js";
 import {
   createJobHandler,
@@ -58,6 +59,7 @@ export function createApp(deps: AppDeps) {
   // The professional's CV versions.
   app.get("/api/cvs", ...professionalOnly, cvListHandler(deps.pool));
   app.post("/api/cvs", ...professionalOnly, createCvHandler(deps.pool));
+  app.post("/api/cvs/suggest", ...professionalOnly, suggestCvHandler(deps.pool));
   app.get("/api/cvs/:id", ...professionalOnly, getCvHandler(deps.pool));
   app.put("/api/cvs/:id", ...professionalOnly, updateCvHandler(deps.pool));
   // An uploaded PDF or DOCX is sent as the raw file body, so only this route accepts those types.
