@@ -7781,9 +7781,126 @@ function EmployerMessages({ openProfessional }: { openProfessional: (id: string)
   );
 }
 
-function OrganisationProfile() {
+type OrganisationDetail = {
+  name: string;
+  industry: string;
+  size: string;
+  location: string;
+  website: string | null;
+  accountType: string;
+  verificationStatus: string;
+  description: string;
+  cultureNote: string;
+  contactEmail: string;
+};
+
+const ORG_INDUSTRIES = [
+  "Technology",
+  "Financial services",
+  "Professional services",
+  "Education",
+];
+const ORG_SIZES = ["1–10 people", "11–50 people", "51–200 people", "201+ people"];
+const ORG_ACCOUNT_TYPES = [
+  "Company hiring team",
+  "Recruitment agency",
+  "Independent recruiter",
+];
+
+function OrganisationProfile({
+  activeJobCount,
+  onOrganisationUpdated,
+}: {
+  activeJobCount: number;
+  onOrganisationUpdated: () => Promise<AccountUser | null>;
+}) {
+  const [org, setOrg] = useState<OrganisationDetail | null>(null);
+  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  const [name, setName] = useState("");
+  const [industry, setIndustry] = useState(ORG_INDUSTRIES[0]);
+  const [size, setSize] = useState(ORG_SIZES[1]);
+  const [location, setLocation] = useState("");
+  const [website, setWebsite] = useState("");
+  const [accountType, setAccountType] = useState(ORG_ACCOUNT_TYPES[0]);
+  const [description, setDescription] = useState("");
+  const [cultureNote, setCultureNote] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+
+  const hydrate = (data: OrganisationDetail) => {
+    setOrg(data);
+    setName(data.name);
+    setIndustry(data.industry);
+    setSize(data.size);
+    setLocation(data.location);
+    setWebsite(data.website ?? "");
+    setAccountType(data.accountType);
+    setDescription(data.description ?? "");
+    setCultureNote(data.cultureNote ?? "");
+    setContactEmail(data.contactEmail ?? "");
+  };
+
+  useEffect(() => {
+    let active = true;
+    void apiRequest<{ organisation: OrganisationDetail }>("/api/employer/organisation")
+      .then(({ organisation }) => {
+        if (active) hydrate(organisation);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Could not load organisation.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveProfile = async () => {
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    try {
+      const { organisation } = await apiRequest<{ organisation: OrganisationDetail }>(
+        "/api/employer/organisation",
+        {
+          name,
+          industry,
+          size,
+          location,
+          website: website.trim() || null,
+          accountType,
+          description,
+          cultureNote,
+          contactEmail,
+        },
+        "PUT",
+      );
+      hydrate(organisation);
+      setEditing(false);
+      setSaved(true);
+      await onOrganisationUpdated();
+      window.setTimeout(() => setSaved(false), 2200);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save organisation profile.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <main className="app-page employer-page">
+        <p>Loading organisation profile…</p>
+      </main>
+    );
+  }
+
   return (
     <main className="app-page employer-page">
       <PageHeader
@@ -7791,38 +7908,62 @@ function OrganisationProfile() {
         title="Present your organisation clearly."
         copy="Professionals use this information to understand who is hiring and why."
         action={
-          <Button
-            onClick={() => {
-              if (editing) {
-                setSaved(true);
-                window.setTimeout(() => setSaved(false), 1800);
-              }
-              setEditing(!editing);
-            }}
-          >
-            {editing ? <Check size={15} /> : <FilePenLine size={15} />}
-            {editing ? "Save profile" : "Edit profile"}
-          </Button>
+          <div style={{ display: "flex", gap: 8 }}>
+            {editing && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (org) hydrate(org);
+                  setEditing(false);
+                  setError("");
+                }}
+              >
+                Cancel
+              </Button>
+            )}
+            <Button
+              disabled={saving}
+              onClick={() => {
+                if (editing) {
+                  void saveProfile();
+                } else {
+                  setEditing(true);
+                }
+              }}
+            >
+              {editing ? <Check size={15} /> : <FilePenLine size={15} />}
+              {saving ? "Saving..." : editing ? "Save profile" : "Edit profile"}
+            </Button>
+          </div>
         }
       />
       {saved && (
         <div className="save-confirmation">
-          <CheckCircle2 size={17} /> Organisation profile saved in this prototype.
+          <CheckCircle2 size={17} /> Organisation profile saved.
         </div>
       )}
+      {error && <p className="field-error" style={{ marginBottom: 14 }}>{error}</p>}
       <section className="organisation-profile-layout">
         <aside className="panel organisation-card">
-          <div className="organisation-logo">ND</div>
-          <h2>Northstar Digital</h2>
-          <p>Technology & financial services</p>
+          <div className="organisation-logo">{initialsOf(name || "AR")}</div>
+          <h2>{name || "Your organisation"}</h2>
+          <p>{industry}</p>
           <span>
-            <MapPin size={14} /> Harare, Zimbabwe
+            <MapPin size={14} /> {location || "Location not set"}
           </span>
           <div className="organisation-verification">
             <ShieldCheck size={15} />
             <span>
-              <b>Verification not completed</b>
-              <small>No verification badge is displayed publicly.</small>
+              <b>
+                {org?.verificationStatus === "verified"
+                  ? "Verified organisation"
+                  : "Verification pending"}
+              </b>
+              <small>
+                {org?.verificationStatus === "verified"
+                  ? "Verification badge is shown on your listings."
+                  : "Standard listings are active while verification is pending."}
+              </small>
             </span>
           </div>
         </aside>
@@ -7830,41 +7971,124 @@ function OrganisationProfile() {
           <article className="panel">
             <span>ABOUT THE ORGANISATION</span>
             {editing ? (
-              <textarea defaultValue="Northstar Digital builds clear, inclusive financial products for customers across Southern Africa." />
+              <textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="Describe your mission, products, and the impact your team makes."
+              />
             ) : (
               <p>
-                Northstar Digital builds clear, inclusive financial products for customers across
-                Southern Africa.
+                {description ||
+                  "Add a short overview of your organisation so professionals understand your work."}
               </p>
             )}
           </article>
           <article className="panel organisation-facts">
             <span>ORGANISATION INFORMATION</span>
-            <div>
-              <p>
-                <small>Industry</small>
-                <b>Technology & financial services</b>
-              </p>
-              <p>
-                <small>Organisation size</small>
-                <b>51–200 people</b>
-              </p>
-              <p>
-                <small>Website</small>
-                <b>northstar.example</b>
-              </p>
-              <p>
-                <small>Active vacancies</small>
-                <b>2 opportunities</b>
-              </p>
-            </div>
+            {editing ? (
+              <div className="form-grid" style={{ marginTop: 12 }}>
+                <label>
+                  Organisation name
+                  <input value={name} onChange={(event) => setName(event.target.value)} />
+                </label>
+                <label>
+                  Industry
+                  <select value={industry} onChange={(event) => setIndustry(event.target.value)}>
+                    {ORG_INDUSTRIES.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Organisation size
+                  <select value={size} onChange={(event) => setSize(event.target.value)}>
+                    {ORG_SIZES.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Account type
+                  <select
+                    value={accountType}
+                    onChange={(event) => setAccountType(event.target.value)}
+                  >
+                    {ORG_ACCOUNT_TYPES.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Location
+                  <input
+                    value={location}
+                    onChange={(event) => setLocation(event.target.value)}
+                    placeholder="Harare, Zimbabwe"
+                  />
+                </label>
+                <label>
+                  Website (https://...)
+                  <input
+                    value={website}
+                    onChange={(event) => setWebsite(event.target.value)}
+                    placeholder="https://company.co.zw"
+                  />
+                </label>
+                <label>
+                  Hiring contact email (optional)
+                  <input
+                    type="email"
+                    value={contactEmail}
+                    onChange={(event) => setContactEmail(event.target.value)}
+                    placeholder="careers@company.co.zw"
+                  />
+                </label>
+              </div>
+            ) : (
+              <div>
+                <p>
+                  <small>Industry</small>
+                  <b>{industry}</b>
+                </p>
+                <p>
+                  <small>Organisation size</small>
+                  <b>{size}</b>
+                </p>
+                <p>
+                  <small>Account type</small>
+                  <b>{accountType}</b>
+                </p>
+                <p>
+                  <small>Website</small>
+                  <b>{website || "Not set"}</b>
+                </p>
+                <p>
+                  <small>Hiring contact</small>
+                  <b>{contactEmail || "Not set"}</b>
+                </p>
+                <p>
+                  <small>Active vacancies</small>
+                  <b>
+                    {activeJobCount} {activeJobCount === 1 ? "opportunity" : "opportunities"}
+                  </b>
+                </p>
+              </div>
+            )}
           </article>
           <article className="panel">
-            <span>WORKING AT NORTHSTAR</span>
-            <p>
-              Cross-functional teams, thoughtful product practice and a commitment to accessible
-              financial services.
-            </p>
+            <span>WORKING AT {(name || "YOUR ORGANISATION").toUpperCase()}</span>
+            {editing ? (
+              <textarea
+                value={cultureNote}
+                onChange={(event) => setCultureNote(event.target.value)}
+                placeholder="Share your team culture, work style, and what makes working with you rewarding."
+              />
+            ) : (
+              <p>
+                {cultureNote ||
+                  "Share a note about your team culture, collaboration style, and growth opportunities."}
+              </p>
+            )}
           </article>
         </div>
       </section>
@@ -7872,94 +8096,283 @@ function OrganisationProfile() {
   );
 }
 
-function EmployerSettings({ switchWorkspace }: { switchWorkspace: () => void }) {
-  const [active, setActive] = useState("Workspace");
-  const [contact, setContact] = useState(true);
-  const [alerts, setAlerts] = useState(true);
-  const [saved, setSaved] = useState(false);
+function EmployerSettings({
+  go,
+  account,
+  onAccountUpdated,
+}: {
+  go: (page: Page) => void;
+  account: AccountUser | null;
+  onAccountUpdated: () => Promise<AccountUser | null>;
+}) {
+  const [active, setActive] = useState("Account");
+  const [fullName, setFullName] = useState(account?.fullName ?? "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const [applicationReminders, setApplicationReminders] = useState(true);
+  const [vacancyChanges, setVacancyChanges] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setFullName(account?.fullName ?? "");
+  }, [account?.fullName]);
+
+  useEffect(() => {
+    let mounted = true;
+    void apiRequest<{
+      settings: { emailAlerts: boolean; applicationReminders: boolean; vacancyChanges: boolean };
+    }>("/api/settings")
+      .then(({ settings }) => {
+        if (!mounted) return;
+        setEmailAlerts(settings.emailAlerts);
+        setApplicationReminders(settings.applicationReminders);
+        setVacancyChanges(settings.vacancyChanges);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const flashSaved = (msg: string) => {
+    setErrorMsg("");
+    setSavedMsg(msg);
+    window.setTimeout(() => setSavedMsg(""), 2400);
+  };
+
+  const saveAccount = async () => {
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      await apiRequest("/api/account", { fullName }, "PATCH");
+      await onAccountUpdated();
+      flashSaved("Account details saved.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not save account details.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const savePassword = async () => {
+    if (newPassword !== confirmPassword) {
+      setErrorMsg("New password and confirmation do not match.");
+      return;
+    }
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      await apiRequest("/api/auth/change-password", { currentPassword, newPassword });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      flashSaved("Password updated.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not update password.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveNotifications = async () => {
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      await apiRequest(
+        "/api/settings",
+        { emailAlerts, applicationReminders, vacancyChanges },
+        "PUT",
+      );
+      flashSaved("Notification preferences saved.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not save preferences.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      await apiRequest("/api/account", undefined, "DELETE");
+      await onAccountUpdated();
+      go("landing");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not delete account.");
+      setSaving(false);
+    }
+  };
+
   return (
     <main className="app-page employer-page settings-page">
       <PageHeader
         eyebrow="EMPLOYER SETTINGS"
         title="Workspace preferences and privacy."
-        copy="Control hiring notifications, team access and organisation data."
+        copy="Control your employer account, password and hiring notifications."
       />
-      {saved && (
+      {savedMsg && (
         <div className="save-confirmation">
-          <CheckCircle2 size={17} /> Employer settings saved.
+          <CheckCircle2 size={17} /> {savedMsg}
         </div>
       )}
+      {errorMsg && <p className="field-error" style={{ marginBottom: 14 }}>{errorMsg}</p>}
       <section className="settings-layout">
         <nav>
           {[
-            ["Workspace", CircleUserRound],
+            ["Account", CircleUserRound],
             ["Security", LockKeyhole],
             ["Notifications", Bell],
           ].map(([label, Icon]) => (
             <button
               key={String(label)}
               className={active === label ? "active" : ""}
-              onClick={() => setActive(String(label))}
+              onClick={() => {
+                setActive(String(label));
+                setErrorMsg("");
+              }}
             >
               <Icon size={17} /> {String(label)}
             </button>
           ))}
         </nav>
         <div className="settings-card panel">
-          <h2>
-            {active === "Workspace"
-              ? "Employer workspace"
-              : active === "Security"
-                ? "Workspace security"
-                : "Recruitment notifications"}
-          </h2>
-          <p>
-            {active === "Workspace"
-              ? "Manage communication permissions and recruitment alerts."
-              : active === "Security"
-                ? "Review account type and workspace access."
-                : "Choose the hiring updates your team receives."}
-          </p>
-          <div className="setting-row">
-            <span>
-              <b>Allow professional replies</b>
-              <small>
-                Professionals can reply after your team starts a permitted conversation.
-              </small>
-            </span>
-            <button
-              className={contact ? "toggle on" : "toggle"}
-              onClick={() => setContact(!contact)}
-            >
-              <i />
-            </button>
-          </div>
-          <div className="setting-row">
-            <span>
-              <b>New application alerts</b>
-              <small>Notify the hiring team when a new application arrives.</small>
-            </span>
-            <button className={alerts ? "toggle on" : "toggle"} onClick={() => setAlerts(!alerts)}>
-              <i />
-            </button>
-          </div>
-          <div className="setting-row">
-            <span>
-              <b>Current account type</b>
-              <small>Employer · Northstar Digital</small>
-            </span>
-            <button className="workspace-switch" onClick={switchWorkspace}>
-              Switch to professional preview
-            </button>
-          </div>
-          <Button
-            onClick={() => {
-              setSaved(true);
-              window.setTimeout(() => setSaved(false), 1800);
-            }}
-          >
-            Save {active.toLowerCase()} settings
-          </Button>
+          {active === "Account" && (
+            <>
+              <h2>Employer account</h2>
+              <p>Manage your personal contact name and organisation workspace details.</p>
+              <label style={{ display: "block", marginBottom: 12 }}>
+                Full name
+                <input
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="Your full name"
+                />
+              </label>
+              <div className="setting-row">
+                <span>
+                  <b>Account email</b>
+                  <small>{account?.email ?? "Signed-in account"}</small>
+                </span>
+                <small>{account ? "Active" : ""}</small>
+              </div>
+              <div className="setting-row">
+                <span>
+                  <b>Organisation</b>
+                  <small>Employer · {account?.organisation?.name ?? "Your organisation"}</small>
+                </span>
+                <Button variant="secondary" onClick={() => go("organisation")}>
+                  Edit organisation
+                </Button>
+              </div>
+              <Button disabled={saving} onClick={() => void saveAccount()}>
+                {saving ? "Saving..." : "Save account details"}
+              </Button>
+              <div className="setting-row" style={{ marginTop: 24, paddingTop: 18, borderTop: "1px solid var(--border)" }}>
+                <span>
+                  <b>Delete account</b>
+                  <small>Permanently remove your employer account and organisation listings.</small>
+                </span>
+                {confirmDelete ? (
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
+                      Cancel
+                    </Button>
+                    <Button disabled={saving} onClick={() => void deleteAccount()}>
+                      Confirm delete
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="secondary" onClick={() => setConfirmDelete(true)}>
+                    Delete account
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+          {active === "Security" && (
+            <>
+              <h2>Workspace security</h2>
+              <p>Update your password. Changing your password signs out other active sessions.</p>
+              <label style={{ display: "block", marginBottom: 12 }}>
+                Current password
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                />
+              </label>
+              <label style={{ display: "block", marginBottom: 12 }}>
+                New password
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                />
+              </label>
+              <label style={{ display: "block", marginBottom: 16 }}>
+                Confirm new password
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                />
+              </label>
+              <Button disabled={saving} onClick={() => void savePassword()}>
+                {saving ? "Updating..." : "Update password"}
+              </Button>
+            </>
+          )}
+          {active === "Notifications" && (
+            <>
+              <h2>Recruitment notifications</h2>
+              <p>Choose which hiring updates your team receives.</p>
+              <div className="setting-row">
+                <span>
+                  <b>New application alerts</b>
+                  <small>Notify the hiring team when a professional applies to a vacancy.</small>
+                </span>
+                <button
+                  className={emailAlerts ? "toggle on" : "toggle"}
+                  onClick={() => setEmailAlerts(!emailAlerts)}
+                >
+                  <i />
+                </button>
+              </div>
+              <div className="setting-row">
+                <span>
+                  <b>Application review reminders</b>
+                  <small>Remind your team about applicants awaiting review.</small>
+                </span>
+                <button
+                  className={applicationReminders ? "toggle on" : "toggle"}
+                  onClick={() => setApplicationReminders(!applicationReminders)}
+                >
+                  <i />
+                </button>
+              </div>
+              <div className="setting-row">
+                <span>
+                  <b>Vacancy deadline updates</b>
+                  <small>Alert your team when an active listing is approaching its closing date.</small>
+                </span>
+                <button
+                  className={vacancyChanges ? "toggle on" : "toggle"}
+                  onClick={() => setVacancyChanges(!vacancyChanges)}
+                >
+                  <i />
+                </button>
+              </div>
+              <Button disabled={saving} onClick={() => void saveNotifications()}>
+                {saving ? "Saving..." : "Save notification preferences"}
+              </Button>
+            </>
+          )}
         </div>
       </section>
     </main>
@@ -8377,14 +8790,14 @@ export default function App() {
           />
         )}
         {page === "messages" && <EmployerMessages openProfessional={openProfessional} />}
-        {page === "organisation" && <OrganisationProfile />}
-        {page === "employer-settings" && (
-          <EmployerSettings
-            switchWorkspace={() => {
-              setAccountRole("professional");
-              go("overview");
-            }}
+        {page === "organisation" && (
+          <OrganisationProfile
+            activeJobCount={employerJobs.filter((j) => j.status === "Active").length}
+            onOrganisationUpdated={loadAccount}
           />
+        )}
+        {page === "employer-settings" && (
+          <EmployerSettings go={go} account={account} onAccountUpdated={loadAccount} />
         )}
       </EmployerShell>
     );
