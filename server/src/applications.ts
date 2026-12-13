@@ -5,6 +5,7 @@ import { EXTERNAL_ID_OFFSET } from "./jobs.js";
 
 export const APPLICATION_STATUSES = [
   "Draft",
+  "Clicked Apply",
   "Submitted",
   "Under Review",
   "Shortlisted",
@@ -137,12 +138,17 @@ export function createApplicationHandler(pool: Pool) {
       job = { ...rows[0], source: "Arcway employer", method: "Direct" };
     }
 
+    const initialStatus =
+      job.method === "External" && req.body?.status === "Clicked Apply" ? "Clicked Apply" : "Submitted";
+    const initialNote =
+      initialStatus === "Clicked Apply" ? `Clicked Apply to open the listing on ${job.source}.` : "";
+
     const { rows } = await pool.query<ApplicationRow>(
-      `INSERT INTO applications (user_id, job_id, job_title, company, source, method, cv_id, cv_label)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO applications (user_id, job_id, job_title, company, source, method, cv_id, cv_label, status, note)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (user_id, job_id) DO NOTHING
        RETURNING ${APPLICATION_COLUMNS}`,
-      [user.id, jobId, job.title, job.company, job.source, job.method, storedCvId, cvLabel],
+      [user.id, jobId, job.title, job.company, job.source, job.method, storedCvId, cvLabel, initialStatus, initialNote],
     );
     if (!rows[0]) {
       res.status(409).json({ error: "You have already applied for this job." });

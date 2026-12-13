@@ -2123,7 +2123,10 @@ function JobRow({
             href={job.applyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              void apiRequest("/api/applications", { jobId: job.id, status: "Clicked Apply" }).catch(() => {});
+            }}
           >
             Apply on {job.source} <ExternalLink size={14} />
           </a>
@@ -2711,6 +2714,9 @@ function SavedJobs({
                     href={job.applyUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      void apiRequest("/api/applications", { jobId: job.id, status: "Clicked Apply" }).catch(() => {});
+                    }}
                   >
                     Apply on {job.source} <ExternalLink size={14} />
                   </a>
@@ -2830,6 +2836,9 @@ function JobDetail({
               href={job.applyUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => {
+                void apiRequest("/api/applications", { jobId: job.id, status: "Clicked Apply" }).catch(() => {});
+              }}
             >
               Apply on {job.source} <ExternalLink size={15} />
             </a>
@@ -2843,7 +2852,7 @@ function JobDetail({
           </button>
           <small>
             {job.external
-              ? `Opens the original advert on ${job.source}. Arcway does not track applications made there.`
+              ? `Opens the original advert on ${job.source} and adds it to My Applications as Clicked Apply.`
               : "Direct application through a verified employer route."}
           </small>
         </div>
@@ -4302,6 +4311,7 @@ type ApplicationItem = {
 
 const APPLICATION_STATUSES = [
   "Draft",
+  "Clicked Apply",
   "Submitted",
   "Under Review",
   "Shortlisted",
@@ -4376,7 +4386,7 @@ function Applications() {
         copy="Track progress across direct applications and external referrals."
       />
       <div className="application-tabs">
-        {["All", "Draft", "Submitted", "Under Review", "Interview"].map((item) => (
+        {["All", "Clicked Apply", "Draft", "Submitted", "Under Review", "Interview"].map((item) => (
           <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>
             {item}{" "}
             <span>{item === "All" ? list.length : list.filter((app) => app.status === item).length}</span>

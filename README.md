@@ -236,6 +236,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Record "Clicked Apply" on external job clicks:** new migration `010_clicked_apply_status.sql` adds `'Clicked Apply'` to `applications.status`. Clicking **Apply on ...** on any external job (Discover jobs, Saved jobs, or Job detail) opens the original advert and immediately saves the job to **My Applications** with status `Clicked Apply` (also selectable in the tabs and editable from the application detail modal).
 - **My Applications empty state matches reference:** matched the exact empty-state markup and copy from `code.zip` (`No <tab> applications` / `Applications with this status will appear here.`, without the extra `Browse jobs` button) while keeping the live `/api/applications` backend intact.
 - **Uploaded CV content extraction & AI improvements for every section:**
   - **Read original PDF/DOCX CVs:** uploading a PDF or DOCX via `POST /api/cvs/uploads` now extracts the original CV's full structured content (`personal`, `summary`, `experience`, `education`, and all `skills`) using Gemini's native PDF reader and built-in Node ZIP/XML parsing for DOCX (zero extra packages). Clicking **Create CV** (`POST /api/cvs`) automatically pulls and merges everything from your latest uploaded CV (extracting it on the fly if it was uploaded earlier) together with your account and profile details. Added `POST /api/cvs/:id/extract` and a **"Load original content into editor"** button in the CV editor as well.
