@@ -2143,8 +2143,50 @@ function AppShell({
           )}
         </header>
         {children}
+        <CreditsFooter />
       </div>
     </div>
+  );
+}
+
+function CreditsFooter() {
+  return (
+    <footer
+      style={{
+        marginTop: "auto",
+        padding: "18px 32px 24px",
+        borderTop: "1px solid var(--border)",
+        fontSize: 12,
+        color: "var(--muted)",
+        display: "flex",
+        flexWrap: "wrap",
+        justifyContent: "space-between",
+        gap: "8px 16px",
+      }}
+    >
+      <span>© 2026 Arcway</span>
+      <span>
+        Designed by Munyaradzi Mamu · Developed by Vincent Mugondora (
+        <a
+          href="https://vincentmugondora.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ textDecoration: "underline", textUnderlineOffset: 2 }}
+        >
+          vincentmugondora.com
+        </a>{" "}
+        ·{" "}
+        <a
+          href="https://zimnovate.co.zw"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ textDecoration: "underline", textUnderlineOffset: 2 }}
+        >
+          zimnovate.co.zw
+        </a>
+        )
+      </span>
+    </footer>
   );
 }
 
@@ -2918,7 +2960,7 @@ function JobDetail({
           <div className="skill-row">
             <span>{job.type}</span>
             <span>{job.mode}</span>
-            <span>Product & Design</span>
+            <span>{job.category}</span>
           </div>
         </div>
         <div className="detail-actions">
@@ -6076,6 +6118,7 @@ function EmployerShell({
           )}
         </header>
         {children}
+        <CreditsFooter />
       </div>
     </div>
   );
