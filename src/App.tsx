@@ -70,8 +70,10 @@ type Job = {
   location: string;
   type: string;
   mode: string;
-  /** Match score, out of 100. Null until the matching step calculates it from the profile. */
+  /** Match score, out of 100. Null when signed out or before profile data is added. */
   match: number | null;
+  matchReasons: { label: string; detail: string }[];
+  matchGaps: string[];
   description: string;
   posted: string;
   deadline: string;
@@ -262,6 +264,9 @@ type ApiJob = {
   source: string;
   external: boolean;
   applyUrl: string | null;
+  match?: number | null;
+  matchReasons?: { label: string; detail: string }[];
+  matchGaps?: string[];
 };
 
 const jobColors = ["#EBE9FF", "#E2F7F0", "#E8F0FF", "#FFF4DE", "#DFE1FF", "#DDF7ED", "#FFF0D9", "#E5EEFF"];
@@ -284,7 +289,9 @@ function toJob(job: ApiJob): Job {
     location: job.location,
     type: job.type,
     mode: job.mode,
-    match: null,
+    match: job.match ?? null,
+    matchReasons: job.matchReasons ?? [],
+    matchGaps: job.matchGaps ?? [],
     description: job.description,
     posted: displayDate(job.posted),
     deadline: displayDate(job.deadline),
@@ -2869,56 +2876,65 @@ function JobDetail({
       <section className="detail-grid">
         <article className="job-copy panel">
           <h2>About the role</h2>
-          <p>
-            Join a cross-functional product team designing simple, trusted financial experiences for
-            people across Africa. You’ll turn complex customer needs into clear, inclusive digital
-            journeys.
+          <p className="whitespace-pre-line">
+            {job.description || "No detailed description was provided for this listing."}
           </p>
-          <h2>What you’ll do</h2>
-          <ul>
-            <li>Lead product design from early discovery through delivery and iteration.</li>
-            <li>
-              Plan research, map journeys and translate insight into practical product decisions.
-            </li>
-            <li>Build accessible, reusable patterns with engineering and product partners.</li>
-            <li>Present decisions clearly and support a strong culture of design critique.</li>
-          </ul>
-          <h2>What you bring</h2>
-          <ul>
-            <li>4+ years of product or UX design experience.</li>
-            <li>A portfolio showing end-to-end product thinking and measurable outcomes.</li>
-            <li>Strong Figma, prototyping and facilitation capability.</li>
-          </ul>
+          {job.skills.length > 0 && (
+            <>
+              <h2>Key skills</h2>
+              <ul>
+                {job.skills.map((skill) => (
+                  <li key={skill}>{skill}</li>
+                ))}
+              </ul>
+            </>
+          )}
         </article>
         <aside>
           <div className="match-card panel">
             <span>WHY THIS MATCHES</span>
             <button className="match-toggle" onClick={() => setShowMatch(!showMatch)}>
-              <h2>Your profile aligns strongly</h2>
+              <h2>
+                {job.match === null
+                  ? "Complete your profile to see match details"
+                  : job.match >= 75
+                    ? "Your profile aligns strongly"
+                    : job.match >= 50
+                      ? "Partial profile alignment"
+                      : "Exploratory match"}
+              </h2>
               <ChevronDown size={16} />
             </button>
             {showMatch && (
               <>
-                {[
-                  ["Relevant skills", "Figma, prototyping and UX research"],
-                  ["Relevant experience", "5 years in end-to-end product design"],
-                  ["Qualification alignment", "Degree requirement appears aligned"],
-                  ["Preference alignment", `${job.location} · ${job.mode}`],
-                ].map(([label, value]) => (
-                  <p key={label}>
+                {job.matchReasons.length > 0 ? (
+                  job.matchReasons.map((reason) => (
+                    <p key={reason.label}>
+                      <CheckCircle2 size={16} />
+                      <span>
+                        <b>{reason.label}</b>
+                        {reason.detail}
+                      </span>
+                    </p>
+                  ))
+                ) : (
+                  <p>
                     <CheckCircle2 size={16} />
                     <span>
-                      <b>{label}</b>
-                      {value}
+                      <b>Add skills and preferences</b>
+                      Update your profile or CV so Arcway can explain how this role fits you.
                     </span>
                   </p>
-                ))}
-                <div className="gap">
-                  <Lightbulb size={17} />
-                  <span>
-                    <b>Missing or unknown</b>Accessibility leadership isn’t clear in your profile.
-                  </span>
-                </div>
+                )}
+                {job.matchGaps.length > 0 && (
+                  <div className="gap">
+                    <Lightbulb size={17} />
+                    <span>
+                      <b>Missing or unknown</b>
+                      {job.matchGaps[0]}
+                    </span>
+                  </div>
+                )}
                 <small className="match-disclaimer">
                   Match information explains profile alignment. It does not guarantee suitability or
                   employment.
@@ -7414,6 +7430,7 @@ export default function App() {
         setProfession(typeof saved.data.profession === "string" ? saved.data.profession : "");
         void loadDashboard();
         void loadSavedJobs();
+        void loadJobs();
       }
       return user;
     } catch {
