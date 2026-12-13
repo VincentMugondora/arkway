@@ -56,7 +56,8 @@ export function organisationHandler(pool: Pool) {
   return async (_req: Request, res: Response) => {
     const user = res.locals.user as { id: string };
     const { rows } = await pool.query(
-      `SELECT name, industry, size, location, website, account_type, verification_status
+      `SELECT name, industry, size, location, website, account_type, verification_status,
+              description, culture_note, contact_email
          FROM organisations WHERE owner_id = $1`,
       [user.id],
     );
@@ -74,6 +75,83 @@ export function organisationHandler(pool: Pool) {
         website: row.website,
         accountType: row.account_type,
         verificationStatus: row.verification_status,
+        description: row.description ?? "",
+        cultureNote: row.culture_note ?? "",
+        contactEmail: row.contact_email ?? "",
+      },
+    });
+  };
+}
+
+/** PUT /api/employer/organisation: update the signed-in employer's organisation profile. */
+export function updateOrganisationHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as { id: string };
+    const raw = (req.body ?? {}) as Record<string, unknown>;
+    const base = parseOrganisation(raw);
+    if (!base) {
+      res.status(400).json({
+        error: "Check your organisation name, industry, size, location, website and account type.",
+      });
+      return;
+    }
+
+    const description = text(raw.description ?? "", 0, 1500);
+    const cultureNote = text(raw.cultureNote ?? "", 0, 1000);
+    const contactEmail = text(raw.contactEmail ?? "", 0, 160);
+    if (description === null || cultureNote === null || contactEmail === null) {
+      res.status(400).json({ error: "One of the organisation text fields is too long." });
+      return;
+    }
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      res.status(400).json({ error: "Enter a valid contact email address, or leave it blank." });
+      return;
+    }
+
+    const { rows } = await pool.query(
+      `UPDATE organisations
+          SET name = $2,
+              industry = $3,
+              size = $4,
+              location = $5,
+              website = $6,
+              account_type = $7,
+              description = $8,
+              culture_note = $9,
+              contact_email = $10
+        WHERE owner_id = $1
+        RETURNING name, industry, size, location, website, account_type, verification_status,
+                  description, culture_note, contact_email`,
+      [
+        user.id,
+        base.name,
+        base.industry,
+        base.size,
+        base.location,
+        base.website,
+        base.accountType,
+        description,
+        cultureNote,
+        contactEmail,
+      ],
+    );
+    const row = rows[0];
+    if (!row) {
+      res.status(404).json({ error: "No organisation profile was found for this account." });
+      return;
+    }
+    res.json({
+      organisation: {
+        name: row.name,
+        industry: row.industry,
+        size: row.size,
+        location: row.location,
+        website: row.website,
+        accountType: row.account_type,
+        verificationStatus: row.verification_status,
+        description: row.description ?? "",
+        cultureNote: row.culture_note ?? "",
+        contactEmail: row.contact_email ?? "",
       },
     });
   };
