@@ -2129,7 +2129,7 @@ function JobRow({
           <span>{job.mode}</span>
         </div>
         <div className="skill-row">
-          {job.skills.map((s) => (
+          {job.skills.slice(0, 4).map((s) => (
             <span key={s}>{s}</span>
           ))}
         </div>
@@ -2148,20 +2148,6 @@ function JobRow({
         {job.match !== null && <span className="match strong">{job.match}% match</span>}
         <small>{job.posted}</small>
         <small className={`vacancy-status ${job.status.toLowerCase()}`}>{job.status}</small>
-        {job.external && job.applyUrl && (
-          <a
-            className="button button-secondary"
-            href={job.applyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => {
-              e.stopPropagation();
-              void apiRequest("/api/applications", { jobId: job.id, status: "Clicked Apply" }).catch(() => {});
-            }}
-          >
-            Apply on {job.source} <ExternalLink size={14} />
-          </a>
-        )}
       </div>
     </article>
   );
