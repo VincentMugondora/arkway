@@ -1,5 +1,6 @@
 import { createApp } from "./app.js";
 import { createPool } from "./db.js";
+import { syncExternalJobs } from "./external-jobs.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -13,6 +14,27 @@ const port = Number(process.env.API_PORT ?? 4000);
 
 const pool = createPool(databaseUrl);
 const app = createApp({ pool, appOrigin, isProduction });
+
+const syncMinutes = Number(process.env.JOB_SYNC_INTERVAL_MINUTES ?? 0);
+if (Number.isFinite(syncMinutes) && syncMinutes >= 15) {
+  let syncing = false;
+  const runSync = async () => {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const reports = await syncExternalJobs(pool);
+      const imported = reports.reduce((sum, r) => sum + (r.ok ? r.imported : 0), 0);
+      const closed = reports.reduce((sum, r) => sum + (r.ok ? r.closed : 0), 0);
+      console.info(`[jobs:sync] imported=${imported} closed=${closed}`);
+    } catch (err) {
+      console.error("[jobs:sync] scheduled sync failed:", err);
+    } finally {
+      syncing = false;
+    }
+  };
+  setInterval(() => void runSync(), syncMinutes * 60 * 1000).unref();
+  console.info(`[jobs:sync] scheduled every ${syncMinutes} minutes`);
+}
 
 app.listen(port, () => {
   console.log(`Arcway API listening on http://localhost:${port}`);
