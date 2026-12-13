@@ -172,46 +172,118 @@ export function cvListHandler(pool: Pool) {
   };
 }
 
-/** Loads stable account and profile details so a new CV starts pre-filled instead of blank. */
+function hasExtractedContent(content: CvContent): boolean {
+  return (
+    content.summary.length > 0 ||
+    content.experience.length > 0 ||
+    content.education.length > 0 ||
+    content.skills.length > 0
+  );
+}
+
+/**
+ * Loads the user's latest uploaded CV content (extracting it from the stored PDF/DOCX if it has
+ * not been extracted yet and saving the result back to that uploaded CV).
+ */
+async function latestUploadedCvContent(pool: Pool, userId: string): Promise<CvContent | null> {
+  const { rows } = await pool.query<{
+    cv_id: string;
+    content: unknown;
+    content_type: string;
+    data: Buffer;
+  }>(
+    `SELECT c.id AS cv_id, c.content, f.content_type, f.data
+       FROM cvs c
+       JOIN cv_files f ON f.cv_id = c.id
+      WHERE c.user_id = $1
+      ORDER BY c.updated_at DESC
+      LIMIT 1`,
+    [userId],
+  );
+  const latest = rows[0];
+  if (!latest) return null;
+
+  const existing = parseCvContent(latest.content);
+  if (existing && hasExtractedContent(existing)) return existing;
+
+  const extracted = await extractCvFromFile(latest.data, latest.content_type);
+  if (!extracted) return existing;
+
+  await pool.query(
+    `UPDATE cvs
+        SET content = $2::jsonb,
+            target = CASE WHEN target = '' THEN $3 ELSE target END,
+            updated_at = now()
+      WHERE id = $1`,
+    [latest.cv_id, JSON.stringify(extracted), extracted.personal.headline || ""],
+  );
+  return extracted;
+}
+
+/**
+ * Loads stable account details, onboarding profile answers, AND all extracted content
+ * (summary, experience, education, skills, website) from the user's latest uploaded CV
+ * so every new CV starts complete and ready to improve.
+ */
 async function profileCvDefaults(
   pool: Pool,
   user: CurrentUser,
 ): Promise<{ content: CvContent; profession: string }> {
-  const { rows } = await pool.query<{ data: Record<string, unknown> }>(
-    "SELECT data FROM professional_onboarding WHERE user_id = $1",
-    [user.id],
-  );
+  const [{ rows }, uploaded] = await Promise.all([
+    pool.query<{ data: Record<string, unknown> }>(
+      "SELECT data FROM professional_onboarding WHERE user_id = $1",
+      [user.id],
+    ),
+    latestUploadedCvContent(pool, user.id),
+  ]);
   const data = rows[0]?.data ?? {};
   const str = (key: string, max: number) =>
     typeof data[key] === "string" ? data[key].trim().slice(0, max) : "";
 
-  const profession = str("profession", 120);
-  const location = str("location", 120);
-  const summary = str("summary", 2000);
+  const profession = str("profession", 120) || uploaded?.personal.headline || "";
+  const location = str("location", 120) || uploaded?.personal.location || "";
+  const summary = uploaded?.summary || str("summary", 2000);
   const educationLevel = str("educationLevel", 120);
   const rawSkills = str("skills", 500);
-  const skills = rawSkills
+  const profileSkills = rawSkills
     ? rawSkills
         .split(",")
         .map((s) => s.trim().slice(0, 40))
         .filter(Boolean)
-        .slice(0, MAX_SKILLS)
     : [];
+
+  // Merge uploaded CV skills and profile skills, preserving order and removing case-insensitive duplicates.
+  const seen = new Set<string>();
+  const skills: string[] = [];
+  for (const item of [...(uploaded?.skills ?? []), ...profileSkills]) {
+    const key = item.toLowerCase();
+    if (!seen.has(key) && skills.length < MAX_SKILLS) {
+      seen.add(key);
+      skills.push(item);
+    }
+  }
+
+  const education =
+    uploaded && uploaded.education.length > 0
+      ? uploaded.education
+      : educationLevel
+        ? [{ qualification: educationLevel, institution: "", year: "" }]
+        : [];
 
   return {
     profession,
     content: {
       template: "Editorial clean",
       personal: {
-        fullName: user.fullName.trim().slice(0, 120),
-        headline: profession,
-        location,
-        email: user.email.trim().slice(0, 120),
-        website: "",
+        fullName: uploaded?.personal.fullName || user.fullName.trim().slice(0, 120),
+        headline: uploaded?.personal.headline || profession,
+        location: uploaded?.personal.location || location,
+        email: uploaded?.personal.email || user.email.trim().slice(0, 120),
+        website: uploaded?.personal.website || "",
       },
       summary,
-      experience: [],
-      education: educationLevel ? [{ qualification: educationLevel, institution: "", year: "" }] : [],
+      experience: uploaded?.experience ?? [],
+      education,
       skills,
     },
   };

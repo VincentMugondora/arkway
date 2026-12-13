@@ -162,11 +162,15 @@ export async function extractCvFromFile(bytes: Buffer, contentType: string): Pro
   if (!apiKey) return null;
 
   const instruction = [
-    "Extract the exact original content of this CV into JSON.",
+    "Extract EVERY piece of content from this original CV into structured JSON so the user can edit and improve it.",
     "STRICT RULES:",
     "1. Copy ONLY information present in the document. Never invent missing fields; use empty strings or empty arrays.",
-    "2. Preserve all work experience roles, employers, dates, descriptions, education entries, and skills accurately.",
-    "3. Return valid JSON with exact keys:",
+    "2. Personal details: extract fullName, headline (current role/title), location (city/country), email, and website (portfolio, LinkedIn, GitHub, or phone/website if shown).",
+    "3. Summary: extract the profile/about/objective paragraph completely. If there is no explicit summary section, write a concise 2-sentence factual summary based strictly on the CV's actual roles and skills.",
+    "4. Experience: extract EVERY job, internship, freelance, or project role in reverse chronological order with role, employer, start, end, and the full description/achievements.",
+    "5. Education: extract EVERY degree, diploma, certificate, or school with qualification, institution, and year.",
+    "6. Skills: extract ALL skills mentioned anywhere in the CV (dedicated Skills section, sidebars, tools, programming languages, design tools, frameworks, soft skills, languages) as individual short items (up to 40 items).",
+    "7. Return valid JSON with exact keys:",
     '   { "personal": { "fullName": "", "headline": "", "location": "", "email": "", "website": "" }, "summary": "", "experience": [{ "role": "", "employer": "", "start": "", "end": "", "description": "" }], "education": [{ "qualification": "", "institution": "", "year": "" }], "skills": [""] }',
   ].join("\n");
 
