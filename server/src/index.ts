@@ -10,7 +10,7 @@ if (!databaseUrl) {
 
 const isProduction = process.env.NODE_ENV === "production";
 const appOrigin = process.env.APP_ORIGIN ?? "http://localhost:8443";
-const port = Number(process.env.API_PORT ?? 4000);
+const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
 
 const pool = createPool(databaseUrl);
 const app = createApp({ pool, appOrigin, isProduction });
@@ -36,6 +36,20 @@ if (Number.isFinite(syncMinutes) && syncMinutes >= 15) {
   console.info(`[jobs:sync] scheduled every ${syncMinutes} minutes`);
 }
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Arcway API listening on http://localhost:${port}`);
 });
+
+let shuttingDown = false;
+const shutdown = (signal: string) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.info(`Received ${signal}, shutting down cleanly...`);
+  server.close(() => {
+    void pool.end().finally(() => process.exit(0));
+  });
+  setTimeout(() => process.exit(1), 10_000).unref();
+};
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
