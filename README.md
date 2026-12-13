@@ -128,6 +128,10 @@ Environment variables:
 | POST   | `/api/employer/shortlist`       | Employer      | Add a professional to the organisation's shortlist |
 | PATCH  | `/api/employer/shortlist/:professionalId` | Employer | Update the list category or private note for a shortlisted professional |
 | DELETE | `/api/employer/shortlist/:professionalId` | Employer | Remove a professional from the organisation's shortlist |
+| GET    | `/api/messages/conversations`   | Signed in     | List the signed-in employer or professional's conversations with last message and unread count |
+| POST   | `/api/messages/conversations`   | Employer      | Start or open a conversation with a discoverable or applicant professional (optional initial message) |
+| GET    | `/api/messages/conversations/:id` | Signed in   | Read messages in an owned conversation and mark incoming messages read |
+| POST   | `/api/messages/conversations/:id` | Signed in   | Send a message in an owned conversation |
 | GET    | `/api/professional/status`      | Professional  | Role-gate check (placeholder for later steps)|
 | GET    | `/api/employer/status`          | Employer      | Role-gate check (placeholder for later steps)|
 
@@ -259,6 +263,10 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - Product name: the PRD uses both "Arcway" and "Kwanisa". The app uses Arcway.
 
 ## Changelog
+
+- **Employer Milestone 4 (Employer and Professional Messaging):**
+  - Added migration `017_messages.sql` (`conversations` and `messages` tables) and `server/src/messages.ts` (`GET/POST /api/messages/conversations`, `GET/POST /api/messages/conversations/:id`) with strict participant access checks.
+  - Replaced static prototype messages with the shared `MessagesInbox` component in `src/App.tsx`, wired **Message professional**, **Invite to apply**, and **Contact applicant** to create/open live conversations, and added a **Messages** inbox tab to the Professional sidebar so professionals can reply directly.
 
 - **Employer Milestone 3 (Organisation Profile and Employer Settings):**
   - Added migration `016_organisation_profile.sql` (`description`, `culture_note`, `contact_email` on `organisations`) and `PUT /api/employer/organisation` in `server/src/organisation.ts` and `server/src/app.ts`.
