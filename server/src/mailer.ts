@@ -7,18 +7,45 @@ export interface OutgoingEmail {
 }
 
 /**
- * Development mailer: writes the email to the `outbound_emails` table instead of
- * sending it. In production it refuses to run, so a launch never silently drops
- * verification or reset emails. Connect a real provider here before launch.
+ * Sends transactional email (verification and password reset).
+ * - When RESEND_API_KEY is set, delivers via the Resend REST API (using EMAIL_FROM).
+ * - When RESEND_API_KEY is unset in development/tests, writes to `outbound_emails`.
+ * - In production without RESEND_API_KEY, refuses to run so emails are never silently dropped.
  */
 export async function sendMail(
   client: PoolClient,
   message: OutgoingEmail,
   isProduction: boolean,
 ): Promise<void> {
-  if (isProduction) {
-    throw new Error("No email provider is configured. Connect one before launch.");
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.EMAIL_FROM?.trim() || "Arcway <onboarding@resend.dev>";
+
+  if (resendKey) {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${resendKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [message.to],
+        subject: message.subject,
+        text: message.text,
+      }),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`Email provider rejected the message (${response.status}): ${errText.slice(0, 200)}`);
+    }
+    console.info(`[email] sent via Resend to=${message.to} subject="${message.subject}"`);
+    return;
   }
+
+  if (isProduction) {
+    throw new Error("No email provider is configured. Set RESEND_API_KEY and EMAIL_FROM before launch.");
+  }
+
   await client.query("INSERT INTO outbound_emails (to_address, subject, body) VALUES ($1, $2, $3)", [
     message.to,
     message.subject,
