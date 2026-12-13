@@ -5334,19 +5334,139 @@ function Profile({ go }: { go: (page: Page) => void }) {
   );
 }
 
-function SettingsPage() {
-  const [email, setEmail] = useState(true);
+function SettingsPage({
+  go,
+  account,
+  onAccountUpdated,
+}: {
+  go: (page: Page) => void;
+  account: AccountUser | null;
+  onAccountUpdated: () => Promise<unknown>;
+}) {
+  const [fullName, setFullName] = useState(account?.fullName ?? "");
+  const [profession, setProfession] = useState("");
+  const [location, setLocation] = useState("");
+  const [onboardingStep, setOnboardingStep] = useState(1);
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
   const [visible, setVisible] = useState(false);
+  const [emailAlerts, setEmailAlerts] = useState(true);
   const [reminders, setReminders] = useState(true);
   const [vacancyChanges, setVacancyChanges] = useState(true);
+
   const [active, setActive] = useState("Account");
-  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedMessage, setSavedMessage] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      try {
+        const [onboarding, profileRes, settingsRes] = await Promise.all([
+          apiRequest<ProfileResponse>("/api/onboarding").catch(() => null),
+          apiRequest<{ profile: ProfileDetailsData }>("/api/profile").catch(() => null),
+          apiRequest<{ settings: { emailAlerts: boolean; applicationReminders: boolean; vacancyChanges: boolean } }>(
+            "/api/settings",
+          ).catch(() => null),
+        ]);
+        if (!mounted) return;
+        if (onboarding) {
+          setFullName(onboarding.user.fullName);
+          setProfession(answerText(onboarding.data.profession));
+          setLocation(answerText(onboarding.data.location));
+          setOnboardingStep(onboarding.step);
+        }
+        if (profileRes) {
+          setVisible(profileRes.profile.visibleToEmployers);
+        }
+        if (settingsRes) {
+          setEmailAlerts(settingsRes.settings.emailAlerts);
+          setReminders(settingsRes.settings.applicationReminders);
+          setVacancyChanges(settingsRes.settings.vacancyChanges);
+        }
+      } catch (caught) {
+        if (mounted) setError(errorMessage(caught));
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const flashSaved = (message: string) => {
+    setSavedMessage(message);
+    window.setTimeout(() => setSavedMessage(""), 2800);
+  };
+
+  const saveActiveTab = async () => {
+    setError("");
+    setSavedMessage("");
+    setSaving(true);
+    try {
+      if (active === "Account") {
+        await apiRequest("/api/account", { fullName: fullName.trim() }, "PATCH");
+        await apiRequest(
+          "/api/onboarding",
+          { step: onboardingStep, data: { profession: profession.trim(), location: location.trim() } },
+          "PUT",
+        );
+        await onAccountUpdated();
+        flashSaved("Your account details have been saved.");
+      } else if (active === "Security") {
+        if (newPassword !== confirmPassword) {
+          setError("New password and confirmation do not match.");
+          return;
+        }
+        await apiRequest("/api/auth/change-password", { currentPassword, newPassword });
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        flashSaved("Your password has been updated.");
+      } else if (active === "Visibility") {
+        await apiRequest("/api/profile", { visibleToEmployers: visible }, "PUT");
+        flashSaved("Your visibility setting has been saved.");
+      } else if (active === "Notifications") {
+        await apiRequest(
+          "/api/settings",
+          { emailAlerts, applicationReminders: reminders, vacancyChanges },
+          "PUT",
+        );
+        flashSaved("Your notification preferences have been saved.");
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (!window.confirm("Permanently delete your Arcway account, profile, CVs, and applications? This cannot be undone.")) {
+      return;
+    }
+    setError("");
+    setSaving(true);
+    try {
+      await apiRequest("/api/account", undefined, "DELETE");
+      await onAccountUpdated();
+      go("landing");
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setSaving(false);
+    }
+  };
+
   const settingTabs = [
     ["Account", CircleUserRound],
     ["Security", LockKeyhole],
     ["Visibility", Eye],
     ["Notifications", Bell],
   ] as const;
+
   return (
     <main className="app-page settings-page">
       <PageHeader
@@ -5354,10 +5474,15 @@ function SettingsPage() {
         title="Your account, your preferences."
         copy="Manage privacy, notifications and career preferences."
       />
-      {saved && (
+      {savedMessage && (
         <div className="save-confirmation">
-          <CheckCircle2 size={17} /> Your settings have been saved.
+          <CheckCircle2 size={17} /> {savedMessage}
         </div>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
       )}
       <section className="settings-layout">
         <nav>
@@ -5365,7 +5490,11 @@ function SettingsPage() {
             <button
               key={label}
               className={active === label ? "active" : ""}
-              onClick={() => setActive(label)}
+              onClick={() => {
+                setActive(label);
+                setError("");
+                setSavedMessage("");
+              }}
             >
               <Icon size={17} /> {label}
             </button>
@@ -5379,19 +5508,33 @@ function SettingsPage() {
               <div className="settings-fields">
                 <label>
                   Full name
-                  <input defaultValue="Farai Moyo" />
+                  <input
+                    value={fullName}
+                    maxLength={120}
+                    onChange={(event) => setFullName(event.target.value)}
+                  />
                 </label>
                 <label>
                   Email address
-                  <input defaultValue="farai@example.com" type="email" />
+                  <input value={account?.email ?? ""} type="email" readOnly />
                 </label>
                 <label>
                   Current profession
-                  <input defaultValue="Product Designer" />
+                  <input
+                    value={profession}
+                    maxLength={120}
+                    placeholder="e.g. Product Designer"
+                    onChange={(event) => setProfession(event.target.value)}
+                  />
                 </label>
                 <label>
                   Location
-                  <input defaultValue="Harare, Zimbabwe" />
+                  <input
+                    value={location}
+                    maxLength={120}
+                    placeholder="e.g. Harare, Zimbabwe"
+                    onChange={(event) => setLocation(event.target.value)}
+                  />
                 </label>
               </div>
             </>
@@ -5403,15 +5546,32 @@ function SettingsPage() {
               <div className="settings-fields">
                 <label>
                   Current password
-                  <input type="password" />
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                  />
                 </label>
                 <label>
                   New password
-                  <input type="password" />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                  />
                 </label>
                 <label>
                   Confirm new password
-                  <input type="password" />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                  />
                 </label>
               </div>
               <div className="danger-zone">
@@ -5419,7 +5579,7 @@ function SettingsPage() {
                   <b>Delete account</b>
                   <small>Permanently remove your data and CVs.</small>
                 </span>
-                <button onClick={() => window.confirm("Delete this prototype account?")}>
+                <button type="button" disabled={saving} onClick={() => void deleteAccount()}>
                   Delete account
                 </button>
               </div>
@@ -5435,6 +5595,7 @@ function SettingsPage() {
                   <small>Allow verified employers to discover your professional profile.</small>
                 </span>
                 <button
+                  type="button"
                   className={visible ? "toggle on" : "toggle"}
                   onClick={() => setVisible(!visible)}
                 >
@@ -5456,7 +5617,11 @@ function SettingsPage() {
                   <b>Email opportunity alerts</b>
                   <small>Weekly digest of strong job matches.</small>
                 </span>
-                <button className={email ? "toggle on" : "toggle"} onClick={() => setEmail(!email)}>
+                <button
+                  type="button"
+                  className={emailAlerts ? "toggle on" : "toggle"}
+                  onClick={() => setEmailAlerts(!emailAlerts)}
+                >
                   <i />
                 </button>
               </div>
@@ -5466,6 +5631,7 @@ function SettingsPage() {
                   <small>Deadlines and follow-up reminders.</small>
                 </span>
                 <button
+                  type="button"
                   className={reminders ? "toggle on" : "toggle"}
                   onClick={() => setReminders(!reminders)}
                 >
@@ -5478,6 +5644,7 @@ function SettingsPage() {
                   <small>Status and deadline changes for saved jobs.</small>
                 </span>
                 <button
+                  type="button"
                   className={vacancyChanges ? "toggle on" : "toggle"}
                   onClick={() => setVacancyChanges(!vacancyChanges)}
                 >
@@ -5486,13 +5653,8 @@ function SettingsPage() {
               </div>
             </>
           )}
-          <Button
-            onClick={() => {
-              setSaved(true);
-              window.setTimeout(() => setSaved(false), 2200);
-            }}
-          >
-            Save {active.toLowerCase()} settings
+          <Button disabled={saving} onClick={() => void saveActiveTab()}>
+            {saving ? "Saving…" : `Save ${active.toLowerCase()} settings`}
           </Button>
         </div>
       </section>
@@ -7551,7 +7713,9 @@ export default function App() {
       {page === "cvs" && <Cvs openCv={openCv} />}
       {page === "applications" && <Applications />}
       {page === "profile" && <Profile go={go} />}
-      {page === "settings" && <SettingsPage />}
+      {page === "settings" && (
+        <SettingsPage go={go} account={account} onAccountUpdated={loadAccount} />
+      )}
     </AppShell>
   );
 }
