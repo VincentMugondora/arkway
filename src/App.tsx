@@ -3268,6 +3268,21 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
     }
   };
 
+  const deleteCv = async (cv: CvItem) => {
+    if (!window.confirm(`Delete "${cv.name}"? This cannot be undone.`)) return;
+    setBusyId(cv.id);
+    setCreateError("");
+    try {
+      await apiRequest(`/api/cvs/${cv.id}`, undefined, "DELETE");
+      if (preview?.id === cv.id) setPreview(null);
+      await loadCvs();
+    } catch (caught) {
+      setCreateError(errorMessage(caught));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   // Saves a new CV pre-filled from the user's account and profile, then opens it in the editor.
   const createCv = async () => {
     setCreating(true);
@@ -3362,7 +3377,11 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
                       <Download size={17} />
                     </a>
                   )}
-                  <button title="Delete (coming soon)" disabled>
+                  <button
+                    title="Delete"
+                    disabled={busyId === cv.id}
+                    onClick={() => void deleteCv(cv)}
+                  >
                     <X size={17} />
                   </button>
                 </div>
@@ -3429,7 +3448,13 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
             <button className="modal-close" onClick={() => setPreview(null)} aria-label="Close">
               <X size={18} />
             </button>
-            <div className="cv-paper">
+            <div
+              className={
+                preview.content.template === "Modern minimal"
+                  ? "cv-paper template-modern"
+                  : "cv-paper template-editorial"
+              }
+            >
               <CvPaperBody content={preview.content} />
             </div>
           </section>
@@ -3474,6 +3499,7 @@ function Editor({
   const [zoom, setZoom] = useState(90);
   const [saveError, setSaveError] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
   const [activeSection, setActiveSection] = useState(1);
   const [extracting, setExtracting] = useState(false);
@@ -3676,6 +3702,27 @@ function Editor({
     setSaveState("unsaved");
   };
 
+  const exportPdf = async () => {
+    if (saveState === "unsaved") {
+      await saveNow();
+    }
+    const previousTitle = document.title;
+    document.title = (name || "Arcway CV").trim();
+    setPrinting(true);
+    const cleanup = () => {
+      document.title = previousTitle;
+      setPrinting(false);
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    // Give React one frame to render the clean read-only CV before opening the print/PDF dialog.
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+  };
+
   if (cvId === null) {
     return (
       <main className="app-page">
@@ -3717,6 +3764,12 @@ function Editor({
           ? `Not saved: ${saveError}`
           : "All changes saved";
 
+  const readOnly = previewMode || printing;
+  const paperClass =
+    draft.template === "Modern minimal"
+      ? "cv-paper template-modern"
+      : "cv-paper template-editorial";
+
   return (
     <main className="editor-page">
       <header className="editor-top">
@@ -3736,12 +3789,12 @@ function Editor({
           <button onClick={saveNow} disabled={saveState === "saving" || saveState === "saved"}>
             <Check size={17} /> Save
           </button>
-          <button disabled title="Export is not available yet">
+          <button onClick={() => void exportPdf()} title="Export as PDF">
             <Download size={17} /> Export
           </button>
         </div>
       </header>
-      <div className={previewMode ? "editor-layout preview-mode" : "editor-layout"}>
+      <div className={readOnly ? "editor-layout preview-mode" : "editor-layout"}>
         <aside className="editor-structure">
           <div>
             <span>CV CONTENT</span>
@@ -3809,12 +3862,12 @@ function Editor({
               <Check size={14} /> {saveState === "saved" ? "Autosaved" : statusText}
             </span>
           </div>
-          <article className="cv-paper" style={{ zoom: zoom / 100 }}>
+          <article className={paperClass} style={{ zoom: printing ? 1 : zoom / 100 }}>
             <header
-              className={activeSection === 0 && !previewMode ? "paper-header-active" : undefined}
-              onClick={() => !previewMode && setActiveSection(0)}
+              className={activeSection === 0 && !readOnly ? "paper-header-active" : undefined}
+              onClick={() => !readOnly && setActiveSection(0)}
             >
-              {activeSection === 0 && !previewMode ? (
+              {activeSection === 0 && !readOnly ? (
                 <div className="paper-inline-grid">
                   <span className="editing-label">EDITING</span>
                   <input
