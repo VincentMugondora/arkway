@@ -50,6 +50,7 @@ type Page =
   | "cvs"
   | "editor"
   | "applications"
+  | "pro-messages"
   | "settings"
   | "employer-overview"
   | "talent"
@@ -385,6 +386,7 @@ const nav: { page: Page; label: string; icon: LucideIcon }[] = [
   { page: "cvs", label: "My CVs", icon: FileText },
   { page: "saved", label: "Saved jobs", icon: BookOpen },
   { page: "applications", label: "Applications", icon: BriefcaseBusiness },
+  { page: "pro-messages", label: "Messages", icon: MessageSquareText },
 ];
 
 const employerNav: { page: Page; label: string; icon: LucideIcon }[] = [
@@ -6494,6 +6496,7 @@ function EmployerTalentProfile({
   organisationName,
   shortlisted,
   toggleShortlist,
+  startConversation,
 }: {
   go: (page: Page) => void;
   personId: string | null;
@@ -6502,12 +6505,19 @@ function EmployerTalentProfile({
   organisationName: string;
   shortlisted: boolean;
   toggleShortlist: () => void;
+  startConversation: (
+    professionalId: string,
+    options?: { jobId?: number; initialMessage?: string },
+  ) => Promise<void>;
 }) {
   const [person, setPerson] = useState<TalentProfile | null>(
     () => talent.find((item) => item.id === personId) ?? null,
   );
   const [loading, setLoading] = useState(!person && Boolean(personId));
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteJobId, setInviteJobId] = useState<string>("");
+  const [inviteText, setInviteText] = useState("");
+  const [sendingInvite, setSendingInvite] = useState(false);
 
   useEffect(() => {
     const cached = talent.find((item) => item.id === personId) ?? null;
@@ -6589,10 +6599,23 @@ function EmployerTalentProfile({
             {shortlisted ? <Check size={15} /> : <BookOpen size={15} />}
             {shortlisted ? "Shortlisted" : "Shortlist professional"}
           </Button>
-          <Button variant="secondary" onClick={() => setInviteOpen(true)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const firstJob = activeVacancies[0];
+              setInviteJobId(firstJob ? String(firstJob.id) : "");
+              setInviteText(
+                `Hi ${person.name}, your experience appears relevant to ${firstJob ? `our ${firstJob.title} role` : "a role"} at ${organisationName || "our team"}. We'd like to invite you to review it.`,
+              );
+              setInviteOpen(true);
+            }}
+          >
             Invite to apply
           </Button>
-          <button className="contact-link" onClick={() => go("messages")}>
+          <button
+            className="contact-link"
+            onClick={() => void startConversation(person.id)}
+          >
             <MessageSquareText size={15} /> Message professional
           </button>
         </div>
@@ -6726,27 +6749,44 @@ function EmployerTalentProfile({
             <p>Select an active vacancy and include a short, respectful message.</p>
             <label>
               Job opportunity
-              <select>
+              <select
+                value={inviteJobId}
+                onChange={(event) => setInviteJobId(event.target.value)}
+              >
                 {activeVacancies.length > 0 ? (
-                  activeVacancies.map((job) => <option key={job.id}>{job.title}</option>)
+                  activeVacancies.map((job) => (
+                    <option key={job.id} value={String(job.id)}>
+                      {job.title}
+                    </option>
+                  ))
                 ) : (
-                  <option>General opportunity</option>
+                  <option value="">General opportunity</option>
                 )}
               </select>
             </label>
             <label>
               Message
               <textarea
-                defaultValue={`Hi ${person.name}, your experience appears relevant to a role at ${organisationName || "our team"}. We'd like to invite you to review it.`}
+                value={inviteText}
+                onChange={(event) => setInviteText(event.target.value)}
               />
             </label>
             <Button
-              onClick={() => {
-                setInviteOpen(false);
-                go("messages");
+              disabled={sendingInvite}
+              onClick={async () => {
+                setSendingInvite(true);
+                try {
+                  await startConversation(person.id, {
+                    jobId: inviteJobId ? Number(inviteJobId) : undefined,
+                    initialMessage: inviteText.trim() || undefined,
+                  });
+                  setInviteOpen(false);
+                } finally {
+                  setSendingInvite(false);
+                }
               }}
             >
-              Continue in Messages
+              {sendingInvite ? "Sending..." : "Send invitation"}
             </Button>
           </section>
         </div>
@@ -7182,12 +7222,17 @@ function EmployerApplications({
   applicants,
   setApplicants,
   onRefresh,
+  startConversation,
 }: {
   go: (page: Page) => void;
   jobsList: EmployerJob[];
   applicants: EmployerApplicant[];
   setApplicants: React.Dispatch<React.SetStateAction<EmployerApplicant[]>>;
   onRefresh: () => Promise<void>;
+  startConversation: (
+    professionalId: string,
+    options?: { jobId?: number; initialMessage?: string },
+  ) => Promise<void>;
 }) {
   const [jobFilter, setJobFilter] = useState("All jobs");
   const [statusFilter, setStatusFilter] = useState("All statuses");
@@ -7414,7 +7459,10 @@ function EmployerApplications({
                 View submitted CV
               </Button>
             </div>
-            <button className="contact-link" onClick={() => go("messages")}>
+            <button
+              className="contact-link"
+              onClick={() => void startConversation(active.applicantId, { jobId: active.jobId })}
+            >
               <MessageSquareText size={15} /> Contact applicant
             </button>
             <div className="form-note">
@@ -7684,99 +7732,262 @@ function ShortlistedTalent({
   );
 }
 
-function EmployerMessages({ openProfessional }: { openProfessional: (id: string) => void }) {
-  const [conversation, setConversation] = useState(1);
-  const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<Record<number, string[]>>({
-    1: [
-      "Hi Farai, your portfolio work appears relevant to a role at Northstar Digital.",
-      "Thank you. I’d be happy to learn more about the role.",
-    ],
-    2: ["Hi Anesu, would you be open to reviewing our Senior Product Designer opportunity?"],
+type ConversationSummary = {
+  id: number;
+  counterpartId: string;
+  counterpartName: string;
+  counterpartSubtitle: string;
+  jobTitle: string | null;
+  lastMessage: string;
+  lastMessageAt: string;
+  unreadCount: number;
+};
+
+type ChatMessage = {
+  id: number;
+  senderId: string;
+  senderName: string;
+  fromSelf: boolean;
+  body: string;
+  createdAt: string;
+};
+
+function formatMessageTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
   });
-  const person = professionals.find((item) => item.id === conversation) ?? professionals[0];
+}
+
+function MessagesInbox({
+  role,
+  initialConversationId,
+  openProfessional,
+  jobsList,
+}: {
+  role: "employer" | "professional";
+  initialConversationId?: number | null;
+  openProfessional?: (id: string) => void;
+  jobsList?: EmployerJob[];
+}) {
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [activeId, setActiveId] = useState<number | null>(initialConversationId ?? null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadList = async (preferredId?: number | null) => {
+    try {
+      const { conversations: list } = await apiRequest<{ conversations: ConversationSummary[] }>(
+        "/api/messages/conversations",
+      );
+      setConversations(list);
+      setActiveId((current) => {
+        const target = preferredId ?? current;
+        if (target && list.some((item) => item.id === target)) return target;
+        return list[0]?.id ?? null;
+      });
+    } catch {
+      setConversations([]);
+    } finally {
+      setLoadingList(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadList(initialConversationId ?? null);
+  }, [initialConversationId]);
+
+  useEffect(() => {
+    if (!activeId) {
+      setMessages([]);
+      return;
+    }
+    let mounted = true;
+    setLoadingThread(true);
+    void apiRequest<{ messages: ChatMessage[] }>(`/api/messages/conversations/${activeId}`)
+      .then(({ messages: thread }) => {
+        if (!mounted) return;
+        setMessages(thread);
+        setConversations((current) =>
+          current.map((item) => (item.id === activeId ? { ...item, unreadCount: 0 } : item)),
+        );
+      })
+      .catch(() => {
+        if (mounted) setMessages([]);
+      })
+      .finally(() => {
+        if (mounted) setLoadingThread(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [activeId]);
+
+  const active = conversations.find((item) => item.id === activeId) ?? null;
+
+  const sendMessage = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!activeId || !draft.trim() || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const { message } = await apiRequest<{ message: ChatMessage }>(
+        `/api/messages/conversations/${activeId}`,
+        { body: draft.trim() },
+      );
+      setMessages((current) => [...current, message]);
+      setDraft("");
+      void loadList(activeId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send message.");
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
-    <main className="app-page employer-page">
+    <main className={role === "employer" ? "app-page employer-page" : "app-page"}>
       <PageHeader
         eyebrow="MESSAGES"
-        title="Conversations with professionals."
-        copy="Prototype messaging is available only where professionals have enabled contact."
+        title={
+          role === "employer"
+            ? "Conversations with professionals."
+            : "Conversations with employers."
+        }
+        copy={
+          role === "employer"
+            ? "Message applicants and discoverable professionals directly from your hiring workspace."
+            : "Read invitations and reply directly to hiring teams who reach out to you."
+        }
       />
-      <section className="messages-layout panel">
-        <aside>
-          {[professionals[0], professionals[5]].map((item, index) => (
-            <button
-              key={item.id}
-              className={conversation === item.id ? "active" : ""}
-              onClick={() => setConversation(item.id)}
-            >
-              <span className="talent-avatar" style={{ background: item.color }}>
-                {item.initials}
-              </span>
-              <span>
-                <b>{item.name}</b>
-                <small>{index === 0 ? "Thank you. I’d be happy…" : "Invitation to apply"}</small>
-              </span>
-              {index === 1 && <i />}
-            </button>
-          ))}
-        </aside>
-        <div className="message-thread">
-          <header>
-            <button onClick={() => openProfessional(String(person.id))}>
-              <span className="talent-avatar" style={{ background: person.color }}>
-                {person.initials}
-              </span>
-              <span>
-                <b>{person.name}</b>
-                <small>{person.headline}</small>
-              </span>
-            </button>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                setDraft(
-                  `Hi ${person.name}, we’d like to invite you to review our Senior Product Designer opportunity.`,
-                )
-              }
-            >
-              Invite to apply
-            </Button>
-          </header>
-          <div className="message-list">
-            {(messages[conversation] ?? []).map((message, index) => (
-              <p className={index % 2 === 0 ? "sent" : "received"} key={`${message}-${index}`}>
-                {message}
-                <small>
-                  {index % 2 === 0 ? "You · 10:24" : `${person.name.split(" ")[0]} · 10:41`}
-                </small>
-              </p>
-            ))}
-          </div>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!draft.trim()) return;
-              setMessages((current) => ({
-                ...current,
-                [conversation]: [...(current[conversation] ?? []), draft.trim()],
-              }));
-              setDraft("");
-            }}
-          >
-            <input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="Write a message…"
-            />
-            <Button type="submit">Send</Button>
-          </form>
-          <div className="form-note">
-            <ShieldCheck size={14} /> Frontend prototype only — messages are not transmitted or
-            permanently stored.
-          </div>
+      {loadingList ? (
+        <div className="panel" style={{ padding: 28 }}>
+          <p>Loading conversations…</p>
         </div>
-      </section>
+      ) : conversations.length === 0 ? (
+        <div className="empty-state panel" style={{ padding: "40px 24px", textAlign: "center" }}>
+          <MessageSquareText size={28} />
+          <h3>No conversations yet</h3>
+          <p>
+            {role === "employer"
+              ? "Start a conversation from any applicant review or discoverable professional profile."
+              : "When an employer reaches out about a role or application, your conversation will appear here."}
+          </p>
+        </div>
+      ) : (
+        <section className="messages-layout panel">
+          <aside>
+            {conversations.map((item) => (
+              <button
+                key={item.id}
+                className={activeId === item.id ? "active" : ""}
+                onClick={() => setActiveId(item.id)}
+              >
+                <span
+                  className="talent-avatar"
+                  style={{ background: avatarColorFor(item.counterpartId) }}
+                >
+                  {initialsOf(item.counterpartName)}
+                </span>
+                <span>
+                  <b>{item.counterpartName}</b>
+                  <small>{item.lastMessage}</small>
+                </span>
+                {item.unreadCount > 0 && <i />}
+              </button>
+            ))}
+          </aside>
+          {active && (
+            <div className="message-thread">
+              <header>
+                {role === "employer" && openProfessional ? (
+                  <button onClick={() => openProfessional(active.counterpartId)}>
+                    <span
+                      className="talent-avatar"
+                      style={{ background: avatarColorFor(active.counterpartId) }}
+                    >
+                      {initialsOf(active.counterpartName)}
+                    </span>
+                    <span>
+                      <b>{active.counterpartName}</b>
+                      <small>
+                        {[active.counterpartSubtitle, active.jobTitle].filter(Boolean).join(" · ")}
+                      </small>
+                    </span>
+                  </button>
+                ) : (
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <span
+                      className="talent-avatar"
+                      style={{ background: avatarColorFor(active.counterpartId) }}
+                    >
+                      {initialsOf(active.counterpartName)}
+                    </span>
+                    <span>
+                      <b>{active.counterpartName}</b>
+                      <small style={{ display: "block", color: "var(--muted)" }}>
+                        {[active.counterpartSubtitle, active.jobTitle].filter(Boolean).join(" · ")}
+                      </small>
+                    </span>
+                  </div>
+                )}
+                {role === "employer" && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      const activeJob = jobsList?.find((j) => j.status === "Active");
+                      setDraft(
+                        `Hi ${active.counterpartName}, we'd like to invite you to review ${activeJob ? `our ${activeJob.title} opportunity` : "an opportunity with our team"}.`,
+                      );
+                    }}
+                  >
+                    Invite to apply
+                  </Button>
+                )}
+              </header>
+              <div className="message-list">
+                {loadingThread ? (
+                  <p style={{ color: "var(--muted)" }}>Loading messages…</p>
+                ) : messages.length === 0 ? (
+                  <p style={{ color: "var(--muted)" }}>
+                    Send the first message to start this conversation.
+                  </p>
+                ) : (
+                  messages.map((message) => (
+                    <p className={message.fromSelf ? "sent" : "received"} key={message.id}>
+                      {message.body}
+                      <small>
+                        {message.fromSelf ? "You" : message.senderName.split(" ")[0]} ·{" "}
+                        {formatMessageTime(message.createdAt)}
+                      </small>
+                    </p>
+                  ))
+                )}
+              </div>
+              {error && <p className="field-error" style={{ padding: "0 16px" }}>{error}</p>}
+              <form onSubmit={(event) => void sendMessage(event)}>
+                <input
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  placeholder="Write a message…"
+                  maxLength={2000}
+                />
+                <Button type="submit" disabled={sending || !draft.trim()}>
+                  {sending ? "Sending..." : "Send"}
+                </Button>
+              </form>
+            </div>
+          )}
+        </section>
+      )}
     </main>
   );
 }
@@ -8465,6 +8676,7 @@ export default function App() {
   };
   const [selectedJobId, setSelectedJobId] = useState(1);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
   const [selectedCvId, setSelectedCvId] = useState<number | null>(null);
   const [tailorJobId, setTailorJobId] = useState<number | null>(null);
   const [employerTalent, setEmployerTalent] = useState<TalentProfile[]>([]);
@@ -8691,6 +8903,25 @@ export default function App() {
     await apiRequest(`/api/employer/shortlist/${id}`, { note, listName }, "PATCH");
     await loadEmployerShortlist();
   };
+  const startConversation = async (
+    professionalId: string,
+    options?: { jobId?: number; initialMessage?: string },
+  ) => {
+    try {
+      const { conversationId } = await apiRequest<{ conversationId: number }>(
+        "/api/messages/conversations",
+        {
+          professionalId,
+          jobId: options?.jobId,
+          initialMessage: options?.initialMessage,
+        },
+      );
+      setSelectedConversationId(conversationId);
+    } catch {
+      // Navigate to messages anyway so the user can see their inbox.
+    }
+    go("messages");
+  };
   if (checkingSession) return <SessionLoading />;
   if (page === "landing") return <Landing go={go} goSignIn={goSignIn} />;
   if (page === "auth")
@@ -8749,6 +8980,7 @@ export default function App() {
             toggleShortlist={() => {
               if (selectedProfessionalId) toggleShortlist(selectedProfessionalId);
             }}
+            startConversation={startConversation}
           />
         )}
         {page === "post-job" && (
@@ -8779,6 +9011,7 @@ export default function App() {
             applicants={employerApplicants}
             setApplicants={setEmployerApplicants}
             onRefresh={loadEmployerApplications}
+            startConversation={startConversation}
           />
         )}
         {page === "shortlist" && (
@@ -8789,7 +9022,14 @@ export default function App() {
             openProfessional={openProfessional}
           />
         )}
-        {page === "messages" && <EmployerMessages openProfessional={openProfessional} />}
+        {page === "messages" && (
+          <MessagesInbox
+            role="employer"
+            initialConversationId={selectedConversationId}
+            openProfessional={openProfessional}
+            jobsList={employerJobs}
+          />
+        )}
         {page === "organisation" && (
           <OrganisationProfile
             activeJobCount={employerJobs.filter((j) => j.status === "Active").length}
@@ -8840,6 +9080,7 @@ export default function App() {
       )}
       {page === "cvs" && <Cvs openCv={openCv} />}
       {page === "applications" && <Applications />}
+      {page === "pro-messages" && <MessagesInbox role="professional" />}
       {page === "profile" && <Profile go={go} />}
       {page === "settings" && (
         <SettingsPage go={go} account={account} onAccountUpdated={loadAccount} />
