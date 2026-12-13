@@ -3300,10 +3300,10 @@ textarea:focus-visible {
     grid-template-columns: repeat(2, 1fr);
   }
   .editor-layout {
-    grid-template-columns: 200px 1fr;
+    grid-template-columns: 190px 1fr 260px;
   }
   .ai-panel {
-    display: none;
+    padding: 16px 14px;
   }
 }
 
@@ -3656,6 +3656,8 @@ textarea:focus-visible {
   color: var(--ink);
   background: white;
   font-size: 11px;
+  line-height: 1.4;
+  vertical-align: middle;
   outline: none;
 }
 .onboard-fields input:focus,
