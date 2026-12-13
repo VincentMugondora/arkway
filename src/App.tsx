@@ -3433,43 +3433,6 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
 
 type CvSaveState = "saved" | "unsaved" | "saving" | "error";
 
-/** A labelled input for the CV form. Limits match the server's checks. */
-function CvField({
-  label,
-  value,
-  onChange,
-  max,
-  multiline = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  max: number;
-  multiline?: boolean;
-}) {
-  const shared = "w-full rounded-md border border-[var(--line)] bg-white px-3 py-2 text-sm";
-  return (
-    <label className="grid gap-1 text-sm">
-      <span className="font-medium">{label}</span>
-      {multiline ? (
-        <textarea
-          className={`${shared} min-h-28`}
-          value={value}
-          maxLength={max}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      ) : (
-        <input
-          className={shared}
-          value={value}
-          maxLength={max}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      )}
-    </label>
-  );
-}
-
 function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null }) {
   const [cv, setCv] = useState<CvDetailItem | null>(null);
   const [name, setName] = useState("");
@@ -3482,7 +3445,7 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
   const [saveError, setSaveError] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
-  const [activeSection, setActiveSection] = useState(0);
+  const [activeSection, setActiveSection] = useState(1);
   // Counts edits, so a save that finishes after newer edits does not mark them as saved.
   const editsRef = useRef(0);
 
@@ -3662,65 +3625,344 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
             </span>
           </div>
           <article className="cv-paper" style={{ zoom: zoom / 100 }}>
-            <header>
-              <h1>{(personal.fullName || "Your name").toUpperCase()}</h1>
-              {personal.headline && <p>{personal.headline.toUpperCase()}</p>}
-              {contactLine && <span>{contactLine}</span>}
-            </header>
-            {(activeSection === 1 || draft.summary) && (
-              <section className={activeSection === 1 && !previewMode ? "paper-section active" : "paper-section"}>
-                <h2>PROFILE</h2>
-                {activeSection === 1 && !previewMode ? (
-                  <>
-                    <textarea
-                      value={draft.summary}
-                      maxLength={2000}
-                      placeholder="Write a short professional summary…"
-                      onChange={(event) => edit((c) => ({ ...c, summary: event.target.value }))}
+            <header
+              className={activeSection === 0 && !previewMode ? "paper-header-active" : undefined}
+              onClick={() => !previewMode && setActiveSection(0)}
+            >
+              {activeSection === 0 && !previewMode ? (
+                <div className="paper-inline-grid">
+                  <span className="editing-label">EDITING</span>
+                  <input
+                    className="paper-inline-title"
+                    value={personal.fullName}
+                    maxLength={120}
+                    placeholder="YOUR NAME"
+                    aria-label="Full name"
+                    onChange={(event) =>
+                      edit((c) => ({ ...c, personal: { ...c.personal, fullName: event.target.value } }))
+                    }
+                  />
+                  <input
+                    className="paper-inline-sub"
+                    value={personal.headline}
+                    maxLength={120}
+                    placeholder="HEADLINE OR ROLE"
+                    aria-label="Headline"
+                    onChange={(event) =>
+                      edit((c) => ({ ...c, personal: { ...c.personal, headline: event.target.value } }))
+                    }
+                  />
+                  <div className="paper-inline-row">
+                    <input
+                      className="paper-inline-meta"
+                      value={personal.location}
+                      maxLength={120}
+                      placeholder="Location"
+                      aria-label="Location"
+                      onChange={(event) =>
+                        edit((c) => ({ ...c, personal: { ...c.personal, location: event.target.value } }))
+                      }
                     />
-                    <span className="editing-label">EDITING</span>
-                  </>
+                    <input
+                      className="paper-inline-meta"
+                      value={personal.email}
+                      maxLength={120}
+                      placeholder="Email"
+                      aria-label="Email"
+                      onChange={(event) =>
+                        edit((c) => ({ ...c, personal: { ...c.personal, email: event.target.value } }))
+                      }
+                    />
+                    <input
+                      className="paper-inline-meta"
+                      value={personal.website}
+                      maxLength={200}
+                      placeholder="Website or portfolio"
+                      aria-label="Website or portfolio"
+                      onChange={(event) =>
+                        edit((c) => ({ ...c, personal: { ...c.personal, website: event.target.value } }))
+                      }
+                    />
+                  </div>
+                  <div className="paper-inline-row">
+                    <input
+                      className="paper-inline-meta"
+                      value={name}
+                      maxLength={120}
+                      placeholder="CV name"
+                      aria-label="CV name"
+                      onChange={(event) => {
+                        setName(event.target.value);
+                        editsRef.current += 1;
+                        setSaveState("unsaved");
+                      }}
+                    />
+                    <input
+                      className="paper-inline-meta"
+                      value={target}
+                      maxLength={120}
+                      placeholder="Target role for this CV"
+                      aria-label="Target role for this CV"
+                      onChange={(event) => {
+                        setTarget(event.target.value);
+                        editsRef.current += 1;
+                        setSaveState("unsaved");
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <h1>{(personal.fullName || "Your name").toUpperCase()}</h1>
+                  <p>{(personal.headline || target || "Add your headline").toUpperCase()}</p>
+                  <span>{contactLine || "Add location, email and portfolio"}</span>
+                </>
+              )}
+            </header>
+
+            <section
+              className={activeSection === 1 && !previewMode ? "paper-section active" : "paper-section"}
+              onClick={() => !previewMode && setActiveSection(1)}
+            >
+              <h2>PROFILE</h2>
+              {activeSection === 1 && !previewMode ? (
+                <>
+                  <textarea
+                    value={draft.summary}
+                    maxLength={2000}
+                    placeholder="Write a short professional summary…"
+                    onChange={(event) => edit((c) => ({ ...c, summary: event.target.value }))}
+                  />
+                  <span className="editing-label">EDITING</span>
+                </>
+              ) : (
+                <p className="paper-body-copy whitespace-pre-line">
+                  {draft.summary || "Click to add your professional summary."}
+                </p>
+              )}
+            </section>
+
+            <section
+              className={activeSection === 2 && !previewMode ? "paper-section active" : "paper-section"}
+              onClick={() => !previewMode && setActiveSection(2)}
+            >
+              <h2>EXPERIENCE</h2>
+              {activeSection === 2 && !previewMode && <span className="editing-label">EDITING</span>}
+              {draft.experience.length === 0 && activeSection !== 2 && (
+                <div className="paper-role">
+                  <div>
+                    <h3>No roles added yet</h3>
+                    <b>Click to add your work experience</b>
+                  </div>
+                </div>
+              )}
+              {draft.experience.map((item, i) =>
+                activeSection === 2 && !previewMode ? (
+                  <div className="paper-role paper-role-edit" key={i}>
+                    <div className="paper-inline-grid">
+                      <div className="paper-inline-row">
+                        <input
+                          className="paper-inline-meta"
+                          value={item.role}
+                          maxLength={120}
+                          placeholder="Role title"
+                          onChange={(event) =>
+                            edit((c) => ({ ...c, experience: patchAt(c.experience, i, { role: event.target.value }) }))
+                          }
+                        />
+                        <input
+                          className="paper-inline-meta"
+                          value={item.employer}
+                          maxLength={120}
+                          placeholder="Employer"
+                          onChange={(event) =>
+                            edit((c) => ({
+                              ...c,
+                              experience: patchAt(c.experience, i, { employer: event.target.value }),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="paper-inline-row">
+                        <input
+                          className="paper-inline-meta"
+                          value={item.start}
+                          maxLength={20}
+                          placeholder="Start (e.g. 2022)"
+                          onChange={(event) =>
+                            edit((c) => ({ ...c, experience: patchAt(c.experience, i, { start: event.target.value }) }))
+                          }
+                        />
+                        <input
+                          className="paper-inline-meta"
+                          value={item.end}
+                          maxLength={20}
+                          placeholder="End (e.g. Present)"
+                          onChange={(event) =>
+                            edit((c) => ({ ...c, experience: patchAt(c.experience, i, { end: event.target.value }) }))
+                          }
+                        />
+                      </div>
+                      <textarea
+                        value={item.description}
+                        maxLength={2000}
+                        placeholder="Describe what you delivered in this role…"
+                        onChange={(event) =>
+                          edit((c) => ({
+                            ...c,
+                            experience: patchAt(c.experience, i, { description: event.target.value }),
+                          }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="paper-inline-link"
+                        onClick={() => edit((c) => ({ ...c, experience: c.experience.filter((_, n) => n !== i) }))}
+                      >
+                        Remove role
+                      </button>
+                    </div>
+                  </div>
                 ) : (
-                  <p className="whitespace-pre-line">{draft.summary}</p>
-                )}
-              </section>
-            )}
-            {draft.experience.length > 0 && (
-              <section className="paper-section">
-                <h2>EXPERIENCE</h2>
-                {draft.experience.map((item, i) => (
                   <div className="paper-role" key={i}>
                     <div>
-                      <h3>{item.role}</h3>
+                      <h3>{item.role || "Untitled role"}</h3>
                       <b>{item.employer}</b>
                     </div>
                     <span>{[item.start, item.end].filter(Boolean).join(" — ").toUpperCase()}</span>
                     {item.description && <p className="whitespace-pre-line">{item.description}</p>}
                   </div>
-                ))}
-              </section>
-            )}
-            {(draft.education.length > 0 || draft.skills.length > 0) && (
-              <section className="paper-section columns">
-                {draft.education.length > 0 && (
-                  <div>
-                    <h2>EDUCATION</h2>
+                ),
+              )}
+              {activeSection === 2 && !previewMode && draft.experience.length < CV_LIMITS.experience && (
+                <button
+                  type="button"
+                  className="paper-inline-add"
+                  onClick={() =>
+                    edit((c) => ({
+                      ...c,
+                      experience: [
+                        ...c.experience,
+                        { role: "", employer: "", start: "", end: "", description: "" },
+                      ],
+                    }))
+                  }
+                >
+                  <Plus size={12} /> Add a role
+                </button>
+              )}
+            </section>
+
+            <section className="paper-section columns">
+              <div
+                className={activeSection === 3 && !previewMode ? "paper-col-active" : undefined}
+                onClick={() => !previewMode && setActiveSection(3)}
+              >
+                <h2>EDUCATION</h2>
+                {activeSection === 3 && !previewMode ? (
+                  <div className="paper-inline-grid">
                     {draft.education.map((item, i) => (
-                      <div key={i}>
-                        <h3>{item.qualification}</h3>
-                        <p>{[item.institution, item.year].filter(Boolean).join(" · ")}</p>
+                      <div className="paper-inline-card" key={i}>
+                        <input
+                          className="paper-inline-meta"
+                          value={item.qualification}
+                          maxLength={120}
+                          placeholder="Qualification"
+                          onChange={(event) =>
+                            edit((c) => ({
+                              ...c,
+                              education: patchEducation(c.education, i, { qualification: event.target.value }),
+                            }))
+                          }
+                        />
+                        <div className="paper-inline-row">
+                          <input
+                            className="paper-inline-meta"
+                            value={item.institution}
+                            maxLength={120}
+                            placeholder="Institution"
+                            onChange={(event) =>
+                              edit((c) => ({
+                                ...c,
+                                education: patchEducation(c.education, i, { institution: event.target.value }),
+                              }))
+                            }
+                          />
+                          <input
+                            className="paper-inline-meta"
+                            value={item.year}
+                            maxLength={20}
+                            placeholder="Year"
+                            onChange={(event) =>
+                              edit((c) => ({
+                                ...c,
+                                education: patchEducation(c.education, i, { year: event.target.value }),
+                              }))
+                            }
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          className="paper-inline-link"
+                          onClick={() => edit((c) => ({ ...c, education: c.education.filter((_, n) => n !== i) }))}
+                        >
+                          Remove
+                        </button>
                       </div>
                     ))}
+                    {draft.education.length < CV_LIMITS.education && (
+                      <button
+                        type="button"
+                        className="paper-inline-add"
+                        onClick={() =>
+                          edit((c) => ({
+                            ...c,
+                            education: [...c.education, { qualification: "", institution: "", year: "" }],
+                          }))
+                        }
+                      >
+                        <Plus size={12} /> Add qualification
+                      </button>
+                    )}
                   </div>
+                ) : draft.education.length > 0 ? (
+                  draft.education.map((item, i) => (
+                    <div key={i}>
+                      <h3>{item.qualification || "Qualification"}</h3>
+                      <p>{[item.institution, item.year].filter(Boolean).join(" · ")}</p>
+                    </div>
+                  ))
+                ) : (
+                  <p>Click to add your education.</p>
                 )}
-                {draft.skills.length > 0 && (
-                  <div>
-                    <h2>SKILLS</h2>
-                    <p>{draft.skills.join(" · ")}</p>
-                  </div>
+              </div>
+
+              <div
+                className={activeSection === 4 && !previewMode ? "paper-col-active" : undefined}
+                onClick={() => !previewMode && setActiveSection(4)}
+              >
+                <h2>SKILLS</h2>
+                {activeSection === 4 && !previewMode ? (
+                  <textarea
+                    value={draft.skills.join(", ")}
+                    maxLength={1600}
+                    placeholder="Product design, UX research, Figma…"
+                    onChange={(event) =>
+                      edit((c) => ({
+                        ...c,
+                        skills: event.target.value
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean)
+                          .slice(0, CV_LIMITS.skills),
+                      }))
+                    }
+                  />
+                ) : (
+                  <p>{draft.skills.filter(Boolean).join(" · ") || "Click to add your skills."}</p>
                 )}
-              </section>
-            )}
+              </div>
+            </section>
           </article>
         </section>
 
@@ -3739,258 +3981,34 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
               <strong>{CV_SECTIONS[activeSection]}</strong>
               <p>Recommendations use only information already in your profile.</p>
             </div>
-
-          {activeSection === 0 && (
-            <div className="grid gap-3">
-              <CvField
-                label="Full name"
-                value={personal.fullName}
-                max={120}
-                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, fullName: value } }))}
-              />
-              <CvField
-                label="Headline"
-                value={personal.headline}
-                max={120}
-                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, headline: value } }))}
-              />
-              <CvField
-                label="Location"
-                value={personal.location}
-                max={120}
-                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, location: value } }))}
-              />
-              <CvField
-                label="Email"
-                value={personal.email}
-                max={120}
-                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, email: value } }))}
-              />
-              <CvField
-                label="Website or portfolio"
-                value={personal.website}
-                max={200}
-                onChange={(value) => edit((c) => ({ ...c, personal: { ...c.personal, website: value } }))}
-              />
-              <CvField
-                label="Target role for this CV"
-                value={target}
-                max={120}
-                onChange={(value) => {
-                  setTarget(value);
-                  editsRef.current += 1;
-                  setSaveState("unsaved");
-                }}
-              />
-              <CvField
-                label="CV name"
-                value={name}
-                max={120}
-                onChange={(value) => {
-                  setName(value);
-                  editsRef.current += 1;
-                  setSaveState("unsaved");
-                }}
-              />
-            </div>
-          )}
-
-          {activeSection === 1 && (
-            <CvField
-              label="Professional summary"
-              value={draft.summary}
-              max={2000}
-              multiline
-              onChange={(value) => edit((c) => ({ ...c, summary: value }))}
-            />
-          )}
-
-          {activeSection === 2 && (
-            <div className="grid gap-4">
-              {draft.experience.map((item, i) => (
-                <div key={i} className="grid gap-3 rounded-md border border-[var(--line)] p-3">
-                  <CvField
-                    label="Role"
-                    value={item.role}
-                    max={120}
-                    onChange={(value) =>
-                      edit((c) => ({ ...c, experience: patchAt(c.experience, i, { role: value }) }))
-                    }
-                  />
-                  <CvField
-                    label="Employer"
-                    value={item.employer}
-                    max={120}
-                    onChange={(value) =>
-                      edit((c) => ({ ...c, experience: patchAt(c.experience, i, { employer: value }) }))
-                    }
-                  />
-                  <div className="grid grid-cols-2 gap-3">
-                    <CvField
-                      label="Start"
-                      value={item.start}
-                      max={20}
-                      onChange={(value) =>
-                        edit((c) => ({ ...c, experience: patchAt(c.experience, i, { start: value }) }))
-                      }
-                    />
-                    <CvField
-                      label="End"
-                      value={item.end}
-                      max={20}
-                      onChange={(value) =>
-                        edit((c) => ({ ...c, experience: patchAt(c.experience, i, { end: value }) }))
-                      }
-                    />
-                  </div>
-                  <CvField
-                    label="What you did"
-                    value={item.description}
-                    max={2000}
-                    multiline
-                    onChange={(value) =>
-                      edit((c) => ({ ...c, experience: patchAt(c.experience, i, { description: value }) }))
-                    }
-                  />
-                  <button
-                    className="justify-self-start text-sm underline"
-                    onClick={() => edit((c) => ({ ...c, experience: c.experience.filter((_, n) => n !== i) }))}
-                  >
-                    Remove this role
-                  </button>
-                </div>
-              ))}
-              {draft.experience.length < CV_LIMITS.experience && (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    edit((c) => ({
-                      ...c,
-                      experience: [
-                        ...c.experience,
-                        { role: "", employer: "", start: "", end: "", description: "" },
-                      ],
-                    }))
-                  }
-                >
-                  <Plus size={15} /> Add a role
+            <div className="suggestion-card">
+              <span>
+                <Sparkles size={14} /> SUGGESTION
+              </span>
+              <h3>Improve writing</h3>
+              <p>Suggestions appear here once the writing assistant is connected.</p>
+              <div>
+                <Button disabled>Use suggestion</Button>
+                <Button variant="quiet" disabled>
+                  Dismiss
                 </Button>
+              </div>
+            </div>
+            <div className="ai-actions">
+              <span>QUICK ACTIONS</span>
+              {["Improve writing", "Rewrite professionally", "Highlight relevant skills", "Tailor to a job"].map(
+                (action) => (
+                  <button key={action} disabled title="Writing assistant is not connected yet">
+                    <MessageSquareText size={16} />
+                    {action}
+                    <ArrowRight size={14} />
+                  </button>
+                ),
               )}
             </div>
-          )}
-
-          {activeSection === 3 && (
-            <div className="grid gap-4">
-              {draft.education.map((item, i) => (
-                <div key={i} className="grid gap-3 rounded-md border border-[var(--line)] p-3">
-                  <CvField
-                    label="Qualification"
-                    value={item.qualification}
-                    max={120}
-                    onChange={(value) =>
-                      edit((c) => ({ ...c, education: patchEducation(c.education, i, { qualification: value }) }))
-                    }
-                  />
-                  <CvField
-                    label="Institution"
-                    value={item.institution}
-                    max={120}
-                    onChange={(value) =>
-                      edit((c) => ({ ...c, education: patchEducation(c.education, i, { institution: value }) }))
-                    }
-                  />
-                  <CvField
-                    label="Year"
-                    value={item.year}
-                    max={20}
-                    onChange={(value) =>
-                      edit((c) => ({ ...c, education: patchEducation(c.education, i, { year: value }) }))
-                    }
-                  />
-                  <button
-                    className="justify-self-start text-sm underline"
-                    onClick={() => edit((c) => ({ ...c, education: c.education.filter((_, n) => n !== i) }))}
-                  >
-                    Remove this qualification
-                  </button>
-                </div>
-              ))}
-              {draft.education.length < CV_LIMITS.education && (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    edit((c) => ({
-                      ...c,
-                      education: [...c.education, { qualification: "", institution: "", year: "" }],
-                    }))
-                  }
-                >
-                  <Plus size={15} /> Add a qualification
-                </Button>
-              )}
-            </div>
-          )}
-
-          {activeSection === 4 && (
-            <div className="grid gap-3">
-              {draft.skills.map((skill, i) => (
-                <div key={i} className="flex items-end gap-2">
-                  <div className="flex-1">
-                    <CvField
-                      label={`Skill ${i + 1}`}
-                      value={skill}
-                      max={40}
-                      onChange={(value) =>
-                        edit((c) => ({ ...c, skills: c.skills.map((s, n) => (n === i ? value : s)) }))
-                      }
-                    />
-                  </div>
-                  <button
-                    className="pb-2 text-sm underline"
-                    onClick={() => edit((c) => ({ ...c, skills: c.skills.filter((_, n) => n !== i) }))}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-              {draft.skills.length < CV_LIMITS.skills && (
-                <Button variant="secondary" onClick={() => edit((c) => ({ ...c, skills: [...c.skills, ""] }))}>
-                  <Plus size={15} /> Add a skill
-                </Button>
-              )}
-            </div>
-          )}
-
-          <div className="suggestion-card">
-            <span>
-              <Sparkles size={14} /> SUGGESTION
-            </span>
-            <h3>Improve writing</h3>
-            <p>Suggestions appear here once the writing assistant is connected.</p>
-            <div>
-              <Button disabled>Use suggestion</Button>
-              <Button variant="quiet" disabled>
-                Dismiss
-              </Button>
-            </div>
-          </div>
-
-          <div className="ai-actions">
-            <span>QUICK ACTIONS</span>
-            {["Improve writing", "Rewrite professionally", "Highlight relevant skills", "Tailor to a job"].map(
-              (action) => (
-                <button key={action} disabled title="Writing assistant is not connected yet">
-                  <MessageSquareText size={16} />
-                  {action}
-                  <ArrowRight size={14} />
-                </button>
-              ),
-            )}
-          </div>
-
             <div className="ai-warning">
               <ShieldCheck size={16} />
-              Only add what is true. Arcway does not write experience or qualifications for you.
+              Arcway never invents experience or qualifications.
             </div>
           </aside>
         ) : (

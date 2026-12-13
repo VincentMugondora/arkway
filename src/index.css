@@ -2581,6 +2581,80 @@ textarea:focus-visible {
   font-size: 7px;
   line-height: 1.7;
 }
+.paper-body-copy {
+  color: #4b5563;
+  font-size: 8px;
+  line-height: 1.8;
+}
+.cv-paper header.paper-header-active {
+  position: relative;
+}
+.paper-inline-grid {
+  display: grid;
+  gap: 8px;
+}
+.paper-inline-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+.paper-inline-title,
+.paper-inline-sub,
+.paper-inline-meta {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #d5d7f5;
+  border-radius: 5px;
+  background: #fbfbff;
+  color: var(--ink);
+}
+.paper-inline-title {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.paper-inline-sub {
+  color: var(--indigo);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.paper-inline-meta {
+  font-size: 8px;
+}
+.paper-role.paper-role-edit {
+  display: block;
+}
+.paper-inline-card {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+.paper-inline-add {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--indigo);
+  font-size: 8px;
+  font-weight: 700;
+}
+.paper-inline-link {
+  justify-self: start;
+  color: var(--slate);
+  font-size: 7px;
+  text-decoration: underline;
+}
+.paper-col-active textarea {
+  border-color: #8884dd;
+  background: #fbfbff;
+  outline: 0;
+}
 .ai-panel {
   padding: 0 16px 25px;
   border-left: 1px solid var(--line);
