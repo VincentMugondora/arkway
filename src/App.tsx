@@ -3433,9 +3433,11 @@ function Cvs({ openCv }: { openCv: (id: number) => void }) {
 type CvSaveState = "saved" | "unsaved" | "saving" | "error";
 
 type CvAiSuggestion = {
+  id: string;
   task: string;
   section: string;
-  roleIndex?: number;
+  roleIndex: number;
+  label: string;
   headline: string;
   rationale: string;
   suggestedText: string;
@@ -3465,13 +3467,12 @@ function Editor({
   const [previewMode, setPreviewMode] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
   const [activeSection, setActiveSection] = useState(1);
-  const [activeRoleIndex, setActiveRoleIndex] = useState(0);
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
-  const [aiSuggestion, setAiSuggestion] = useState<CvAiSuggestion | null>(null);
-  const [aiDismissed, setAiDismissed] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<CvAiSuggestion[]>([]);
+  const [aiReviewed, setAiReviewed] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string>("");
   const [customJobTitle, setCustomJobTitle] = useState("");
   // Counts edits, so a save that finishes after newer edits does not mark them as saved.
@@ -3520,13 +3521,6 @@ function Editor({
     };
   }, [cvId, account?.fullName, account?.email]);
 
-  // Reset the active suggestion when switching sections so every section starts fresh.
-  useEffect(() => {
-    setAiSuggestion(null);
-    setAiDismissed(false);
-    setAiError("");
-  }, [activeSection]);
-
   const extractOriginal = async () => {
     if (!cv) return;
     setExtracting(true);
@@ -3544,28 +3538,73 @@ function Editor({
     }
   };
 
+  const applyOneToDraft = (current: CvContentData, item: CvAiSuggestion): CvContentData => {
+    const sec = item.section;
+    if (sec === "Personal details") {
+      return { ...current, personal: { ...current.personal, headline: item.suggestedText.slice(0, 120) } };
+    }
+    if (sec === "Professional summary") {
+      return { ...current, summary: item.suggestedText.slice(0, 2000) };
+    }
+    if (sec === "Work experience") {
+      if (current.experience.length > 0) {
+        const safeIdx = Math.min(item.roleIndex ?? 0, current.experience.length - 1);
+        return {
+          ...current,
+          experience: patchAt(current.experience, safeIdx, { description: item.suggestedText.slice(0, 2000) }),
+        };
+      }
+      return {
+        ...current,
+        experience: [
+          {
+            role: target || current.personal.headline || "Experience",
+            employer: "",
+            start: "",
+            end: "",
+            description: item.suggestedText.slice(0, 2000),
+          },
+        ],
+      };
+    }
+    if (sec === "Education") {
+      const qual = item.suggestedText.slice(0, 120);
+      if (current.education.length > 0) {
+        return { ...current, education: patchEducation(current.education, 0, { qualification: qual }) };
+      }
+      return { ...current, education: [{ qualification: qual, institution: "", year: "" }] };
+    }
+    if (sec === "Skills") {
+      const nextSkills =
+        item.suggestedSkills.length > 0
+          ? item.suggestedSkills
+          : item.suggestedText
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+      return { ...current, skills: nextSkills.slice(0, CV_LIMITS.skills) };
+    }
+    return current;
+  };
+
   const requestSuggestion = async (task: string) => {
     if (!draft) return;
     setAiLoading(true);
     setAiError("");
-    setAiDismissed(false);
+    setAiReviewed(false);
     try {
-      const safeRoleIndex =
-        draft.experience.length > 0 ? Math.min(activeRoleIndex, draft.experience.length - 1) : 0;
       const payload: Record<string, unknown> = {
         task,
-        section: CV_SECTIONS[activeSection],
         target,
         content: draft,
-        roleIndex: safeRoleIndex,
       };
       if (selectedJobId && selectedJobId !== "custom") {
         payload.jobId = Number(selectedJobId);
       } else if (selectedJobId === "custom" && customJobTitle.trim()) {
         payload.jobTitle = customJobTitle.trim();
       }
-      const { suggestion } = await apiRequest<{ suggestion: CvAiSuggestion }>("/api/cvs/suggest", payload);
-      setAiSuggestion(suggestion);
+      const { suggestions } = await apiRequest<{ suggestions: CvAiSuggestion[] }>("/api/cvs/suggest", payload);
+      setAiSuggestions(suggestions);
     } catch (caught) {
       setAiError(errorMessage(caught));
     } finally {
@@ -3573,60 +3612,30 @@ function Editor({
     }
   };
 
-  const applySuggestion = () => {
-    if (!aiSuggestion || !draft) return;
-    const sec = aiSuggestion.section;
-    if (sec === "Personal details") {
-      edit((c) => ({ ...c, personal: { ...c.personal, headline: aiSuggestion.suggestedText.slice(0, 120) } }));
-    } else if (sec === "Professional summary") {
-      edit((c) => ({ ...c, summary: aiSuggestion.suggestedText.slice(0, 2000) }));
-    } else if (sec === "Work experience") {
-      const idx = aiSuggestion.roleIndex ?? 0;
-      if (draft.experience.length > 0) {
-        const safeIdx = Math.min(idx, draft.experience.length - 1);
-        edit((c) => ({
-          ...c,
-          experience: patchAt(c.experience, safeIdx, { description: aiSuggestion.suggestedText.slice(0, 2000) }),
-        }));
-      } else {
-        edit((c) => ({
-          ...c,
-          experience: [
-            {
-              role: target || c.personal.headline || "Experience",
-              employer: "",
-              start: "",
-              end: "",
-              description: aiSuggestion.suggestedText.slice(0, 2000),
-            },
-          ],
-        }));
-      }
-    } else if (sec === "Education") {
-      const qual = aiSuggestion.suggestedText.slice(0, 120);
-      if (draft.education.length > 0) {
-        edit((c) => ({
-          ...c,
-          education: patchEducation(c.education, 0, { qualification: qual }),
-        }));
-      } else {
-        edit((c) => ({
-          ...c,
-          education: [{ qualification: qual, institution: "", year: "" }],
-        }));
-      }
-    } else if (sec === "Skills") {
-      const nextSkills =
-        aiSuggestion.suggestedSkills.length > 0
-          ? aiSuggestion.suggestedSkills
-          : aiSuggestion.suggestedText
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean);
-      edit((c) => ({ ...c, skills: nextSkills.slice(0, CV_LIMITS.skills) }));
-    }
-    setAiSuggestion(null);
-    setAiDismissed(true);
+  const applySuggestion = (item: CvAiSuggestion) => {
+    if (!draft) return;
+    edit((current) => applyOneToDraft(current, item));
+    setAiSuggestions((current) => {
+      const next = current.filter((s) => s.id !== item.id);
+      if (next.length === 0) setAiReviewed(true);
+      return next;
+    });
+  };
+
+  const dismissSuggestion = (id: string) => {
+    setAiSuggestions((current) => {
+      const next = current.filter((s) => s.id !== id);
+      if (next.length === 0) setAiReviewed(true);
+      return next;
+    });
+  };
+
+  const applyAllSuggestions = () => {
+    if (!draft || aiSuggestions.length === 0) return;
+    const batch = [...aiSuggestions];
+    edit((current) => batch.reduce((acc, item) => applyOneToDraft(acc, item), current));
+    setAiSuggestions([]);
+    setAiReviewed(true);
   };
 
   // Saves the whole CV: its name, target role and content.
@@ -4145,26 +4154,10 @@ function Editor({
             </div>
             <div className="ai-context">
               <span>WORKING ON</span>
-              <strong>{CV_SECTIONS[activeSection]}</strong>
-              <p>Recommendations use only information already in your profile and CV.</p>
+              <strong>Entire CV · all sections</strong>
+              <p>Suggestions cover your headline, summary, experience, education and skills using only your real details.</p>
             </div>
             <div className="ai-job-picker">
-              {activeSection === 2 && draft.experience.length > 1 && (
-                <label>
-                  <span>ROLE TO IMPROVE</span>
-                  <select
-                    value={String(Math.min(activeRoleIndex, draft.experience.length - 1))}
-                    onChange={(event) => setActiveRoleIndex(Number(event.target.value))}
-                  >
-                    {draft.experience.map((item, i) => (
-                      <option key={i} value={String(i)}>
-                        {item.role || `Role ${i + 1}`}
-                        {item.employer ? ` · ${item.employer}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
               <label>
                 <span>MATCH TO A JOB (OPTIONAL)</span>
                 <select
@@ -4199,31 +4192,35 @@ function Editor({
                 <span>
                   <Sparkles size={14} /> THINKING
                 </span>
-                <h3>Reviewing your {CV_SECTIONS[activeSection].toLowerCase()}…</h3>
-                <p>Writing a grounded suggestion based on your real details.</p>
+                <h3>Reviewing your entire CV…</h3>
+                <p>Writing grounded improvements for every section.</p>
               </div>
-            ) : aiSuggestion ? (
-              <div className="suggestion-card">
-                <span>
-                  <Sparkles size={14} /> SUGGESTION
-                </span>
-                <h3>{aiSuggestion.headline}</h3>
-                <p>{aiSuggestion.suggestedText}</p>
-                {aiSuggestion.rationale && <small className="ai-rationale">{aiSuggestion.rationale}</small>}
-                <div>
-                  <Button onClick={applySuggestion}>Use suggestion</Button>
-                  <Button
-                    variant="quiet"
-                    onClick={() => {
-                      setAiSuggestion(null);
-                      setAiDismissed(true);
-                    }}
-                  >
-                    Dismiss
-                  </Button>
+            ) : aiSuggestions.length > 0 ? (
+              <div className="ai-suggestion-list">
+                <div className="ai-suggestion-bar">
+                  <span>{aiSuggestions.length} sections to review</span>
+                  <button type="button" onClick={applyAllSuggestions}>
+                    Apply all
+                  </button>
                 </div>
+                {aiSuggestions.map((item) => (
+                  <div className="suggestion-card" key={item.id}>
+                    <span>
+                      <Sparkles size={14} /> {item.label.toUpperCase()}
+                    </span>
+                    <h3>{item.headline}</h3>
+                    <p>{item.suggestedText}</p>
+                    {item.rationale && <small className="ai-rationale">{item.rationale}</small>}
+                    <div>
+                      <Button onClick={() => applySuggestion(item)}>Use suggestion</Button>
+                      <Button variant="quiet" onClick={() => dismissSuggestion(item.id)}>
+                        Dismiss
+                      </Button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ) : aiDismissed ? (
+            ) : aiReviewed ? (
               <div className="suggestion-done">
                 <CheckCircle2 size={22} />
                 <strong>All reviewed</strong>
@@ -4232,13 +4229,16 @@ function Editor({
             ) : (
               <div className="suggestion-card">
                 <span>
-                  <Sparkles size={14} /> SUGGESTION
+                  <Sparkles size={14} /> FULL CV REVIEW
                 </span>
-                <h3>Make this section stronger</h3>
-                <p>Pick a quick action below to get a tailored suggestion you can approve or dismiss.</p>
+                <h3>Improve your whole CV</h3>
+                <p>
+                  Get tailored suggestions across your headline, summary, experience, education and
+                  skills in one click.
+                </p>
                 <div>
                   <Button onClick={() => void requestSuggestion("Improve writing")}>
-                    Improve writing
+                    Improve whole CV
                   </Button>
                 </div>
               </div>
