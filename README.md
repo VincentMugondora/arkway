@@ -250,6 +250,11 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Browser QA bug fixes:**
+  - Reload job listings with fresh match scores when a signed-in professional navigates to Overview, Discover jobs, or Saved jobs (so match badges appear immediately after finishing Onboarding or editing My Profile without needing a page reload).
+  - Kept the CV editor's right-hand Writing assistant panel visible at laptop widths (`190px 1fr 260px`) instead of hiding it via `display: none`.
+  - Auto-closed the notifications popover when navigating between sidebar pages.
+  - Replaced hardcoded `"Saved 16 Jun"` text on Saved jobs, hid the green checkmark when CV edits are unsaved, and tightened `<select>` alignment.
 - **Milestone 8 (Custom CV sections, role reordering, and live notifications):**
   - Added optional `customSections` support to `CvContent` in `server/src/cvs.ts` and enabled **Add section** in the CV editor (e.g. Projects, Certifications, Languages, References) with inline editing, preview, and PDF export.
   - Added **Move up** / **Move down** role reordering in the CV editor's Work experience section.
