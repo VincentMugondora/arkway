@@ -16,6 +16,13 @@ import {
 } from "./saved-jobs.js";
 import { getProfileHandler, updateProfileHandler } from "./profile.js";
 import {
+  changePasswordHandler,
+  deleteAccountHandler,
+  getSettingsHandler,
+  updateAccountHandler,
+  updateSettingsHandler,
+} from "./settings.js";
+import {
   CV_UPLOAD_LIMIT_BYTES,
   CV_UPLOAD_TYPES,
   createCvHandler,
@@ -53,6 +60,14 @@ export function createApp(deps: AppDeps) {
   });
 
   app.use("/api/auth", createAuthRouter(deps));
+
+  // Account & notification settings (any signed-in user).
+  const signedIn = [requireAuth(deps.pool)];
+  app.get("/api/settings", ...signedIn, getSettingsHandler(deps.pool));
+  app.put("/api/settings", ...signedIn, updateSettingsHandler(deps.pool));
+  app.patch("/api/account", ...signedIn, updateAccountHandler(deps.pool));
+  app.post("/api/auth/change-password", ...signedIn, changePasswordHandler(deps.pool));
+  app.delete("/api/account", ...signedIn, deleteAccountHandler(deps.pool, deps.isProduction));
 
   // Professional onboarding: progress is saved after every step.
   const onboarding = onboardingHandlers(deps.pool);
