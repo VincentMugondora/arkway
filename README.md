@@ -118,6 +118,9 @@ Environment variables:
 | GET    | `/api/employer/jobs`            | Employer      | The organisation's listings, all statuses    |
 | POST   | `/api/employer/jobs`            | Employer      | Publish a listing for the organisation       |
 | PATCH  | `/api/employer/jobs/:id`        | Employer      | Set a listing to Active, Paused or Closed    |
+| GET    | `/api/employer/applications`    | Employer      | List direct applications submitted to the employer's listings, with applicant details and submitted CV |
+| PATCH  | `/api/employer/applications/:id` | Employer     | Update an application's status and private internal recruiter note |
+| GET    | `/api/employer/applications/:id/cv-file` | Employer | View or download the original uploaded CV file attached to an application |
 | GET    | `/api/professional/status`      | Professional  | Role-gate check (placeholder for later steps)|
 | GET    | `/api/employer/status`          | Employer      | Role-gate check (placeholder for later steps)|
 
@@ -249,6 +252,11 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - Product name: the PRD uses both "Arcway" and "Kwanisa". The app uses Arcway.
 
 ## Changelog
+
+- **Employer Milestone 1 (Employer Applications Review and Status Sync):**
+  - Added migration `014_employer_application_notes.sql` (`applications.employer_note`) and `server/src/employer-applications.ts` (`GET /api/employer/applications`, `PATCH /api/employer/applications/:id`, `GET /api/employer/applications/:id/cv-file`).
+  - Updated `GET /api/employer/jobs` (`server/src/jobs.ts`) to return real `applicants` counts per job listing.
+  - Wired `EmployerOverview` and `EmployerApplications` in `src/App.tsx` to live API data, allowing employers to filter applicants by vacancy or status, preview submitted structured CVs or uploaded files, and save status changes and private internal notes that sync to the professional's Applications screen.
 
 - **New Arcway brand logo:** replaced the placeholder 3-bar icon with the new Arcway geometric "A" mark with rising path in `Brand`, `ArcwayMark` (`src/App.tsx`), and `public/favicon.svg` (`index.html`).
 - **Tightened Discover Jobs cards to match reference:** removed the extra `Apply on ...` button from `JobRow` cards (keeping it on Job Detail and Saved Jobs), capped card skill chips at 4 per card, prevented title overflow with `min-width: 0` on `.job-main`, and aligned the category filter `<select>` vertically.
