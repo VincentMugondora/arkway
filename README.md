@@ -121,6 +121,12 @@ Environment variables:
 | GET    | `/api/employer/applications`    | Employer      | List direct applications submitted to the employer's listings, with applicant details and submitted CV |
 | PATCH  | `/api/employer/applications/:id` | Employer     | Update an application's status and private internal recruiter note |
 | GET    | `/api/employer/applications/:id/cv-file` | Employer | View or download the original uploaded CV file attached to an application |
+| GET    | `/api/employer/talent`          | Employer      | List discoverable professionals who enabled Employer visibility (no private contact details) |
+| GET    | `/api/employer/talent/:id`      | Employer      | Read one discoverable professional's public profile (or an applicant's profile) |
+| GET    | `/api/employer/shortlist`       | Employer      | List the organisation's shortlisted professionals, list categories, and private notes |
+| POST   | `/api/employer/shortlist`       | Employer      | Add a professional to the organisation's shortlist |
+| PATCH  | `/api/employer/shortlist/:professionalId` | Employer | Update the list category or private note for a shortlisted professional |
+| DELETE | `/api/employer/shortlist/:professionalId` | Employer | Remove a professional from the organisation's shortlist |
 | GET    | `/api/professional/status`      | Professional  | Role-gate check (placeholder for later steps)|
 | GET    | `/api/employer/status`          | Employer      | Role-gate check (placeholder for later steps)|
 
@@ -252,6 +258,11 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - Product name: the PRD uses both "Arcway" and "Kwanisa". The app uses Arcway.
 
 ## Changelog
+
+- **Employer Milestone 2 (Discover Talent Directory and Shortlist):**
+  - Added migration `015_employer_shortlist.sql` (`employer_shortlist` table) and `server/src/employer-talent.ts` (`GET /api/employer/talent`, `GET /api/employer/talent/:id`, `GET/POST/PATCH/DELETE /api/employer/shortlist`).
+  - Enforced privacy so Discover Talent only returns professionals with `visible_to_employers = true` and never exposes private email addresses or contact credentials.
+  - Wired `EmployerOverview`, `TalentDirectory`, `EmployerTalentProfile`, and `ShortlistedTalent` in `src/App.tsx` to live API data with persistent shortlisting, list filtering, and private recruiter notes.
 
 - **Employer Milestone 1 (Employer Applications Review and Status Sync):**
   - Added migration `014_employer_application_notes.sql` (`applications.employer_note`) and `server/src/employer-applications.ts` (`GET /api/employer/applications`, `PATCH /api/employer/applications/:id`, `GET /api/employer/applications/:id/cv-file`).
