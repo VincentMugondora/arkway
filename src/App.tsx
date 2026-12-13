@@ -1960,6 +1960,7 @@ function AppShell({
   account,
   profession,
   dashboard,
+  onSignOut,
 }: {
   page: Page;
   go: (page: Page) => void;
@@ -1968,6 +1969,7 @@ function AppShell({
   account: AccountUser | null;
   profession: string;
   dashboard: DashboardSummary | null;
+  onSignOut: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -2059,7 +2061,7 @@ function AppShell({
             <Settings size={19} />
             <span>Settings</span>
           </button>
-          <button onClick={() => signOut(go)}>
+          <button onClick={onSignOut}>
             <LockKeyhole size={19} />
             <span>Sign out</span>
           </button>
@@ -4686,7 +4688,15 @@ function Applications() {
         copy="Track progress across direct applications and external referrals."
       />
       <div className="application-tabs">
-        {["All", "Clicked Apply", "Draft", "Submitted", "Under Review", "Interview"].map((item) => (
+        {[
+          "All",
+          "Clicked Apply",
+          "Draft",
+          "Submitted",
+          "Under Review",
+          "Shortlisted",
+          "Interview",
+        ].map((item) => (
           <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>
             {item}{" "}
             <span>{item === "All" ? list.length : list.filter((app) => app.status === item).length}</span>
@@ -5902,19 +5912,44 @@ function EmployerShell({
   page,
   go,
   shortlistCount,
+  applicantsCount,
   children,
   account,
+  onSignOut,
 }: {
   page: Page;
   go: (page: Page) => void;
   shortlistCount: number;
+  applicantsCount: number;
   children: React.ReactNode;
   account: AccountUser | null;
+  onSignOut: () => void;
 }) {
   const organisationName = account?.organisation?.name ?? "";
   const [menu, setMenu] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationsRead, setNotificationsRead] = useState(false);
+
+  useEffect(() => {
+    setNotificationsOpen(false);
+  }, [page]);
+
+  const employerAlerts: { title: string; copy: string; destination: Page }[] = [];
+  if (applicantsCount > 0) {
+    employerAlerts.push({
+      title: `${applicantsCount} ${applicantsCount === 1 ? "application" : "applications"} received`,
+      copy: "Review applicants, preview submitted CVs and update their status.",
+      destination: "employer-applications",
+    });
+  }
+  if (shortlistCount > 0) {
+    employerAlerts.push({
+      title: `${shortlistCount} shortlisted ${shortlistCount === 1 ? "professional" : "professionals"}`,
+      copy: "Revisit saved profiles and private notes in Shortlisted talent.",
+      destination: "shortlist",
+    });
+  }
+
   return (
     <div className="app-shell employer-shell">
       <aside className={menu ? "sidebar employer-sidebar open" : "sidebar employer-sidebar"}>
@@ -5925,7 +5960,7 @@ function EmployerShell({
           </button>
         </div>
         <div className="profile-mini organisation-mini">
-          <div className="avatar">{initialsOf(organisationName)}</div>
+          <div className="avatar">{initialsOf(organisationName || account?.fullName || "AR")}</div>
           <div>
             <strong>{organisationName || "Your organisation"}</strong>
             <span>Employer workspace</span>
@@ -5947,8 +5982,10 @@ function EmployerShell({
               >
                 <Icon size={19} />
                 <span>{item.label}</span>
-                {item.page === "shortlist" && <b>{shortlistCount}</b>}
-                {item.page === "messages" && <b>2</b>}
+                {item.page === "shortlist" && shortlistCount > 0 && <b>{shortlistCount}</b>}
+                {item.page === "employer-applications" && applicantsCount > 0 && (
+                  <b>{applicantsCount}</b>
+                )}
               </button>
             );
           })}
@@ -5960,7 +5997,7 @@ function EmployerShell({
             <Settings size={19} />
             <span>Settings</span>
           </button>
-          <button onClick={() => signOut(go)}>
+          <button onClick={onSignOut}>
             <LockKeyhole size={19} />
             <span>Sign out</span>
           </button>
@@ -5990,10 +6027,10 @@ function EmployerShell({
               onClick={() => setNotificationsOpen(!notificationsOpen)}
             >
               <Bell size={19} />
-              {!notificationsRead && <i />}
+              {!notificationsRead && employerAlerts.length > 0 && <i />}
             </button>
             <button className="avatar small" onClick={() => go("organisation")}>
-              ND
+              {initialsOf(organisationName || account?.fullName || "AR")}
             </button>
           </div>
           {notificationsOpen && (
@@ -6001,40 +6038,40 @@ function EmployerShell({
               <div>
                 <span>
                   <b>Employer notifications</b>
-                  <small>{notificationsRead ? "You’re all caught up" : "3 unread"}</small>
+                  <small>
+                    {notificationsRead || employerAlerts.length === 0
+                      ? "You’re all caught up"
+                      : `${employerAlerts.length} unread`}
+                  </small>
                 </span>
-                <button onClick={() => setNotificationsRead(true)}>Mark all read</button>
+                {employerAlerts.length > 0 && (
+                  <button onClick={() => setNotificationsRead(true)}>Mark all read</button>
+                )}
               </div>
-              {[
-                [
-                  "New application received",
-                  "Anesu applied for Senior Product Designer",
-                  "employer-applications",
-                ],
-                ["Professional replied", "Farai replied to your conversation", "messages"],
-                [
-                  "Listing deadline approaching",
-                  "Senior Product Designer closes soon",
-                  "employer-jobs",
-                ],
-              ].map(([title, copy, destination]) => (
-                <button
-                  className={notificationsRead ? "read" : ""}
-                  key={title}
-                  onClick={() => {
-                    setNotificationsRead(true);
-                    setNotificationsOpen(false);
-                    go(destination as Page);
-                  }}
-                >
-                  <span />
-                  <div>
-                    <b>{title}</b>
-                    <p>{copy}</p>
-                    <small>Today</small>
-                  </div>
-                </button>
-              ))}
+              {employerAlerts.length === 0 ? (
+                <p style={{ padding: "12px 14px", color: "var(--muted)", fontSize: 13 }}>
+                  No new recruitment notifications right now.
+                </p>
+              ) : (
+                employerAlerts.map((item) => (
+                  <button
+                    className={notificationsRead ? "read" : ""}
+                    key={item.title}
+                    onClick={() => {
+                      setNotificationsRead(true);
+                      setNotificationsOpen(false);
+                      go(item.destination);
+                    }}
+                  >
+                    <span />
+                    <div>
+                      <b>{item.title}</b>
+                      <p>{item.copy}</p>
+                      <small>Active</small>
+                    </div>
+                  </button>
+                ))
+              )}
             </section>
           )}
         </header>
@@ -6160,21 +6197,35 @@ function EmployerOverview({
               <h2>Recruitment updates</h2>
             </div>
           </div>
-          {[
-            ["New application", "Anesu applied for Senior Product Designer", "12 min ago"],
-            ["Candidate active", "Farai updated their portfolio", "Today"],
-            ["Listing deadline", "UX Researcher closes in 19 days", "Today"],
-            ["Shortlist update", "Tariro was added to Engineering talent", "Yesterday"],
-          ].map(([title, copy, time]) => (
-            <div className="activity-item" key={copy}>
-              <span />
-              <div>
-                <b>{title}</b>
-                <p>{copy}</p>
-                <small>{time}</small>
-              </div>
+          {applicants.length === 0 && jobsList.length === 0 ? (
+            <div className="empty-state" style={{ padding: "20px 8px" }}>
+              <p>Post your first vacancy to start tracking recruitment activity here.</p>
             </div>
-          ))}
+          ) : (
+            [
+              ...applicants.slice(0, 2).map((a) => [
+                `Application · ${a.status}`,
+                `${a.applicantName} applied for ${a.jobTitle}`,
+                displayDate(a.applied),
+              ]),
+              ...jobsList.slice(0, 2).map((j) => [
+                `Listing · ${j.status}`,
+                `${j.title} (${j.applicants} ${j.applicants === 1 ? "applicant" : "applicants"})`,
+                j.published,
+              ]),
+            ]
+              .slice(0, 4)
+              .map(([title, copy, time]) => (
+                <div className="activity-item" key={`${title}-${copy}`}>
+                  <span />
+                  <div>
+                    <b>{title}</b>
+                    <p>{copy}</p>
+                    <small>{time}</small>
+                  </div>
+                </div>
+              ))
+          )}
         </article>
         <article className="panel employer-applications-preview">
           <div className="panel-heading">
@@ -7391,7 +7442,7 @@ function EmployerApplications({
       )}
       {active && (
         <div className="modal-backdrop">
-          <section className="application-detail-modal">
+          <section className="application-detail-modal" role="dialog" aria-modal="true">
             <button className="modal-close" onClick={() => setSelected(null)}>
               <X size={18} />
             </button>
@@ -7476,6 +7527,8 @@ function EmployerApplications({
         <div className="modal-backdrop">
           <section
             className="application-detail-modal"
+            role="dialog"
+            aria-modal="true"
             style={{ maxWidth: 780, maxHeight: "90vh", overflowY: "auto" }}
           >
             <button className="modal-close" onClick={() => setPreviewCvId(null)}>
@@ -8457,7 +8510,7 @@ function EmployerSettings({
             <>
               <h2>Employer account</h2>
               <p>Manage your personal contact name and organisation workspace details.</p>
-              <label style={{ display: "block", marginBottom: 12 }}>
+              <label style={{ display: "grid", gap: 6, marginBottom: 14 }}>
                 Full name
                 <input
                   value={fullName}
@@ -8510,7 +8563,7 @@ function EmployerSettings({
             <>
               <h2>Workspace security</h2>
               <p>Update your password. Changing your password signs out other active sessions.</p>
-              <label style={{ display: "block", marginBottom: 12 }}>
+              <label style={{ display: "grid", gap: 6, marginBottom: 12 }}>
                 Current password
                 <input
                   type="password"
@@ -8518,7 +8571,7 @@ function EmployerSettings({
                   onChange={(event) => setCurrentPassword(event.target.value)}
                 />
               </label>
-              <label style={{ display: "block", marginBottom: 12 }}>
+              <label style={{ display: "grid", gap: 6, marginBottom: 12 }}>
                 New password
                 <input
                   type="password"
@@ -8526,7 +8579,7 @@ function EmployerSettings({
                   onChange={(event) => setNewPassword(event.target.value)}
                 />
               </label>
-              <label style={{ display: "block", marginBottom: 16 }}>
+              <label style={{ display: "grid", gap: 6, marginBottom: 16 }}>
                 Confirm new password
                 <input
                   type="password"
@@ -8682,10 +8735,8 @@ export default function App() {
   const [employerTalent, setEmployerTalent] = useState<TalentProfile[]>([]);
   const [loadingTalent, setLoadingTalent] = useState(false);
   const [shortlistEntries, setShortlistEntries] = useState<ShortlistEntry[]>([]);
-  const shortlisted = useMemo(
-    () => shortlistEntries.map((entry) => entry.professionalId),
-    [shortlistEntries],
-  );
+  const [shortlistedIds, setShortlistedIds] = useState<string[]>([]);
+  const shortlisted = shortlistedIds;
   // On page load: check the saved session, then return to the screen the person was on.
   useEffect(() => {
     let active = true;
@@ -8810,9 +8861,25 @@ export default function App() {
         "/api/employer/shortlist",
       );
       setShortlistEntries(shortlist);
+      setShortlistedIds(shortlist.map((entry) => entry.professionalId));
     } catch {
       setShortlistEntries([]);
+      setShortlistedIds([]);
     }
+  };
+  const handleSignOut = () => {
+    setAccount(null);
+    setProfession("");
+    setDashboard(null);
+    setSavedJobs([]);
+    setEmployerJobs([]);
+    setEmployerApplicants([]);
+    setEmployerTalent([]);
+    setShortlistEntries([]);
+    setShortlistedIds([]);
+    setSelectedProfessionalId(null);
+    setSelectedConversationId(null);
+    signOut(go);
   };
   const reloadAllJobs = async () => {
     await Promise.all([loadJobs(), loadEmployerJobs()]);
@@ -8887,13 +8954,15 @@ export default function App() {
     }
   };
   const toggleShortlist = (id: string) => {
-    const removing = shortlisted.includes(id);
+    const removing = shortlistedIds.includes(id);
     if (removing) {
+      setShortlistedIds((current) => current.filter((item) => item !== id));
       setShortlistEntries((current) => current.filter((entry) => entry.professionalId !== id));
       void apiRequest(`/api/employer/shortlist/${id}`, undefined, "DELETE")
         .then(loadEmployerShortlist)
         .catch(loadEmployerShortlist);
     } else {
+      setShortlistedIds((current) => (current.includes(id) ? current : [...current, id]));
       void apiRequest("/api/employer/shortlist", { professionalId: id })
         .then(loadEmployerShortlist)
         .catch(loadEmployerShortlist);
@@ -8948,7 +9017,14 @@ export default function App() {
     );
   if (EMPLOYER_PAGES.includes(page)) {
     return (
-      <EmployerShell page={page} go={go} shortlistCount={shortlisted.length} account={account}>
+      <EmployerShell
+        page={page}
+        go={go}
+        shortlistCount={shortlisted.length}
+        applicantsCount={employerApplicants.length}
+        account={account}
+        onSignOut={handleSignOut}
+      >
         {page === "employer-overview" && (
           <EmployerOverview
             go={go}
@@ -9051,6 +9127,7 @@ export default function App() {
       account={account}
       profession={profession}
       dashboard={dashboard}
+      onSignOut={handleSignOut}
     >
       {page === "overview" && (
         <Overview
