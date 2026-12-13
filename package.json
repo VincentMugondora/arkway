@@ -13,8 +13,10 @@
     "format": "oxfmt",
     "api": "tsx watch --env-file-if-exists=.env server/src/index.ts",
     "db:migrate": "tsx --env-file-if-exists=.env server/src/migrate-cli.ts",
+    "org:verify": "tsx --env-file-if-exists=.env server/src/verify-org-cli.ts",
+    "qa:cleanup": "tsx --env-file-if-exists=.env server/src/cleanup-qa-cli.ts",
     "jobs:sync": "tsx --env-file-if-exists=.env server/src/sync-external-jobs.ts",
-    "test:api": "node scripts/check-test-db.mjs && tsx --test --test-concurrency=1 server/test/auth.test.ts server/test/onboarding.test.ts server/test/jobs.test.ts server/test/external-jobs.test.ts server/test/external-feeds.test.ts server/test/dashboard.test.ts server/test/cvs.test.ts server/test/applications.test.ts",
+    "test:api": "node scripts/check-test-db.mjs && tsx --test --test-concurrency=1 server/test/auth.test.ts server/test/onboarding.test.ts server/test/jobs.test.ts server/test/external-jobs.test.ts server/test/external-feeds.test.ts server/test/dashboard.test.ts server/test/cvs.test.ts server/test/applications.test.ts server/test/profile-settings.test.ts server/test/employer-workflow.test.ts",
     "typecheck:api": "tsc -p server/tsconfig.json"
   },
   "dependencies": {
