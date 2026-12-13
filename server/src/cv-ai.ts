@@ -31,6 +31,18 @@ interface JobContext {
   skills: string[];
 }
 
+export interface SectionSuggestion {
+  id: string;
+  task: SuggestTask;
+  section: SuggestSection;
+  roleIndex: number;
+  label: string;
+  headline: string;
+  rationale: string;
+  suggestedText: string;
+  suggestedSkills: string[];
+}
+
 function geminiConfig() {
   const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
@@ -38,9 +50,18 @@ function geminiConfig() {
   return { apiKey, model, endpoint };
 }
 
+/** Strips optional markdown code fences before parsing JSON returned by an LLM. */
+function parseJsonLoose(raw: string): unknown {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  return JSON.parse(cleaned);
+}
+
 /** Extracts plain text from word/document.xml inside a DOCX (ZIP) buffer without external packages. */
 function extractDocxText(zip: Buffer): string {
-  // Locate End of Central Directory (signature 0x06054b50) scanning backwards.
   let eocd = -1;
   for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
     if (zip.readUInt32LE(i) === 0x06054b50) {
@@ -170,7 +191,7 @@ export async function extractCvFromFile(bytes: Buffer, contentType: string): Pro
     "4. Experience: extract EVERY job, internship, freelance, or project role in reverse chronological order with role, employer, start, end, and the full description/achievements.",
     "5. Education: extract EVERY degree, diploma, certificate, or school with qualification, institution, and year.",
     "6. Skills: extract ALL skills mentioned anywhere in the CV (dedicated Skills section, sidebars, tools, programming languages, design tools, frameworks, soft skills, languages) as individual short items (up to 40 items).",
-    "7. Return valid JSON with exact keys:",
+    "7. Return valid JSON ONLY with exact keys:",
     '   { "personal": { "fullName": "", "headline": "", "location": "", "email": "", "website": "" }, "summary": "", "experience": [{ "role": "", "employer": "", "start": "", "end": "", "description": "" }], "education": [{ "qualification": "", "institution": "", "year": "" }], "skills": [""] }',
   ].join("\n");
 
@@ -210,7 +231,7 @@ export async function extractCvFromFile(bytes: Buffer, contentType: string): Pro
     };
     const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
     if (!rawText) return null;
-    return sanitizeExtractedContent(JSON.parse(rawText));
+    return sanitizeExtractedContent(parseJsonLoose(rawText));
   } catch (err) {
     console.error("CV extraction failed:", err);
     return null;
@@ -238,27 +259,31 @@ async function loadJobContext(pool: Pool, jobId: number): Promise<JobContext | n
   return rows[0] ?? null;
 }
 
-function buildPrompt(params: {
+function buildWholeCvPrompt(params: {
   task: SuggestTask;
-  section: SuggestSection;
   cv: CvContent;
   target: string;
-  roleIndex: number;
   profile: Record<string, unknown>;
   job: JobContext | null;
 }): string {
-  const { task, section, cv, target, roleIndex, profile, job } = params;
-  const activeRole = section === "Work experience" ? cv.experience[roleIndex] ?? cv.experience[0] ?? null : null;
+  const { task, cv, target, profile, job } = params;
 
   const lines: string[] = [
-    "You are Arcway's CV writing assistant.",
+    "You are Arcway's CV writing assistant. Review the ENTIRE CV and suggest grounded improvements across ALL sections, not just the summary.",
     "STRICT RULES:",
     "1. NEVER invent jobs, employers, dates, degrees, certifications, metrics, numbers, or skills that are not present in the user's CV or profile below.",
     "2. Use clear, direct, ATS-friendly wording. Avoid clichés and AI buzzwords (no 'leverage', 'delve', 'elevate', 'streamline', 'testament', 'multifaceted', 'pivotal', 'landscape'). Do not use em dashes.",
-    "3. Return valid JSON ONLY with keys: headline (string, 3-6 words), rationale (string, 1 sentence explaining the improvement), suggestedText (string, ready-to-use text for the active section), suggestedSkills (array of strings, only when section is 'Skills', otherwise []).",
+    "3. Return valid JSON ONLY with a single top-level key `suggestions`: an array of objects covering EVERY section of the CV:",
+    "   - One item with section: 'Personal details' (suggestedText = improved concise headline under 100 chars)",
+    "   - One item with section: 'Professional summary' (suggestedText = improved 2-4 sentence summary under 500 chars)",
+    cv.experience.length > 0
+      ? `   - One item for EACH work experience entry (indices 0 to ${Math.min(cv.experience.length, 5) - 1}) with section: 'Work experience', roleIndex: <index>, label: '<Role> · <Employer>', suggestedText: <improved 2-4 line impact-focused description with no invented metrics>`
+      : "   - One item with section: 'Work experience', roleIndex: 0, label: 'Work experience', suggestedText: <concise grounded experience summary based only on their existing profile/profession>",
+    "   - One item with section: 'Education' (suggestedText = polished qualification title under 110 chars based strictly on their existing education)",
+    "   - One item with section: 'Skills' (suggestedSkills = prioritized array of skills drawn strictly from their CV/profile, suggestedText = same skills joined with ', ')",
+    "4. Each item in `suggestions` MUST have exact keys: section, roleIndex (number, 0 unless Work experience), label (string), headline (3-6 words), rationale (1 short sentence), suggestedText (string), suggestedSkills (string array, empty unless Skills).",
     "",
     `Requested action: ${task}`,
-    `Active CV section: ${section}`,
     target ? `Target role: ${target}` : "",
     "",
     "User's current CV JSON:",
@@ -268,14 +293,10 @@ function buildPrompt(params: {
     JSON.stringify(profile),
   ];
 
-  if (activeRole) {
-    lines.push("", "Focused work experience entry to improve:", JSON.stringify(activeRole));
-  }
-
   if (job) {
     lines.push(
       "",
-      "Target job to align with:",
+      "Target job to align the entire CV with:",
       `Title: ${job.title}`,
       job.company ? `Company: ${job.company}` : "",
       job.skills.length ? `Required skills: ${job.skills.join(", ")}` : "",
@@ -283,36 +304,10 @@ function buildPrompt(params: {
     );
   }
 
-  if (section === "Personal details") {
-    lines.push("", "Output `suggestedText` as a concise, strong professional headline (under 100 characters).");
-  } else if (section === "Professional summary") {
-    lines.push(
-      "",
-      "Output `suggestedText` as a 2 to 4 sentence professional summary (under 500 characters) grounded strictly in the user's CV and profile.",
-    );
-  } else if (section === "Work experience") {
-    lines.push(
-      "",
-      activeRole
-        ? "Output `suggestedText` as a concise, impact-focused description for the focused work experience entry (2 to 4 short lines, no invented metrics)."
-        : "The user has not added a role description yet. Output `suggestedText` as a concise, grounded role summary based only on their existing CV/profile profession and skills (no invented employers or metrics).",
-    );
-  } else if (section === "Skills") {
-    lines.push(
-      "",
-      "Output `suggestedSkills` as a prioritized list of skills drawn strictly from the user's CV and profile (reordered for relevance to the target role or job, with clean naming), and `suggestedText` as the same skills joined with ', '.",
-    );
-  } else {
-    lines.push(
-      "",
-      "Output `suggestedText` as a clean, polished qualification title for the user's primary Education entry (under 110 characters), grounded strictly in their existing education details.",
-    );
-  }
-
   return lines.filter(Boolean).join("\n");
 }
 
-/** POST /api/cvs/suggest: generate a grounded AI writing suggestion for a CV section using Gemini. */
+/** POST /api/cvs/suggest: generate grounded AI writing suggestions across ALL sections of a CV using Gemini. */
 export function suggestCvHandler(pool: Pool) {
   return async (req: Request, res: Response) => {
     const user = res.locals.user as CurrentUser;
@@ -326,16 +321,14 @@ export function suggestCvHandler(pool: Pool) {
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const task = TASKS.find((item) => item === body.task);
-    const section = SECTIONS.find((item) => item === body.section);
     const cv = parseCvContent(body.content);
 
-    if (!task || !section || !cv) {
+    if (!task || !cv) {
       res.status(400).json({ error: "Check the CV suggestion request and try again." });
       return;
     }
 
     const target = typeof body.target === "string" ? body.target.trim().slice(0, 120) : "";
-    const roleIndex = typeof body.roleIndex === "number" && body.roleIndex >= 0 ? Math.floor(body.roleIndex) : 0;
 
     let job: JobContext | null = null;
     if (typeof body.jobId === "number") {
@@ -355,7 +348,7 @@ export function suggestCvHandler(pool: Pool) {
     );
     const profile = rows[0]?.data ?? {};
 
-    const prompt = buildPrompt({ task, section, cv, target, roleIndex, profile, job });
+    const prompt = buildWholeCvPrompt({ task, cv, target, profile, job });
 
     let response: globalThis.Response;
     try {
@@ -378,7 +371,7 @@ export function suggestCvHandler(pool: Pool) {
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
       console.error("Gemini API error:", response.status, errText.slice(0, 400));
-      res.status(502).json({ error: "The writing assistant could not generate a suggestion right now." });
+      res.status(502).json({ error: "The writing assistant could not generate suggestions right now." });
       return;
     }
 
@@ -387,44 +380,63 @@ export function suggestCvHandler(pool: Pool) {
     };
     const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
 
-    let parsed: {
-      headline?: unknown;
-      rationale?: unknown;
-      suggestedText?: unknown;
-      suggestedSkills?: unknown;
-    };
+    let parsed: { suggestions?: unknown };
     try {
-      parsed = JSON.parse(rawText);
+      parsed = parseJsonLoose(rawText) as { suggestions?: unknown };
     } catch {
       res.status(502).json({ error: "The writing assistant returned an unexpected response. Try again." });
       return;
     }
 
-    const headline = typeof parsed.headline === "string" && parsed.headline.trim() ? parsed.headline.trim() : task;
-    const rationale = typeof parsed.rationale === "string" ? parsed.rationale.trim() : "";
-    const suggestedText = typeof parsed.suggestedText === "string" ? parsed.suggestedText.trim() : "";
-    const suggestedSkills = Array.isArray(parsed.suggestedSkills)
-      ? parsed.suggestedSkills
-          .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-          .map((item) => item.trim().slice(0, 40))
-          .slice(0, 40)
-      : [];
+    const rawList = Array.isArray(parsed.suggestions) ? parsed.suggestions : [];
+    const suggestions: SectionSuggestion[] = [];
 
-    if (!suggestedText && suggestedSkills.length === 0) {
-      res.status(502).json({ error: "No suggestion could be generated for this section yet. Add a few details first." });
-      return;
-    }
+    for (let i = 0; i < rawList.length; i++) {
+      const item = rawList[i];
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const obj = item as Record<string, unknown>;
+      const section = SECTIONS.find((s) => s === obj.section);
+      if (!section) continue;
+      const roleIndex =
+        typeof obj.roleIndex === "number" && Number.isFinite(obj.roleIndex) && obj.roleIndex >= 0
+          ? Math.floor(obj.roleIndex)
+          : 0;
+      const suggestedSkills = Array.isArray(obj.suggestedSkills)
+        ? obj.suggestedSkills
+            .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+            .map((s) => s.trim().slice(0, 40))
+            .slice(0, 40)
+        : [];
+      const suggestedText =
+        typeof obj.suggestedText === "string" && obj.suggestedText.trim()
+          ? obj.suggestedText.trim()
+          : suggestedSkills.join(", ");
+      if (!suggestedText && suggestedSkills.length === 0) continue;
 
-    res.json({
-      suggestion: {
+      const label =
+        typeof obj.label === "string" && obj.label.trim() ? obj.label.trim() : section;
+      const headline =
+        typeof obj.headline === "string" && obj.headline.trim() ? obj.headline.trim() : task;
+      const rationale = typeof obj.rationale === "string" ? obj.rationale.trim() : "";
+
+      suggestions.push({
+        id: `${section}-${roleIndex}-${i}`,
         task,
         section,
         roleIndex,
+        label,
         headline,
         rationale,
-        suggestedText: suggestedText || suggestedSkills.join(", "),
+        suggestedText,
         suggestedSkills,
-      },
-    });
+      });
+    }
+
+    if (suggestions.length === 0) {
+      res.status(502).json({ error: "No suggestions could be generated yet. Add a few CV details first." });
+      return;
+    }
+
+    res.json({ suggestions });
   };
 }
