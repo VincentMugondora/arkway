@@ -4311,7 +4311,7 @@ const APPLICATION_STATUSES = [
   "Withdrawn",
 ];
 
-function Applications({ go }: { go: (page: Page) => void }) {
+function Applications() {
   const [apps, setApps] = useState<ApplicationItem[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [tab, setTab] = useState("All");
@@ -4418,20 +4418,11 @@ function Applications({ go }: { go: (page: Page) => void }) {
               <ArrowRight size={16} />
             </button>
           ))}
-          {filtered.length === 0 && (
+          {!filtered.length && (
             <div className="empty-state">
               <BriefcaseBusiness size={28} />
-              <h3>{list.length === 0 ? "No applications yet" : `No ${tab.toLowerCase()} applications`}</h3>
-              <p>
-                {list.length === 0
-                  ? "When you apply to a job with one of your CVs, it will appear here."
-                  : "Applications with this status will appear here."}
-              </p>
-              {list.length === 0 && (
-                <Button variant="secondary" onClick={() => go("jobs")}>
-                  Browse jobs
-                </Button>
-              )}
+              <h3>No {tab.toLowerCase()} applications</h3>
+              <p>Applications with this status will appear here.</p>
             </div>
           )}
         </section>
@@ -6962,7 +6953,7 @@ export default function App() {
         />
       )}
       {page === "cvs" && <Cvs openCv={openCv} />}
-      {page === "applications" && <Applications go={go} />}
+      {page === "applications" && <Applications />}
       {page === "profile" && <Profile go={go} />}
       {page === "settings" && <SettingsPage />}
     </AppShell>
