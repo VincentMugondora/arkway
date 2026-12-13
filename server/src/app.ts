@@ -15,6 +15,14 @@ import {
   updateEmployerApplicationHandler,
 } from "./employer-applications.js";
 import {
+  addShortlistHandler,
+  getEmployerTalentHandler,
+  listEmployerTalentHandler,
+  listShortlistHandler,
+  removeShortlistHandler,
+  updateShortlistHandler,
+} from "./employer-talent.js";
+import {
   listSavedJobsHandler,
   removeSavedJobHandler,
   saveJobHandler,
@@ -124,6 +132,20 @@ export function createApp(deps: AppDeps) {
     "/api/employer/applications/:id/cv-file",
     ...employerOnly,
     downloadApplicantCvFileHandler(deps.pool),
+  );
+  app.get("/api/employer/talent", ...employerOnly, listEmployerTalentHandler(deps.pool));
+  app.get("/api/employer/talent/:id", ...employerOnly, getEmployerTalentHandler(deps.pool));
+  app.get("/api/employer/shortlist", ...employerOnly, listShortlistHandler(deps.pool));
+  app.post("/api/employer/shortlist", ...employerOnly, addShortlistHandler(deps.pool));
+  app.patch(
+    "/api/employer/shortlist/:professionalId",
+    ...employerOnly,
+    updateShortlistHandler(deps.pool),
+  );
+  app.delete(
+    "/api/employer/shortlist/:professionalId",
+    ...employerOnly,
+    removeShortlistHandler(deps.pool),
   );
 
   // Job listings. Browsing is public; only active listings are shown.
