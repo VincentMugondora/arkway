@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
 import type { Pool } from "pg";
+import { findSessionUser, readSessionToken } from "./session.js";
+import { loadCandidateMatchProfile, scoreJobForCandidate, type CandidateMatchProfile } from "./matching.js";
 
 export const JOB_CATEGORIES = [
   "Product and UI/UX Design",
@@ -146,19 +148,19 @@ export function parseJob(input: unknown): JobInput | null {
  */
 export const EXTERNAL_ID_OFFSET = 1_000_000_000;
 
-/** The job shape the app uses. Match scores need the matching step, so they are not sent yet. */
-function toJob(row: Record<string, unknown>) {
-  return {
+/** The job shape the app uses, enriched with match score and reasons when a professional is signed in. */
+function toJob(row: Record<string, unknown>, candidate: CandidateMatchProfile | null = null) {
+  const base = {
     id: Number(row.id),
-    title: row.title,
-    company: row.company,
-    location: row.location,
-    type: row.employment_type ?? "Not stated",
-    mode: row.work_mode ?? "Not stated",
-    category: row.category,
-    level: row.experience_level ?? "Not stated",
-    skills: row.skills ?? [],
-    description: row.description,
+    title: String(row.title ?? ""),
+    company: String(row.company ?? ""),
+    location: String(row.location ?? ""),
+    type: String(row.employment_type ?? "Not stated"),
+    mode: String(row.work_mode ?? "Not stated"),
+    category: String(row.category ?? ""),
+    level: String(row.experience_level ?? "Not stated"),
+    skills: Array.isArray(row.skills) ? (row.skills as string[]) : [],
+    description: String(row.description ?? ""),
     deadline: row.deadline ?? null,
     posted: row.created_at,
     status: row.status,
@@ -174,6 +176,19 @@ function toJob(row: Record<string, unknown>) {
     external: row.apply_url !== null,
     applyUrl: row.apply_url ?? null,
   };
+  if (!candidate) {
+    return { ...base, match: null, matchReasons: [], matchGaps: [] };
+  }
+  const scored = scoreJobForCandidate(base, candidate);
+  return { ...base, ...scored };
+}
+
+async function optionalCandidateProfile(pool: Pool, req: Request): Promise<CandidateMatchProfile | null> {
+  const token = readSessionToken(req);
+  if (!token) return null;
+  const user = await findSessionUser(pool, token);
+  if (!user || user.role !== "professional") return null;
+  return loadCandidateMatchProfile(pool, user.id);
 }
 
 // Both queries return these columns in this order, so they can be combined with UNION ALL.
@@ -192,21 +207,24 @@ const EXTERNAL_COLUMNS = `
 
 /** GET /api/jobs: active listings from employers and other job sites, newest first. Public. */
 export function listJobsHandler(pool: Pool) {
-  return async (_req: Request, res: Response) => {
-    const { rows } = await pool.query(
-      `SELECT * FROM (
-         SELECT ${JOB_COLUMNS}
-           FROM jobs j JOIN organisations o ON o.id = j.organisation_id
-          WHERE j.status = 'Active'
-         UNION ALL
-         SELECT ${EXTERNAL_COLUMNS}
-           FROM external_jobs e
-          WHERE e.status = 'Active'
-       ) listing
-       ORDER BY created_at DESC
-       LIMIT 200`,
-    );
-    res.json({ jobs: rows.map(toJob) });
+  return async (req: Request, res: Response) => {
+    const [result, candidate] = await Promise.all([
+      pool.query(
+        `SELECT * FROM (
+           SELECT ${JOB_COLUMNS}
+             FROM jobs j JOIN organisations o ON o.id = j.organisation_id
+            WHERE j.status = 'Active'
+           UNION ALL
+           SELECT ${EXTERNAL_COLUMNS}
+             FROM external_jobs e
+            WHERE e.status = 'Active'
+         ) listing
+         ORDER BY created_at DESC
+         LIMIT 200`,
+      ),
+      optionalCandidateProfile(pool, req),
+    ]);
+    res.json({ jobs: result.rows.map((row) => toJob(row, candidate)) });
   };
 }
 
@@ -219,24 +237,27 @@ export function jobDetailHandler(pool: Pool) {
       return;
     }
     const isExternal = id > EXTERNAL_ID_OFFSET;
-    const { rows } = isExternal
-      ? await pool.query(
-          `SELECT ${EXTERNAL_COLUMNS}
-             FROM external_jobs e
-            WHERE e.id = $1 AND e.status = 'Active'`,
-          [id - EXTERNAL_ID_OFFSET],
-        )
-      : await pool.query(
-          `SELECT ${JOB_COLUMNS}
-             FROM jobs j JOIN organisations o ON o.id = j.organisation_id
-            WHERE j.id = $1 AND j.status = 'Active'`,
-          [id],
-        );
+    const [{ rows }, candidate] = await Promise.all([
+      isExternal
+        ? pool.query(
+            `SELECT ${EXTERNAL_COLUMNS}
+               FROM external_jobs e
+              WHERE e.id = $1 AND e.status = 'Active'`,
+            [id - EXTERNAL_ID_OFFSET],
+          )
+        : pool.query(
+            `SELECT ${JOB_COLUMNS}
+               FROM jobs j JOIN organisations o ON o.id = j.organisation_id
+              WHERE j.id = $1 AND j.status = 'Active'`,
+            [id],
+          ),
+      optionalCandidateProfile(pool, req),
+    ]);
     if (!rows[0]) {
       res.status(404).json({ error: "This job could not be found." });
       return;
     }
-    res.json({ job: toJob(rows[0]) });
+    res.json({ job: toJob(rows[0], candidate) });
   };
 }
 
