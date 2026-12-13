@@ -10,6 +10,11 @@ const MAX_EXPERIENCE = 20;
 const MAX_EDUCATION = 10;
 const MAX_SKILLS = 40;
 
+export interface CvCustomSection {
+  title: string;
+  content: string;
+}
+
 /** What a CV says. Every field may be empty while the CV is a draft. */
 export interface CvContent {
   template: (typeof CV_TEMPLATES)[number];
@@ -18,6 +23,7 @@ export interface CvContent {
   experience: { role: string; employer: string; start: string; end: string; description: string }[];
   education: { qualification: string; institution: string; year: string }[];
   skills: string[];
+  customSections?: CvCustomSection[];
 }
 
 /** The CV list the CVs page shows. */
@@ -108,6 +114,18 @@ export function parseCvContent(input: unknown): CvContent | null {
     if (skill) skills.push(skill);
   }
 
+  let customSections: CvCustomSection[] | undefined;
+  if (raw.customSections !== undefined) {
+    if (!Array.isArray(raw.customSections) || raw.customSections.length > 8) return null;
+    customSections = [];
+    for (const item of raw.customSections as Record<string, unknown>[]) {
+      const title = text(item?.title, 80);
+      const content = text(item?.content, 2000);
+      if (title === null || content === null) return null;
+      customSections.push({ title, content });
+    }
+  }
+
   return {
     template,
     personal: personal as CvContent["personal"],
@@ -115,6 +133,7 @@ export function parseCvContent(input: unknown): CvContent | null {
     experience,
     education,
     skills,
+    ...(customSections !== undefined ? { customSections } : {}),
   };
 }
 
