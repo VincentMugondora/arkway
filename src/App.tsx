@@ -119,13 +119,31 @@ type EmployerJob = {
   status: "Draft" | "Active" | "Paused" | "Closed";
 };
 
+type EmployerApplicationStatus =
+  | "Submitted"
+  | "Under Review"
+  | "Shortlisted"
+  | "Interview"
+  | "Successful"
+  | "Unsuccessful";
+
 type EmployerApplicant = {
   id: number;
-  professionalId: number;
   jobId: number;
-  date: string;
-  status: "New" | "Under Review" | "Shortlisted" | "Interview" | "Successful" | "Unsuccessful";
-  note: string;
+  jobTitle: string;
+  applicantId: string;
+  applicantName: string;
+  headline: string;
+  location: string;
+  experienceLevel: string;
+  skills: string[];
+  cvLabel: string;
+  cvContent: CvContent | null;
+  cvFileName: string | null;
+  status: EmployerApplicationStatus;
+  employerNote: string;
+  applied: string;
+  updated: string;
 };
 
 
@@ -264,6 +282,7 @@ type ApiJob = {
   source: string;
   external: boolean;
   applyUrl: string | null;
+  applicants?: number;
   match?: number | null;
   matchReasons?: { label: string; detail: string }[];
   matchGaps?: string[];
@@ -307,7 +326,7 @@ function toJob(job: ApiJob): Job {
   };
 }
 
-/** Maps a listing from the employer's own list. Applicant counts arrive with the applications step. */
+/** Maps a listing from the employer's own list, including real applicant counts from the API. */
 function toEmployerJob(job: ApiJob): EmployerJob {
   return {
     id: job.id,
@@ -315,7 +334,7 @@ function toEmployerJob(job: ApiJob): EmployerJob {
     profession: job.category,
     published: displayDate(job.posted),
     deadline: displayDate(job.deadline),
-    applicants: 0,
+    applicants: job.applicants ?? 0,
     status: job.status,
   };
 }
@@ -6024,10 +6043,16 @@ function EmployerOverview({
             BriefcaseBusiness,
             "Active job listings",
             String(activeJobs),
-            "1 deadline this week",
+            `${jobsList.length} total ${jobsList.length === 1 ? "listing" : "listings"}`,
             "blue",
           ],
-          [FileText, "Applications received", String(applicants.length), "2 new today", "mint"],
+          [
+            FileText,
+            "Applications received",
+            String(applicants.length),
+            `${applicants.filter((a) => a.status === "Submitted").length} awaiting review`,
+            "mint",
+          ],
           [BookOpen, "Shortlisted talent", String(shortlistCount), "Across 2 lists", "amber"],
         ].map(([Icon, label, value, sub, color]) => (
           <article className="stat-card" key={String(label)}>
@@ -6103,23 +6128,28 @@ function EmployerOverview({
               View all <ArrowRight size={15} />
             </button>
           </div>
-          {applicants.slice(0, 3).map((application) => {
-            const person = professionals.find((item) => item.id === application.professionalId)!;
-            const job = jobsList.find((item) => item.id === application.jobId);
-            return (
-              <button key={application.id} onClick={() => openProfessional(person.id)}>
-                <span className="talent-avatar" style={{ background: person.color }}>
-                  {person.initials}
+          {applicants.length === 0 ? (
+            <div className="empty-state" style={{ padding: "20px 8px" }}>
+              <p>No direct applications yet. Applications to your active listings appear here.</p>
+            </div>
+          ) : (
+            applicants.slice(0, 3).map((application) => (
+              <button key={application.id} onClick={() => go("employer-applications")}>
+                <span
+                  className="talent-avatar"
+                  style={{ background: jobColors[application.id % jobColors.length] }}
+                >
+                  {initialsOf(application.applicantName)}
                 </span>
                 <span>
-                  <b>{person.name}</b>
-                  <small>{job?.title}</small>
+                  <b>{application.applicantName}</b>
+                  <small>{application.jobTitle}</small>
                 </span>
                 <em>{application.status}</em>
                 <ArrowRight size={15} />
               </button>
-            );
-          })}
+            ))
+          )}
         </article>
         <article className="panel recently-viewed">
           <div className="panel-heading">
@@ -6974,34 +7004,77 @@ function EmployerApplications({
   jobsList,
   applicants,
   setApplicants,
-  openProfessional,
+  onRefresh,
 }: {
   go: (page: Page) => void;
   jobsList: EmployerJob[];
   applicants: EmployerApplicant[];
   setApplicants: React.Dispatch<React.SetStateAction<EmployerApplicant[]>>;
-  openProfessional: (id: number) => void;
+  onRefresh: () => Promise<void>;
 }) {
   const [jobFilter, setJobFilter] = useState("All jobs");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [selected, setSelected] = useState<number | null>(null);
-  const filtered = applicants.filter((application) => {
-    const job = jobsList.find((item) => item.id === application.jobId);
-    return (
-      (jobFilter === "All jobs" || job?.title === jobFilter) &&
-      (statusFilter === "All statuses" || application.status === statusFilter)
-    );
-  });
-  const active = applicants.find((item) => item.id === selected);
-  const activePerson = professionals.find((person) => person.id === active?.professionalId);
-  const statuses: EmployerApplicant["status"][] = [
-    "New",
+  const [previewCvId, setPreviewCvId] = useState<number | null>(null);
+  const [draftStatus, setDraftStatus] = useState<EmployerApplicationStatus>("Submitted");
+  const [draftNote, setDraftNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [saveNotice, setSaveNotice] = useState("");
+
+  const jobTitles = Array.from(
+    new Set([...jobsList.map((j) => j.title), ...applicants.map((a) => a.jobTitle)]),
+  );
+
+  const filtered = applicants.filter(
+    (application) =>
+      (jobFilter === "All jobs" || application.jobTitle === jobFilter) &&
+      (statusFilter === "All statuses" || application.status === statusFilter),
+  );
+  const active = applicants.find((item) => item.id === selected) ?? null;
+  const previewCv = applicants.find((item) => item.id === previewCvId) ?? null;
+
+  useEffect(() => {
+    if (active) {
+      setDraftStatus(active.status);
+      setDraftNote(active.employerNote);
+      setSaveError("");
+      setSaveNotice("");
+    }
+  }, [active?.id]);
+
+  const statuses: EmployerApplicationStatus[] = [
+    "Submitted",
     "Under Review",
     "Shortlisted",
     "Interview",
     "Successful",
     "Unsuccessful",
   ];
+
+  const saveReview = async () => {
+    if (!active) return;
+    setSaving(true);
+    setSaveError("");
+    setSaveNotice("");
+    try {
+      const { application } = await apiRequest<{ application: EmployerApplicant }>(
+        `/api/employer/applications/${active.id}`,
+        { status: draftStatus, employerNote: draftNote },
+        "PATCH",
+      );
+      setApplicants((current) =>
+        current.map((item) => (item.id === application.id ? application : item)),
+      );
+      setSaveNotice("Review saved.");
+      void onRefresh();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Could not save this review.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <main className="app-page employer-page">
       <PageHeader
@@ -7012,8 +7085,8 @@ function EmployerApplications({
       <div className="employer-application-filters">
         <select value={jobFilter} onChange={(event) => setJobFilter(event.target.value)}>
           <option>All jobs</option>
-          {jobsList.map((job) => (
-            <option key={job.id}>{job.title}</option>
+          {jobTitles.map((title) => (
+            <option key={title}>{title}</option>
           ))}
         </select>
         <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
@@ -7022,21 +7095,40 @@ function EmployerApplications({
             <option key={status}>{status}</option>
           ))}
         </select>
-        <span>{filtered.length} applicants</span>
+        <span>
+          {filtered.length} {filtered.length === 1 ? "applicant" : "applicants"}
+        </span>
       </div>
-      <section className="employer-applicant-grid">
-        {filtered.map((application) => {
-          const person = professionals.find((item) => item.id === application.professionalId)!;
-          const job = jobsList.find((item) => item.id === application.jobId);
-          return (
+      {filtered.length === 0 ? (
+        <section className="panel empty-state" style={{ padding: "40px 24px", textAlign: "center" }}>
+          <h3>{applicants.length === 0 ? "No applications yet" : "No applicants match these filters"}</h3>
+          <p>
+            {applicants.length === 0
+              ? "When professionals apply directly to one of your published vacancies, they will appear here."
+              : "Try clearing the vacancy or status filter to view all applicants."}
+          </p>
+          {applicants.length === 0 && (
+            <div style={{ marginTop: 14 }}>
+              <Button onClick={() => go("post-job")}>
+                <Plus size={15} /> Post a job
+              </Button>
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="employer-applicant-grid">
+          {filtered.map((application) => (
             <article className="applicant-card panel" key={application.id}>
               <div>
-                <span className="talent-avatar" style={{ background: person.color }}>
-                  {person.initials}
+                <span
+                  className="talent-avatar"
+                  style={{ background: jobColors[application.id % jobColors.length] }}
+                >
+                  {initialsOf(application.applicantName)}
                 </span>
                 <span>
-                  <h3>{person.name}</h3>
-                  <p>{person.headline}</p>
+                  <h3>{application.applicantName}</h3>
+                  <p>{application.headline}</p>
                 </span>
               </div>
               <span
@@ -7047,74 +7139,77 @@ function EmployerApplications({
               <dl>
                 <div>
                   <dt>Applied for</dt>
-                  <dd>{job?.title}</dd>
+                  <dd>{application.jobTitle}</dd>
                 </div>
                 <div>
                   <dt>Applied</dt>
-                  <dd>{application.date}</dd>
+                  <dd>{displayDate(application.applied)}</dd>
                 </div>
                 <div>
                   <dt>Experience</dt>
-                  <dd>{person.experience} years</dd>
+                  <dd>{application.experienceLevel}</dd>
                 </div>
               </dl>
               <div className="skill-row">
-                {person.skills.slice(0, 3).map((skill) => (
+                {application.skills.slice(0, 3).map((skill) => (
                   <span key={skill}>{skill}</span>
                 ))}
               </div>
               <div>
-                <Button variant="secondary" onClick={() => openProfessional(person.id)}>
-                  View profile
+                <Button variant="secondary" onClick={() => setPreviewCvId(application.id)}>
+                  View CV
                 </Button>
                 <button onClick={() => setSelected(application.id)}>
                   Review application <ArrowRight size={14} />
                 </button>
               </div>
             </article>
-          );
-        })}
-      </section>
-      {active && activePerson && (
+          ))}
+        </section>
+      )}
+      {active && (
         <div className="modal-backdrop">
           <section className="application-detail-modal">
             <button className="modal-close" onClick={() => setSelected(null)}>
               <X size={18} />
             </button>
             <span className="auth-kicker">APPLICANT REVIEW</span>
-            <h2>{activePerson.name}</h2>
-            <p>{activePerson.headline}</p>
+            <h2>{active.applicantName}</h2>
+            <p>{active.headline}</p>
             <div className="application-detail-grid">
               <span>
-                <small>Application status</small>
-                <b>{active.status}</b>
+                <small>Vacancy</small>
+                <b>{active.jobTitle}</b>
               </span>
               <span>
                 <small>Application date</small>
-                <b>{active.date}</b>
+                <b>{displayDate(active.applied)}</b>
               </span>
               <span>
                 <small>Experience</small>
-                <b>{activePerson.experience} years</b>
+                <b>{active.experienceLevel}</b>
               </span>
               <span>
-                <small>CV</small>
-                <b>Submitted CV · Preview</b>
+                <small>Submitted CV</small>
+                <b>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setPreviewCvId(active.id)}
+                  >
+                    {active.cvLabel} · Preview
+                  </button>
+                </b>
               </span>
             </div>
             <label>
               Status
               <select
-                value={active.status}
-                onChange={(event) =>
-                  setApplicants((current) =>
-                    current.map((item) =>
-                      item.id === active.id
-                        ? { ...item, status: event.target.value as EmployerApplicant["status"] }
-                        : item,
-                    ),
-                  )
-                }
+                value={draftStatus}
+                onChange={(event) => {
+                  setDraftStatus(event.target.value as EmployerApplicationStatus);
+                  setSaveNotice("");
+                }}
               >
                 {statuses.map((status) => (
                   <option key={status}>{status}</option>
@@ -7124,30 +7219,138 @@ function EmployerApplications({
             <label>
               Internal notes
               <textarea
-                value={active.note}
-                onChange={(event) =>
-                  setApplicants((current) =>
-                    current.map((item) =>
-                      item.id === active.id ? { ...item, note: event.target.value } : item,
-                    ),
-                  )
-                }
+                value={draftNote}
+                onChange={(event) => {
+                  setDraftNote(event.target.value);
+                  setSaveNotice("");
+                }}
                 placeholder="Visible only to your hiring team."
               />
             </label>
+            {saveError && <p className="field-error">{saveError}</p>}
+            {saveNotice && <p className="field-hint">{saveNotice}</p>}
             <div className="modal-button-row">
-              <Button onClick={() => setSelected(null)}>Save review</Button>
-              <Button variant="secondary" onClick={() => openProfessional(activePerson.id)}>
-                Open profile
+              <Button onClick={() => void saveReview()} disabled={saving}>
+                {saving ? "Saving..." : "Save review"}
+              </Button>
+              <Button variant="secondary" onClick={() => setPreviewCvId(active.id)}>
+                View submitted CV
               </Button>
             </div>
             <button className="contact-link" onClick={() => go("messages")}>
               <MessageSquareText size={15} /> Contact applicant
             </button>
             <div className="form-note">
-              <LockKeyhole size={15} /> Internal notes are represented only in this frontend
-              prototype.
+              <LockKeyhole size={15} /> Internal notes stay private to your hiring team. Status
+              changes update the applicant&apos;s Applications screen automatically.
             </div>
+          </section>
+        </div>
+      )}
+      {previewCv && (
+        <div className="modal-backdrop">
+          <section
+            className="application-detail-modal"
+            style={{ maxWidth: 780, maxHeight: "90vh", overflowY: "auto" }}
+          >
+            <button className="modal-close" onClick={() => setPreviewCvId(null)}>
+              <X size={18} />
+            </button>
+            <span className="auth-kicker">SUBMITTED CV</span>
+            <h2>{previewCv.applicantName}</h2>
+            <p>
+              {previewCv.cvLabel} · Applied for {previewCv.jobTitle}
+            </p>
+            {previewCv.cvFileName && (
+              <div style={{ marginBottom: 14 }}>
+                <a
+                  className="button secondary"
+                  href={`/api/employer/applications/${previewCv.id}/cv-file?view=1`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <FileText size={15} /> Open original file ({previewCv.cvFileName})
+                </a>
+              </div>
+            )}
+            {previewCv.cvContent ? (
+              <article className="cv-paper" style={{ width: "100%", margin: "8px 0 0" }}>
+                <header>
+                  <h1>{(previewCv.cvContent.personal.fullName || previewCv.applicantName).toUpperCase()}</h1>
+                  <p>{(previewCv.cvContent.personal.headline || previewCv.headline).toUpperCase()}</p>
+                  <span>
+                    {[
+                      previewCv.cvContent.personal.location || previewCv.location,
+                      previewCv.cvContent.personal.email,
+                      previewCv.cvContent.personal.website,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </header>
+                {previewCv.cvContent.summary && (
+                  <section className="paper-section">
+                    <h2>PROFESSIONAL SUMMARY</h2>
+                    <p>{previewCv.cvContent.summary}</p>
+                  </section>
+                )}
+                {previewCv.cvContent.experience.length > 0 && (
+                  <section className="paper-section">
+                    <h2>WORK EXPERIENCE</h2>
+                    {previewCv.cvContent.experience.map((role, index) => (
+                      <div className="paper-role" key={index}>
+                        <div>
+                          <b>{role.role}</b>
+                          <span>{[role.start, role.end].filter(Boolean).join(" – ")}</span>
+                        </div>
+                        <small>{role.employer}</small>
+                        {role.description && <p>{role.description}</p>}
+                      </div>
+                    ))}
+                  </section>
+                )}
+                <section className="paper-section columns">
+                  <div>
+                    <h2>EDUCATION</h2>
+                    {previewCv.cvContent.education.length === 0 ? (
+                      <p>Not listed</p>
+                    ) : (
+                      previewCv.cvContent.education.map((item, index) => (
+                        <div key={index} style={{ marginBottom: 8 }}>
+                          <b>{item.qualification}</b>
+                          <p>
+                            {[item.institution, item.year].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div>
+                    <h2>SKILLS</h2>
+                    <p>
+                      {previewCv.cvContent.skills.length > 0
+                        ? previewCv.cvContent.skills.join(" · ")
+                        : previewCv.skills.join(" · ") || "Not listed"}
+                    </p>
+                  </div>
+                </section>
+                {(previewCv.cvContent.customSections ?? []).map((sec) => (
+                  <section className="paper-section" key={sec.id}>
+                    <h2>{sec.title.toUpperCase()}</h2>
+                    <p>{sec.content}</p>
+                  </section>
+                ))}
+              </article>
+            ) : (
+              <div className="panel" style={{ padding: 20, marginTop: 12 }}>
+                <p>
+                  No structured CV text was stored for this submission.
+                  {previewCv.cvFileName
+                    ? " Use the Open original file button above to view the uploaded document."
+                    : ""}
+                </p>
+              </div>
+            )}
           </section>
         </div>
       )}
@@ -7577,7 +7780,10 @@ export default function App() {
       const { user } = await apiRequest<{ user: AccountUser }>("/api/auth/me");
       setAccount(user);
       setAccountRole(user.role);
-      if (user.role === "employer") void loadEmployerJobs();
+      if (user.role === "employer") {
+        void loadEmployerJobs();
+        void loadEmployerApplications();
+      }
       if (user.role === "professional") {
         const saved = await apiRequest<{ data: Record<string, string | string[]> }>("/api/onboarding");
         setProfession(typeof saved.data.profession === "string" ? saved.data.profession : "");
@@ -7624,6 +7830,13 @@ export default function App() {
     if (page === "overview") void loadDashboard();
     if (account?.role === "professional" && (page === "overview" || page === "jobs" || page === "saved")) {
       void loadJobs();
+    }
+    if (
+      account?.role === "employer" &&
+      (page === "employer-overview" || page === "employer-jobs" || page === "employer-applications")
+    ) {
+      void loadEmployerJobs();
+      void loadEmployerApplications();
     }
   }, [page, account?.role]);
   // Remember the current screen, so a refresh returns to it.
@@ -7674,6 +7887,16 @@ export default function App() {
       setEmployerJobs(jobs.map(toEmployerJob));
     } catch {
       setEmployerJobs([]);
+    }
+  };
+  const loadEmployerApplications = async () => {
+    try {
+      const { applications } = await apiRequest<{ applications: EmployerApplicant[] }>(
+        "/api/employer/applications",
+      );
+      setEmployerApplicants(applications);
+    } catch {
+      setEmployerApplicants([]);
     }
   };
   const reloadAllJobs = async () => {
@@ -7831,7 +8054,7 @@ export default function App() {
             jobsList={employerJobs}
             applicants={employerApplicants}
             setApplicants={setEmployerApplicants}
-            openProfessional={openProfessional}
+            onRefresh={loadEmployerApplications}
           />
         )}
         {page === "shortlist" && (
