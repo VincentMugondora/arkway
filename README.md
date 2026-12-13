@@ -250,6 +250,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **New Arcway brand logo:** replaced the placeholder 3-bar icon with the new Arcway geometric "A" mark with rising path in `Brand`, `ArcwayMark` (`src/App.tsx`), and `public/favicon.svg` (`index.html`).
 - **Tightened Discover Jobs cards to match reference:** removed the extra `Apply on ...` button from `JobRow` cards (keeping it on Job Detail and Saved Jobs), capped card skill chips at 4 per card, prevented title overflow with `min-width: 0` on `.job-main`, and aligned the category filter `<select>` vertically.
 - **Browser QA bug fixes:**
   - Reload job listings with fresh match scores when a signed-in professional navigates to Overview, Discover jobs, or Saved jobs (so match badges appear immediately after finishing Onboarding or editing My Profile without needing a page reload).
