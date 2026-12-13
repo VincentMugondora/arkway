@@ -2,7 +2,7 @@
 
 Arcway helps professionals build polished profiles and CVs, discover tailored job opportunities, customise applications, and track their career progress in one place. It also includes an employer side for posting jobs, reviewing applications, shortlisting talent, and managing the organisation profile.
 
-The current build is a product prototype. Data is mocked in the front end and nothing is sent to a server.
+Arcway is a full-stack career platform backed by an Express API and PostgreSQL database. Professionals can register, complete onboarding, manage their profile and visibility, build/upload/export CVs with Gemini AI assistance, discover matched jobs, save opportunities, apply directly or externally, and message employers. Employers can publish and manage vacancies, review applications and submitted CVs, discover opted-in talent, manage shortlists with private notes, edit their organisation profile, and message candidates.
 
 ## Credits
 
@@ -263,6 +263,11 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 - Product name: the PRD uses both "Arcway" and "Kwanisa". The app uses Arcway.
 
 ## Changelog
+
+- **Employer Milestone 5 (End-to-End Browser QA and Polish):**
+  - Ran a full live browser QA pass covering Employer sign-up, Post Job, My Job Listings, Organisation Profile, Employer Settings, Professional onboarding + visibility + CV creation + direct application, Employer Applications review + CV preview + status sync, Discover Talent + Shortlist + private notes, and two-way Messaging.
+  - Fixed stale client-side auth state on Sign out (`handleSignOut` clears all session and workspace state immediately), optimistic Shortlist button toggling on Talent Profile, hardcoded `"ND"` avatar and mock notifications/recent activity on `EmployerShell` and `EmployerOverview`, added `"Shortlisted"` tab to Professional Applications, added `role="dialog"` to Employer review/CV modals, and tightened form label stacking on Employer Settings.
+  - Updated the top overview in `README.md` to reflect the completed full-stack platform.
 
 - **Employer Milestone 4 (Employer and Professional Messaging):**
   - Added migration `017_messages.sql` (`conversations` and `messages` tables) and `server/src/messages.ts` (`GET/POST /api/messages/conversations`, `GET/POST /api/messages/conversations/:id`) with strict participant access checks.
