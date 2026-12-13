@@ -349,6 +349,27 @@ export function getCvHandler(pool: Pool) {
   };
 }
 
+/** DELETE /api/cvs/:id: permanently delete one of the signed-in professional's CVs. */
+export function deleteCvHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    const { rows } = await pool.query<{ id: string }>(
+      "DELETE FROM cvs WHERE id = $1 AND user_id = $2 RETURNING id",
+      [id, user.id],
+    );
+    if (!rows[0]) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    res.json({ ok: true });
+  };
+}
+
 /** PUT /api/cvs/:id: save changes to one of the signed-in professional's CVs. */
 export function updateCvHandler(pool: Pool) {
   return async (req: Request, res: Response) => {
@@ -385,6 +406,27 @@ export function updateCvHandler(pool: Pool) {
       return;
     }
     res.json({ cv: toDetail(rows[0]) });
+  };
+}
+
+/** DELETE /api/cvs/:id: permanently delete one of the signed-in professional's CVs. */
+export function deleteCvHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    const { rows } = await pool.query<{ id: string }>(
+      "DELETE FROM cvs WHERE id = $1 AND user_id = $2 RETURNING id",
+      [id, user.id],
+    );
+    if (!rows[0]) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    res.json({ ok: true });
   };
 }
 
@@ -493,6 +535,27 @@ export function extractUploadedCvHandler(pool: Pool) {
       [id, user.id, JSON.stringify(extracted), extracted.personal.headline || ""],
     );
     res.json({ cv: toDetail(rows[0]) });
+  };
+}
+
+/** DELETE /api/cvs/:id: permanently delete one of the signed-in professional's CVs. */
+export function deleteCvHandler(pool: Pool) {
+  return async (req: Request, res: Response) => {
+    const user = res.locals.user as CurrentUser;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    const { rows } = await pool.query<{ id: string }>(
+      "DELETE FROM cvs WHERE id = $1 AND user_id = $2 RETURNING id",
+      [id, user.id],
+    );
+    if (!rows[0]) {
+      res.status(404).json({ error: "This CV could not be found." });
+      return;
+    }
+    res.json({ ok: true });
   };
 }
 
