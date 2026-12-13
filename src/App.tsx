@@ -3478,6 +3478,7 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
   const [zoom, setZoom] = useState(90);
   const [saveError, setSaveError] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
+  const [aiOpen, setAiOpen] = useState(true);
   const [activeSection, setActiveSection] = useState(0);
   // Counts edits, so a save that finishes after newer edits does not mark them as saved.
   const editsRef = useRef(0);
@@ -3614,6 +3615,7 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
             >
               <span>{i + 1}</span>
               {section}
+              <MoreHorizontal size={15} />
             </button>
           ))}
           <div className="template-choice">
@@ -3662,10 +3664,22 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
               {personal.headline && <p>{personal.headline.toUpperCase()}</p>}
               {contactLine && <span>{contactLine}</span>}
             </header>
-            {draft.summary && (
-              <section className="paper-section">
+            {(activeSection === 1 || draft.summary) && (
+              <section className={activeSection === 1 && !previewMode ? "paper-section active" : "paper-section"}>
                 <h2>PROFILE</h2>
-                <p className="whitespace-pre-line">{draft.summary}</p>
+                {activeSection === 1 && !previewMode ? (
+                  <>
+                    <textarea
+                      value={draft.summary}
+                      maxLength={2000}
+                      placeholder="Write a short professional summary…"
+                      onChange={(event) => edit((c) => ({ ...c, summary: event.target.value }))}
+                    />
+                    <span className="editing-label">EDITING</span>
+                  </>
+                ) : (
+                  <p className="whitespace-pre-line">{draft.summary}</p>
+                )}
               </section>
             )}
             {draft.experience.length > 0 && (
@@ -3707,17 +3721,21 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
           </article>
         </section>
 
-        <aside className="ai-panel">
-          <div className="ai-head">
-            <span>
-              <WandSparkles size={18} /> Writing assistant
-            </span>
-          </div>
-          <div className="ai-context">
-            <span>WORKING ON</span>
-            <strong>{CV_SECTIONS[activeSection]}</strong>
-            <p>Recommendations use only information already in your profile.</p>
-          </div>
+        {aiOpen ? (
+          <aside className="ai-panel">
+            <div className="ai-head">
+              <span>
+                <WandSparkles size={18} /> Writing assistant
+              </span>
+              <button onClick={() => setAiOpen(false)} aria-label="Collapse assistant">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="ai-context">
+              <span>WORKING ON</span>
+              <strong>{CV_SECTIONS[activeSection]}</strong>
+              <p>Recommendations use only information already in your profile.</p>
+            </div>
 
           {activeSection === 0 && (
             <div className="grid gap-3">
@@ -3967,11 +3985,17 @@ function Editor({ go, cvId }: { go: (page: Page) => void; cvId: number | null })
             )}
           </div>
 
-          <div className="ai-warning">
-            <ShieldCheck size={16} />
-            Only add what is true. Arcway does not write experience or qualifications for you.
-          </div>
-        </aside>
+            <div className="ai-warning">
+              <ShieldCheck size={16} />
+              Only add what is true. Arcway does not write experience or qualifications for you.
+            </div>
+          </aside>
+        ) : (
+          <button className="ai-reopen" onClick={() => setAiOpen(true)}>
+            <WandSparkles size={18} />
+            Open assistant
+          </button>
+        )}
       </div>
     </main>
   );
@@ -4384,6 +4408,9 @@ function Profile({ go }: { go: (page: Page) => void }) {
           <article className="panel">
             <div className="profile-section-head">
               <span>PROFESSIONAL SUMMARY</span>
+              <button onClick={startEditing}>
+                <FilePenLine size={14} /> Edit
+              </button>
             </div>
             {editing ? (
               <textarea
@@ -4400,12 +4427,21 @@ function Profile({ go }: { go: (page: Page) => void }) {
           <article className="panel">
             <div className="profile-section-head">
               <span>WORK EXPERIENCE</span>
+              <button disabled title="Work experience editing is coming soon">
+                <FilePenLine size={14} /> Edit
+              </button>
             </div>
             <p>{notStored}</p>
+            <button disabled title="Work experience editing is coming soon">
+              <Plus size={15} /> Add experience
+            </button>
           </article>
           <article className="panel">
             <div className="profile-section-head">
               <span>SKILLS</span>
+              <button onClick={startEditing}>
+                <FilePenLine size={14} /> Edit
+              </button>
             </div>
             {editing ? (
               <>
@@ -4426,28 +4462,48 @@ function Profile({ go }: { go: (page: Page) => void }) {
             ) : (
               <p>{notStored}</p>
             )}
+            {!editing && (
+              <button onClick={startEditing}>
+                <Plus size={15} /> Add skill
+              </button>
+            )}
           </article>
           {[
-            ["EXPERIENCE LEVEL", answerText(data.experienceLevel), `Industry: ${answerText(data.industry) || "not set"}`],
-            ["EDUCATION", answerText(data.educationLevel), "Highest qualification"],
+            ["EXPERIENCE LEVEL", answerText(data.experienceLevel), `Industry: ${answerText(data.industry) || "not set"}`, true],
+            ["EDUCATION", answerText(data.educationLevel), "Highest qualification", true],
             [
               "CAREER PREFERENCES",
               answerText(data.desiredTitles) || "Not set",
               [answerText(data.workPreferences), answerText(data.preferredIndustries), answerText(data.preferredExperience)]
                 .filter(Boolean)
                 .join(" · ") || "Not set",
+              true,
             ],
-            ["PORTFOLIO & LINKS", "Not added yet", notStored],
-            ["PROJECTS", "Not added yet", notStored],
-            ["CERTIFICATIONS", "Not added yet", notStored],
-            ["LANGUAGES", "Not added yet", notStored],
-          ].map(([section, title, copy]) => (
-            <article className="panel profile-compact-section" key={section}>
+            ["PORTFOLIO & LINKS", "Not added yet", notStored, false],
+            ["PROJECTS", "Not added yet", notStored, false],
+            ["CERTIFICATIONS", "Not added yet", notStored, false],
+            ["LANGUAGES", "Not added yet", notStored, false],
+          ].map(([section, title, copy, editable]) => (
+            <article className="panel profile-compact-section" key={String(section)}>
               <div className="profile-section-head">
-                <span>{section}</span>
+                <span>{String(section)}</span>
+                {editable ? (
+                  <button onClick={() => go("onboarding")}>
+                    <FilePenLine size={14} /> Edit
+                  </button>
+                ) : (
+                  <button disabled title="Coming soon">
+                    <FilePenLine size={14} /> Edit
+                  </button>
+                )}
               </div>
-              <h3>{title}</h3>
-              <p>{copy}</p>
+              <h3>{String(title)}</h3>
+              <p>{String(copy)}</p>
+              {section === "CERTIFICATIONS" && (
+                <button disabled title="Coming soon">
+                  <Plus size={15} /> Add certification
+                </button>
+              )}
             </article>
           ))}
         </div>
@@ -5652,12 +5708,19 @@ function PostJob({
             {step > 1 && <ArrowLeft size={15} />}
             {step > 1 ? "Back" : "Cancel"}
           </Button>
-          <Button
-            disabled={!canContinue || busy}
-            onClick={() => (step < 4 ? setStep(step + 1) : void publish())}
-          >
-            {step < 4 ? "Continue" : busy ? "Publishing…" : "Publish job"} <ArrowRight size={15} />
-          </Button>
+          <div>
+            {step === 4 && (
+              <Button variant="secondary" disabled title="Drafts are coming soon">
+                Save as draft
+              </Button>
+            )}
+            <Button
+              disabled={!canContinue || busy}
+              onClick={() => (step < 4 ? setStep(step + 1) : void publish())}
+            >
+              {step < 4 ? "Continue" : busy ? "Publishing…" : "Publish job"} <ArrowRight size={15} />
+            </Button>
+          </div>
         </div>
       </section>
     </main>

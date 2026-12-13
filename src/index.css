@@ -1219,14 +1219,16 @@ textarea:focus-visible {
   font-weight: 650;
 }
 .auth-error,
-.auth-notice {
+.auth-notice,
+.form-error {
   margin: 0 0 16px;
   padding: 11px 13px;
   border-radius: 9px;
   font-size: 12px;
   line-height: 1.5;
 }
-.auth-error {
+.auth-error,
+.form-error {
   color: #b42318;
   background: #fef3f2;
   border: 1px solid #fecdca;
@@ -2288,7 +2290,8 @@ textarea:focus-visible {
   padding: 0 11px;
   font-size: 9px;
 }
-.cv-card-copy > div > button:not(.button) {
+.cv-card-copy > div > button:not(.button),
+.cv-card-copy > div > a:not(.button) {
   width: 34px;
   height: 34px;
   display: grid;
