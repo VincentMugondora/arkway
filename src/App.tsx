@@ -4589,31 +4589,58 @@ function answerText(value: string | string[] | undefined): string {
   return value ?? "";
 }
 
+type ProfileProjectItem = { title: string; summary: string };
+type ProfileCertificationItem = { name: string; issuer: string; year: string };
+
+type ProfileDetailsData = {
+  visibleToEmployers: boolean;
+  experience: CvExperienceEntry[];
+  education: CvEducationEntry[];
+  projects: ProfileProjectItem[];
+  certifications: ProfileCertificationItem[];
+  portfolioLinks: string;
+  languages: string;
+};
+
+function emptyProfileDetails(): ProfileDetailsData {
+  return {
+    visibleToEmployers: false,
+    experience: [],
+    education: [],
+    projects: [],
+    certifications: [],
+    portfolioLinks: "",
+    languages: "",
+  };
+}
+
 function Profile({ go }: { go: (page: Page) => void }) {
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [details, setDetails] = useState<ProfileDetailsData>(emptyProfileDetails);
   const [dashboardFigures, setDashboardFigures] = useState<DashboardSummary | null>(null);
   const [error, setError] = useState("");
   const [completionOpen, setCompletionOpen] = useState(false);
-  const [visible, setVisible] = useState(false);
-  // Inline editing of the summary and skills. Saved through the onboarding answers API.
   const [editing, setEditing] = useState(false);
   const [summaryDraft, setSummaryDraft] = useState("");
   const [skillsDraft, setSkillsDraft] = useState("");
+  const [detailsDraft, setDetailsDraft] = useState<ProfileDetailsData>(emptyProfileDetails);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
-  // Load the saved answers and the completion figures from the database.
+  // Load saved onboarding answers, structured profile details, and completion figures from the database.
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const [saved, figures] = await Promise.all([
+        const [saved, figures, storedProfile] = await Promise.all([
           apiRequest<ProfileResponse>("/api/onboarding"),
           apiRequest<DashboardSummary>("/api/dashboard"),
+          apiRequest<{ profile: ProfileDetailsData }>("/api/profile"),
         ]);
         if (!active) return;
         setProfile(saved);
         setDashboardFigures(figures);
+        setDetails(storedProfile.profile);
       } catch (caught) {
         if (active) setError(errorMessage(caught));
       }
@@ -4648,8 +4675,6 @@ function Profile({ go }: { go: (page: Page) => void }) {
   const location = answerText(data.location);
   const percent = dashboardFigures?.profile.percent;
   const missing = dashboardFigures?.profile.missingRequired ?? [];
-
-  // Sections with no table yet say so, rather than showing invented content.
   const notStored = "Not added yet.";
   const skillList = answerText(data.skills)
     .split(",")
@@ -4659,25 +4684,49 @@ function Profile({ go }: { go: (page: Page) => void }) {
   const startEditing = () => {
     setSummaryDraft(answerText(data.summary));
     setSkillsDraft(answerText(data.skills));
+    setDetailsDraft(details);
     setSaveError("");
     setEditing(true);
+  };
+
+  const toggleVisibility = async () => {
+    const next = !details.visibleToEmployers;
+    setDetails((current) => ({ ...current, visibleToEmployers: next }));
+    setDetailsDraft((current) => ({ ...current, visibleToEmployers: next }));
+    try {
+      const { profile: updated } = await apiRequest<{ profile: ProfileDetailsData }>(
+        "/api/profile",
+        { visibleToEmployers: next },
+        "PUT",
+      );
+      setDetails(updated);
+    } catch (caught) {
+      setDetails((current) => ({ ...current, visibleToEmployers: !next }));
+      setSaveError(errorMessage(caught));
+    }
   };
 
   const saveProfile = async () => {
     setSaving(true);
     setSaveError("");
     try {
-      // Send the step already saved, so saving here does not change onboarding progress.
-      await apiRequest(
-        "/api/onboarding",
-        {
-          step: profile.step,
-          data: { summary: summaryDraft.trim(), skills: skillsDraft.trim() },
-        },
-        "PUT",
-      );
-      const saved = await apiRequest<ProfileResponse>("/api/onboarding");
+      await Promise.all([
+        apiRequest(
+          "/api/onboarding",
+          {
+            step: profile.step,
+            data: { summary: summaryDraft.trim(), skills: skillsDraft.trim() },
+          },
+          "PUT",
+        ),
+        apiRequest("/api/profile", detailsDraft, "PUT"),
+      ]);
+      const [saved, storedProfile] = await Promise.all([
+        apiRequest<ProfileResponse>("/api/onboarding"),
+        apiRequest<{ profile: ProfileDetailsData }>("/api/profile"),
+      ]);
       setProfile(saved);
+      setDetails(storedProfile.profile);
       setEditing(false);
     } catch (caught) {
       setSaveError(errorMessage(caught));
@@ -4740,17 +4789,18 @@ function Profile({ go }: { go: (page: Page) => void }) {
               <Eye size={14} /> Employer visibility
             </span>
             <button
-              className={visible ? "toggle on" : "toggle"}
+              className={details.visibleToEmployers ? "toggle on" : "toggle"}
               aria-label="Toggle employer visibility"
-              onClick={() => setVisible(!visible)}
+              onClick={() => void toggleVisibility()}
             >
               <i />
             </button>
           </div>
-          <small>{visible ? "Visible to verified employers" : "Private by default"}</small>
+          <small>{details.visibleToEmployers ? "Visible to verified employers" : "Private by default"}</small>
         </aside>
         <div className="profile-sections">
           {saveError && <p className="form-error">{saveError}</p>}
+
           <article className="panel">
             <div className="profile-section-head">
               <span>PROFESSIONAL SUMMARY</span>
@@ -4770,18 +4820,144 @@ function Profile({ go }: { go: (page: Page) => void }) {
               <p>{answerText(data.summary) || notStored}</p>
             )}
           </article>
+
           <article className="panel">
             <div className="profile-section-head">
               <span>WORK EXPERIENCE</span>
-              <button disabled title="Work experience editing is coming soon">
+              <button onClick={startEditing}>
                 <FilePenLine size={14} /> Edit
               </button>
             </div>
-            <p>{notStored}</p>
-            <button disabled title="Work experience editing is coming soon">
-              <Plus size={15} /> Add experience
-            </button>
+            {editing ? (
+              <div className="grid gap-3">
+                {detailsDraft.experience.map((item, i) => (
+                  <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={item.role}
+                        maxLength={120}
+                        placeholder="Role title"
+                        onChange={(event) =>
+                          setDetailsDraft((c) => ({
+                            ...c,
+                            experience: patchAt(c.experience, i, { role: event.target.value }),
+                          }))
+                        }
+                      />
+                      <input
+                        value={item.employer}
+                        maxLength={120}
+                        placeholder="Employer"
+                        onChange={(event) =>
+                          setDetailsDraft((c) => ({
+                            ...c,
+                            experience: patchAt(c.experience, i, { employer: event.target.value }),
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={item.start}
+                        maxLength={20}
+                        placeholder="Start (e.g. 2022)"
+                        onChange={(event) =>
+                          setDetailsDraft((c) => ({
+                            ...c,
+                            experience: patchAt(c.experience, i, { start: event.target.value }),
+                          }))
+                        }
+                      />
+                      <input
+                        value={item.end}
+                        maxLength={20}
+                        placeholder="End (e.g. Present)"
+                        onChange={(event) =>
+                          setDetailsDraft((c) => ({
+                            ...c,
+                            experience: patchAt(c.experience, i, { end: event.target.value }),
+                          }))
+                        }
+                      />
+                    </div>
+                    <textarea
+                      rows={3}
+                      maxLength={2000}
+                      value={item.description}
+                      placeholder="Key outcomes and responsibilities"
+                      onChange={(event) =>
+                        setDetailsDraft((c) => ({
+                          ...c,
+                          experience: patchAt(c.experience, i, { description: event.target.value }),
+                        }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDetailsDraft((c) => ({
+                          ...c,
+                          experience: c.experience.filter((_, n) => n !== i),
+                        }))
+                      }
+                    >
+                      Remove role
+                    </button>
+                  </div>
+                ))}
+                {detailsDraft.experience.length < 20 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDetailsDraft((c) => ({
+                        ...c,
+                        experience: [
+                          ...c.experience,
+                          { role: "", employer: "", start: "", end: "", description: "" },
+                        ],
+                      }))
+                    }
+                  >
+                    <Plus size={15} /> Add experience
+                  </button>
+                )}
+              </div>
+            ) : details.experience.length > 0 ? (
+              details.experience.map((item, i) => (
+                <div key={i}>
+                  {i > 0 && <hr />}
+                  <h3>{item.role || "Role"}</h3>
+                  <p>
+                    {[item.employer, [item.start, item.end].filter(Boolean).join(" — ")]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  {item.description && <p>{item.description}</p>}
+                </div>
+              ))
+            ) : (
+              <p>{notStored}</p>
+            )}
+            {!editing && (
+              <button
+                onClick={() => {
+                  setSummaryDraft(answerText(data.summary));
+                  setSkillsDraft(answerText(data.skills));
+                  setDetailsDraft({
+                    ...details,
+                    experience: [
+                      ...details.experience,
+                      { role: "", employer: "", start: "", end: "", description: "" },
+                    ],
+                  });
+                  setEditing(true);
+                }}
+              >
+                <Plus size={15} /> Add experience
+              </button>
+            )}
           </article>
+
           <article className="panel">
             <div className="profile-section-head">
               <span>SKILLS</span>
@@ -4814,44 +4990,344 @@ function Profile({ go }: { go: (page: Page) => void }) {
               </button>
             )}
           </article>
-          {[
-            ["EXPERIENCE LEVEL", answerText(data.experienceLevel), `Industry: ${answerText(data.industry) || "not set"}`, true],
-            ["EDUCATION", answerText(data.educationLevel), "Highest qualification", true],
-            [
-              "CAREER PREFERENCES",
-              answerText(data.desiredTitles) || "Not set",
-              [answerText(data.workPreferences), answerText(data.preferredIndustries), answerText(data.preferredExperience)]
-                .filter(Boolean)
-                .join(" · ") || "Not set",
-              true,
-            ],
-            ["PORTFOLIO & LINKS", "Not added yet", notStored, false],
-            ["PROJECTS", "Not added yet", notStored, false],
-            ["CERTIFICATIONS", "Not added yet", notStored, false],
-            ["LANGUAGES", "Not added yet", notStored, false],
-          ].map(([section, title, copy, editable]) => (
-            <article className="panel profile-compact-section" key={String(section)}>
-              <div className="profile-section-head">
-                <span>{String(section)}</span>
-                {editable ? (
-                  <button onClick={() => go("onboarding")}>
-                    <FilePenLine size={14} /> Edit
-                  </button>
-                ) : (
-                  <button disabled title="Coming soon">
-                    <FilePenLine size={14} /> Edit
+
+          <article className="panel profile-compact-section">
+            <div className="profile-section-head">
+              <span>EXPERIENCE LEVEL</span>
+              <button onClick={() => go("onboarding")}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            <h3>{answerText(data.experienceLevel) || "Not set"}</h3>
+            <p>Industry: {answerText(data.industry) || "not set"}</p>
+          </article>
+
+          <article className="panel profile-compact-section">
+            <div className="profile-section-head">
+              <span>EDUCATION</span>
+              <button onClick={startEditing}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            {editing ? (
+              <div className="grid gap-3">
+                {detailsDraft.education.map((item, i) => (
+                  <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3">
+                    <input
+                      value={item.qualification}
+                      maxLength={120}
+                      placeholder="Qualification (e.g. BSc Computer Science)"
+                      onChange={(event) =>
+                        setDetailsDraft((c) => ({
+                          ...c,
+                          education: patchEducation(c.education, i, { qualification: event.target.value }),
+                        }))
+                      }
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={item.institution}
+                        maxLength={120}
+                        placeholder="Institution"
+                        onChange={(event) =>
+                          setDetailsDraft((c) => ({
+                            ...c,
+                            education: patchEducation(c.education, i, { institution: event.target.value }),
+                          }))
+                        }
+                      />
+                      <input
+                        value={item.year}
+                        maxLength={20}
+                        placeholder="Year"
+                        onChange={(event) =>
+                          setDetailsDraft((c) => ({
+                            ...c,
+                            education: patchEducation(c.education, i, { year: event.target.value }),
+                          }))
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDetailsDraft((c) => ({
+                          ...c,
+                          education: c.education.filter((_, n) => n !== i),
+                        }))
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                {detailsDraft.education.length < 10 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDetailsDraft((c) => ({
+                        ...c,
+                        education: [...c.education, { qualification: "", institution: "", year: "" }],
+                      }))
+                    }
+                  >
+                    <Plus size={15} /> Add education
                   </button>
                 )}
               </div>
-              <h3>{String(title)}</h3>
-              <p>{String(copy)}</p>
-              {section === "CERTIFICATIONS" && (
-                <button disabled title="Coming soon">
-                  <Plus size={15} /> Add certification
-                </button>
-              )}
-            </article>
-          ))}
+            ) : details.education.length > 0 ? (
+              details.education.map((item, i) => (
+                <div key={i}>
+                  <h3>{item.qualification || "Qualification"}</h3>
+                  <p>{[item.institution, item.year].filter(Boolean).join(" · ") || "Highest qualification"}</p>
+                </div>
+              ))
+            ) : (
+              <>
+                <h3>{answerText(data.educationLevel) || "Not added yet"}</h3>
+                <p>Highest qualification</p>
+              </>
+            )}
+          </article>
+
+          <article className="panel profile-compact-section">
+            <div className="profile-section-head">
+              <span>CAREER PREFERENCES</span>
+              <button onClick={() => go("onboarding")}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            <h3>{answerText(data.desiredTitles) || "Not set"}</h3>
+            <p>
+              {[answerText(data.workPreferences), answerText(data.preferredIndustries), answerText(data.preferredExperience)]
+                .filter(Boolean)
+                .join(" · ") || "Not set"}
+            </p>
+          </article>
+
+          <article className="panel profile-compact-section">
+            <div className="profile-section-head">
+              <span>PORTFOLIO & LINKS</span>
+              <button onClick={startEditing}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            {editing ? (
+              <input
+                value={detailsDraft.portfolioLinks}
+                maxLength={500}
+                placeholder="https://portfolio.example, LinkedIn, GitHub"
+                onChange={(event) =>
+                  setDetailsDraft((c) => ({ ...c, portfolioLinks: event.target.value }))
+                }
+              />
+            ) : (
+              <>
+                <h3>{details.portfolioLinks || "Not added yet"}</h3>
+                <p>{details.portfolioLinks ? "Saved to your profile" : notStored}</p>
+              </>
+            )}
+          </article>
+
+          <article className="panel profile-compact-section">
+            <div className="profile-section-head">
+              <span>PROJECTS</span>
+              <button onClick={startEditing}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            {editing ? (
+              <div className="grid gap-3">
+                {detailsDraft.projects.map((item, i) => (
+                  <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3">
+                    <input
+                      value={item.title}
+                      maxLength={120}
+                      placeholder="Project name"
+                      onChange={(event) =>
+                        setDetailsDraft((c) => ({
+                          ...c,
+                          projects: c.projects.map((p, n) => (n === i ? { ...p, title: event.target.value } : p)),
+                        }))
+                      }
+                    />
+                    <input
+                      value={item.summary}
+                      maxLength={500}
+                      placeholder="Short description or outcome"
+                      onChange={(event) =>
+                        setDetailsDraft((c) => ({
+                          ...c,
+                          projects: c.projects.map((p, n) => (n === i ? { ...p, summary: event.target.value } : p)),
+                        }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDetailsDraft((c) => ({ ...c, projects: c.projects.filter((_, n) => n !== i) }))
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                {detailsDraft.projects.length < 15 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDetailsDraft((c) => ({ ...c, projects: [...c.projects, { title: "", summary: "" }] }))
+                    }
+                  >
+                    <Plus size={15} /> Add project
+                  </button>
+                )}
+              </div>
+            ) : details.projects.length > 0 ? (
+              details.projects.map((item, i) => (
+                <div key={i}>
+                  <h3>{item.title || "Project"}</h3>
+                  <p>{item.summary}</p>
+                </div>
+              ))
+            ) : (
+              <>
+                <h3>Not added yet</h3>
+                <p>{notStored}</p>
+              </>
+            )}
+          </article>
+
+          <article className="panel profile-compact-section">
+            <div className="profile-section-head">
+              <span>CERTIFICATIONS</span>
+              <button onClick={startEditing}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            {editing ? (
+              <div className="grid gap-3">
+                {detailsDraft.certifications.map((item, i) => (
+                  <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3">
+                    <input
+                      value={item.name}
+                      maxLength={120}
+                      placeholder="Certification name"
+                      onChange={(event) =>
+                        setDetailsDraft((c) => ({
+                          ...c,
+                          certifications: c.certifications.map((x, n) =>
+                            n === i ? { ...x, name: event.target.value } : x,
+                          ),
+                        }))
+                      }
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={item.issuer}
+                        maxLength={120}
+                        placeholder="Issuer"
+                        onChange={(event) =>
+                          setDetailsDraft((c) => ({
+                            ...c,
+                            certifications: c.certifications.map((x, n) =>
+                              n === i ? { ...x, issuer: event.target.value } : x,
+                            ),
+                          }))
+                        }
+                      />
+                      <input
+                        value={item.year}
+                        maxLength={20}
+                        placeholder="Year"
+                        onChange={(event) =>
+                          setDetailsDraft((c) => ({
+                            ...c,
+                            certifications: c.certifications.map((x, n) =>
+                              n === i ? { ...x, year: event.target.value } : x,
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDetailsDraft((c) => ({
+                          ...c,
+                          certifications: c.certifications.filter((_, n) => n !== i),
+                        }))
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                {detailsDraft.certifications.length < 15 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDetailsDraft((c) => ({
+                        ...c,
+                        certifications: [...c.certifications, { name: "", issuer: "", year: "" }],
+                      }))
+                    }
+                  >
+                    <Plus size={15} /> Add certification
+                  </button>
+                )}
+              </div>
+            ) : details.certifications.length > 0 ? (
+              details.certifications.map((item, i) => (
+                <div key={i}>
+                  <h3>{item.name}</h3>
+                  <p>{[item.issuer, item.year].filter(Boolean).join(" · ")}</p>
+                </div>
+              ))
+            ) : (
+              <>
+                <h3>Not added yet</h3>
+                <p>{notStored}</p>
+              </>
+            )}
+            {!editing && (
+              <button
+                onClick={() => {
+                  setSummaryDraft(answerText(data.summary));
+                  setSkillsDraft(answerText(data.skills));
+                  setDetailsDraft({
+                    ...details,
+                    certifications: [...details.certifications, { name: "", issuer: "", year: "" }],
+                  });
+                  setEditing(true);
+                }}
+              >
+                <Plus size={15} /> Add certification
+              </button>
+            )}
+          </article>
+
+          <article className="panel profile-compact-section">
+            <div className="profile-section-head">
+              <span>LANGUAGES</span>
+              <button onClick={startEditing}>
+                <FilePenLine size={14} /> Edit
+              </button>
+            </div>
+            {editing ? (
+              <input
+                value={detailsDraft.languages}
+                maxLength={300}
+                placeholder="e.g. English, Shona, Ndebele"
+                onChange={(event) => setDetailsDraft((c) => ({ ...c, languages: event.target.value }))}
+              />
+            ) : (
+              <>
+                <h3>{details.languages || "Not added yet"}</h3>
+                <p>{details.languages ? "Saved to your profile" : notStored}</p>
+              </>
+            )}
+          </article>
         </div>
       </section>
     </main>
