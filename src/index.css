@@ -1144,7 +1144,7 @@ textarea:focus-visible {
   font-size: clamp(30px, 3vw, 38px);
   line-height: 1.2;
 }
-.auth-form-panel form > p {
+.auth-form-panel form > p:not(.auth-error):not(.auth-notice) {
   margin-bottom: 28px;
   color: var(--slate);
   font-family: "Inter:Regular", "Inter", sans-serif;
@@ -4570,7 +4570,7 @@ button.profile-score {
   font-size: clamp(30px, 3vw, 38px);
 }
 .role-selection > p,
-.verification-state > p {
+.verification-state > p:not(.auth-error):not(.auth-notice) {
   margin-bottom: 26px;
   color: var(--slate);
   font-size: 13px;
@@ -4712,7 +4712,7 @@ button.profile-score {
   width: 100%;
 }
 /* Resend and Edit sit on their own lines as small links under the main button, as in the reference. */
-.verification-state > button {
+.verification-state > button:not(.button) {
   display: block;
   margin: 16px auto 0;
   color: var(--blue);
