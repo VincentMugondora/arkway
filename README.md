@@ -44,6 +44,9 @@ Environment variables:
 | `NODE_ENV`     | unset                   | Set to `production` to turn on secure cookies and disable the dev mailer |
 | `GEMINI_API_KEY` | none                  | Google Gemini API key used by `POST /api/cvs/suggest` for CV writing suggestions |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Optional Gemini model override for CV writing suggestions |
+| `RESEND_API_KEY` | none                  | Resend API key for real verification and password-reset emails (falls back to `outbound_emails` in dev) |
+| `EMAIL_FROM`   | `Arcway <onboarding@resend.dev>` | Sender address used with Resend |
+| `JOB_SYNC_INTERVAL_MINUTES` | unset      | Optional background external job feed sync interval in minutes (minimum 15) |
 
 ## Scripts
 
@@ -247,6 +250,13 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Milestone 8 (Custom CV sections, role reordering, and live notifications):**
+  - Added optional `customSections` support to `CvContent` in `server/src/cvs.ts` and enabled **Add section** in the CV editor (e.g. Projects, Certifications, Languages, References) with inline editing, preview, and PDF export.
+  - Added **Move up** / **Move down** role reordering in the CV editor's Work experience section.
+  - Replaced the hardcoded prototype notifications and `82%` sidebar progress in `AppShell` with live profile completion and real notifications derived from the user's dashboard and saved jobs.
+- **Milestone 7 (Real Email Delivery and Scheduled Job Sync):**
+  - Updated `server/src/mailer.ts` to send real verification and password-reset emails via the Resend REST API when `RESEND_API_KEY` (and optional `EMAIL_FROM`) are set, while keeping the `outbound_emails` fallback in local dev/tests.
+  - Updated `server/src/index.ts` to support optional background job feed syncing via `JOB_SYNC_INTERVAL_MINUTES` (minimum 15 minutes).
 - **Milestone 6 (Job Match Scores and "Why It Fits" breakdown):** added `server/src/matching.ts` and enriched `GET /api/jobs` and `GET /api/jobs/:id` with real, explainable `match` scores (0 to 100), `matchReasons`, and `matchGaps` whenever a professional is signed in (computed from profile/CV skills, profession, experience level, location, and work preferences). Updated `JobDetail` to display the real job description, skills, and match breakdown instead of placeholder copy.
 - **Milestone 5 (Persist Settings: Account, Security, Visibility, Notifications):** new migration `013_user_settings.sql` adds `user_settings`, and `server/src/settings.ts` adds `GET/PUT /api/settings`, `PATCH /api/account`, `POST /api/auth/change-password`, and `DELETE /api/account`. All four tabs on **Settings** now load and persist real data to PostgreSQL (replacing the hardcoded prototype values).
 - **Milestone 4 (Full Profile persistence and Employer visibility toggle):** new migration `012_profile_details.sql` adds `professional_profiles`, and `server/src/profile.ts` adds `GET /api/profile` and `PUT /api/profile`. Every section on **My Profile** (Work experience, Education, Projects, Certifications, Portfolio & links, Languages) plus the **Employer visibility** toggle now saves to PostgreSQL, and new CVs automatically pull profile experience, education, and portfolio links as well.
