@@ -262,7 +262,33 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 - Product name: the PRD uses both "Arcway" and "Kwanisa". The app uses Arcway.
 
+## Deploying to production
+
+1. Set the required environment variables on your host (see `.env.example`):
+   - `NODE_ENV=production`
+   - `APP_ORIGIN=https://your-domain.com`
+   - `DATABASE_URL` (Supabase Session pooler URL) and `DATABASE_SSL=true`
+   - `GEMINI_API_KEY` (CV extraction and writing assistant)
+   - `RESEND_API_KEY` and `EMAIL_FROM` (verification and password-reset emails on a verified domain)
+   - Optional: `JOB_SYNC_INTERVAL_MINUTES=360`
+2. Build command: `npm run build:prod` (or `pnpm build:prod`).
+3. Start command: `npm run start:prod` (runs pending migrations, then starts Express on `PORT`, serving both `/api/*` and the built `dist/` SPA).
+4. Health check URL: `GET /api/health` (returns `200 {"ok":true}`).
+5. Admin CLI helpers:
+   - Verify an employer organisation: `npm run org:verify -- <owner-email-or-org-name> verified`
+   - Remove QA test accounts before launch: `npm run qa:cleanup -- --apply`
+
 ## Changelog
+
+- **Production Milestone 4 (Employer Verification Utility and Pre-Launch Cleanup):**
+  - Added `server/src/verify-org-cli.ts` (`npm run org:verify`) to mark employer organisations as `verified` or `pending` safely from the CLI.
+  - Added `server/src/cleanup-qa-cli.ts` (`npm run qa:cleanup`) to preview and remove `qa-emp-*` / `qa-pro-*` test accounts before launch, and cleaned up existing QA accounts from Supabase.
+  - Added the **Deploying to production** guide to `README.md`.
+
+- **Production Milestone 3 (Automated API Tests for New Routes):**
+  - Added `server/test/profile-settings.test.ts` covering `/api/profile`, `/api/saved-jobs`, `/api/settings`, `/api/account`, and `/api/auth/change-password`.
+  - Added `server/test/employer-workflow.test.ts` covering `/api/employer/applications`, `/api/employer/talent` (including privacy enforcement), `/api/employer/shortlist`, `/api/employer/organisation`, and `/api/messages/conversations` (including participant isolation).
+  - Wired both suites into `test:api` in `package.json`.
 
 - **Production Milestone 2 (Environment, Robots, and Deployment Scripts):**
   - Added production startup warnings in `server/src/index.ts` when `APP_ORIGIN`, `RESEND_API_KEY`, or `GEMINI_API_KEY` are missing in `NODE_ENV=production`.
