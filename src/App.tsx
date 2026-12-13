@@ -2237,7 +2237,7 @@ function Overview({
       icon: BookOpen,
       label: "Saved jobs",
       value: String(savedCount),
-      sub: savedCount > 0 ? "Saved in this browser" : "Save jobs to track them",
+      sub: savedCount > 0 ? "Saved to your account" : "Save jobs to track them",
       color: "blue",
     },
     {
@@ -6775,6 +6775,7 @@ export default function App() {
         const saved = await apiRequest<{ data: Record<string, string | string[]> }>("/api/onboarding");
         setProfession(typeof saved.data.profession === "string" ? saved.data.profession : "");
         void loadDashboard();
+        void loadSavedJobs();
       }
       return user;
     } catch {
@@ -6837,17 +6838,15 @@ export default function App() {
   };
   const [employerJobs, setEmployerJobs] = useState<EmployerJob[]>([]);
   const [employerApplicants, setEmployerApplicants] = useState<EmployerApplicant[]>([]);
-  const [savedJobs, setSavedJobs] = useState<number[]>(() => {
+  const [savedJobs, setSavedJobs] = useState<number[]>([]);
+  const loadSavedJobs = async () => {
     try {
-      const stored = window.localStorage.getItem("arcway-saved-jobs-v2");
-      return stored ? JSON.parse(stored) : [];
+      const { jobIds } = await apiRequest<{ jobIds: number[] }>("/api/saved-jobs");
+      setSavedJobs(jobIds);
     } catch {
-      return [];
+      setSavedJobs([]);
     }
-  });
-  useEffect(() => {
-    window.localStorage.setItem("arcway-saved-jobs-v2", JSON.stringify(savedJobs));
-  }, [savedJobs]);
+  };
   // Reloads the active listings that every signed-in or signed-out visitor can browse.
   const loadJobs = async () => {
     try {
@@ -6897,10 +6896,20 @@ export default function App() {
     setSelectedJobId(id);
     go("job");
   };
-  const toggleSave = (id: number) =>
+  const toggleSave = (id: number) => {
+    const removing = savedJobs.includes(id);
     setSavedJobs((current) =>
-      current.includes(id) ? current.filter((jobId) => jobId !== id) : [...current, id],
+      removing ? current.filter((jobId) => jobId !== id) : [id, ...current],
     );
+    if (account?.role === "professional") {
+      const req = removing
+        ? apiRequest(`/api/saved-jobs/${id}`, undefined, "DELETE")
+        : apiRequest("/api/saved-jobs", { jobId: id });
+      void req.catch(() => {
+        void loadSavedJobs();
+      });
+    }
+  };
   const openProfessional = (id: number) => {
     setSelectedProfessionalId(id);
     go("talent-profile");
