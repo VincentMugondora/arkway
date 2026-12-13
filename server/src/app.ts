@@ -10,6 +10,11 @@ import {
   updateApplicationHandler,
 } from "./applications.js";
 import {
+  downloadApplicantCvFileHandler,
+  listEmployerApplicationsHandler,
+  updateEmployerApplicationHandler,
+} from "./employer-applications.js";
+import {
   listSavedJobsHandler,
   removeSavedJobHandler,
   saveJobHandler,
@@ -113,6 +118,13 @@ export function createApp(deps: AppDeps) {
   // Employer organisation, created at sign-up.
   const employerOnly = [requireAuth(deps.pool), requireRole("employer")];
   app.get("/api/employer/organisation", ...employerOnly, organisationHandler(deps.pool));
+  app.get("/api/employer/applications", ...employerOnly, listEmployerApplicationsHandler(deps.pool));
+  app.patch("/api/employer/applications/:id", ...employerOnly, updateEmployerApplicationHandler(deps.pool));
+  app.get(
+    "/api/employer/applications/:id/cv-file",
+    ...employerOnly,
+    downloadApplicantCvFileHandler(deps.pool),
+  );
 
   // Job listings. Browsing is public; only active listings are shown.
   app.get("/api/jobs", listJobsHandler(deps.pool));
