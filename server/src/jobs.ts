@@ -272,7 +272,7 @@ export function employerJobsHandler(pool: Pool) {
         ORDER BY j.created_at DESC`,
       [user.id],
     );
-    res.json({ jobs: rows.map(toJob) });
+    res.json({ jobs: rows.map((row) => toJob(row)) });
   };
 }
 
