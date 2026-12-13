@@ -232,6 +232,7 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Primary colour updated to home page dark navy (`#172033`):** set `--indigo` and `--blue` in `src/index.css` to `#172033` (hover `#0f172a`), with matching dark navy focus outlines, shadows, and `.auth-brand-panel` gradient. Home page tokens are unchanged.
 - **Visual parity pass on non-home pages (API preserved):** matched the remaining UI details from the Figma export (`code.zip`) while keeping the home page, indigo primary colour (`#3730a3`), and all backend API connections intact:
   - **CV editor:** moved all section editing directly onto the CV paper (`Personal details`, `Professional summary`, `Work experience`, `Education`, `Skills`) so the paper always renders the full editorial layout and defaults to `Professional summary` (`activeSection = 1`), leaving the right-hand collapsible `Writing assistant` panel clean and matching the export. Real autosave and `PUT /api/cvs/:id` persistence stay intact.
   - **My Profile:** restored per-section `Edit` and `Add ...` buttons matching the reference (`PROFESSIONAL SUMMARY` and `SKILLS` open inline editing; `EXPERIENCE LEVEL`, `EDUCATION`, and `CAREER PREFERENCES` open onboarding; unbacked sections stay disabled with "coming soon").
