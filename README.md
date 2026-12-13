@@ -264,6 +264,10 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Production Milestone 1 (Server, Static Serving, and Security Hardening):**
+  - Updated `server/src/app.ts` to enable `trust proxy` in production, set security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and production `Strict-Transport-Security`), raise JSON body limit to `256kb` for large CVs, return JSON `404` for unknown `/api/*` routes, and serve the built `dist/` SPA with an `index.html` fallback when `NODE_ENV=production`.
+  - Updated `server/src/index.ts` to read `PORT ?? API_PORT ?? 4000` and handle graceful `SIGTERM` / `SIGINT` shutdown.
+
 - **Employer Milestone 5 (End-to-End Browser QA and Polish):**
   - Ran a full live browser QA pass covering Employer sign-up, Post Job, My Job Listings, Organisation Profile, Employer Settings, Professional onboarding + visibility + CV creation + direct application, Employer Applications review + CV preview + status sync, Discover Talent + Shortlist + private notes, and two-way Messaging.
   - Fixed stale client-side auth state on Sign out (`handleSignOut` clears all session and workspace state immediately), optimistic Shortlist button toggling on Talent Profile, hardcoded `"ND"` avatar and mock notifications/recent activity on `EmployerShell` and `EmployerOverview`, added `"Shortlisted"` tab to Professional Applications, added `role="dialog"` to Employer review/CV modals, and tightened form label stacking on Employer Settings.
