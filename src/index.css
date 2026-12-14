@@ -6166,9 +6166,18 @@ button.profile-score {
 
 /* Keep high-resolution 1920x1080+ laptops at the same visual density as 1440px laptops */
 @media (min-width: 1680px) {
+  .landing-root,
   .onboarding,
   .auth-page,
   .app-shell {
     zoom: 1.14;
+  }
+}
+@media (min-width: 2200px) {
+  .landing-root,
+  .onboarding,
+  .auth-page,
+  .app-shell {
+    zoom: 1.25;
   }
 }
