@@ -280,6 +280,10 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Automatic job sync on Vercel Cron & deadline expiry (`server/src/jobs.ts`, `server/src/dashboard.ts`, `server/src/app.ts`, `vercel.json`):**
+  - Filtered expired jobs (`deadline < CURRENT_DATE`) out of `GET /api/jobs`, `GET /api/jobs/:id`, and `GET /api/dashboard` so listings past their due date are never shown to job seekers.
+  - Added `GET /api/cron/sync-jobs` (secured by `CRON_SECRET` when set) and scheduled it daily (`0 6 * * *`) in `vercel.json` to close expired employer jobs and sync fresh external job feeds automatically.
+
 - **Graceful email fallback in production (`server/src/mailer.ts`):** when `RESEND_API_KEY` is not yet configured in production (e.g. initial Vercel deploy), `sendMail` now logs a warning and stores the email in `outbound_emails` instead of throwing a 500 error during sign-up.
 
 - **Resilient `DATABASE_CA_FILE` fallback on Vercel (`server/src/db.ts`):** checked `existsSync(caFile)` before reading `DATABASE_CA_FILE` so a local Windows certificate path copied into Vercel environment variables does not crash with `ENOENT`, falling back cleanly on Vercel when `DATABASE_CA_CERT` is not set.
