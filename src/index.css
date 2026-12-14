@@ -1478,6 +1478,9 @@ textarea:focus-visible {
 .app-area {
   width: calc(100% - 248px);
   margin-left: 248px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 .app-topbar {
   height: 68px;
@@ -1533,16 +1536,17 @@ textarea:focus-visible {
   height: 32px;
 }
 .app-page {
-  max-width: 1500px;
-  margin: auto;
-  padding: 38px 38px 70px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 32px 56px;
 }
 .page-header {
-  margin-bottom: 30px;
+  margin-bottom: 26px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 30px;
+  gap: 24px;
 }
 .page-header > div:first-child > span {
   color: #8490a2;
@@ -1551,8 +1555,9 @@ textarea:focus-visible {
   letter-spacing: 0.13em;
 }
 .page-header h1 {
-  margin: 9px 0 7px;
-  font-size: clamp(31px, 3vw, 43px);
+  margin: 8px 0 6px;
+  font-size: 32px;
+  line-height: 1.15;
 }
 .page-header p {
   color: var(--slate);
@@ -3263,7 +3268,7 @@ textarea:focus-visible {
   transform: translateX(15px);
 }
 
-@media (max-width: 1050px) {
+@media (max-width: 960px) {
   .public-links {
     display: none;
   }
@@ -5944,7 +5949,7 @@ button.profile-score {
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 1050px) {
+@media (max-width: 960px) {
   .employer-dashboard-grid {
     grid-template-columns: 1fr 1fr;
   }
