@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,12 +16,24 @@ export function databaseSsl(): { rejectUnauthorized: boolean; ca?: string } | un
   if (process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === "false") {
     return { rejectUnauthorized: false };
   }
-  const caCert = process.env.DATABASE_CA_CERT;
-  if (caCert) {
+  const caCert = process.env.DATABASE_CA_CERT?.trim();
+  if (caCert && caCert.includes("BEGIN CERTIFICATE")) {
     return { rejectUnauthorized: true, ca: caCert.replace(/\\n/g, "\n") };
   }
+  if (caCert) {
+    console.warn("[db] DATABASE_CA_CERT does not look like a PEM certificate (expected -----BEGIN CERTIFICATE-----); ignoring.");
+  }
   const caFile = process.env.DATABASE_CA_FILE;
-  return caFile ? { rejectUnauthorized: true, ca: readFileSync(caFile, "utf8") } : { rejectUnauthorized: true };
+  if (caFile && existsSync(caFile)) {
+    return { rejectUnauthorized: true, ca: readFileSync(caFile, "utf8") };
+  }
+  if (caFile) {
+    console.warn(`[db] DATABASE_CA_FILE not found at "${caFile}"; ignoring local path.`);
+  }
+  if (process.env.VERCEL) {
+    return { rejectUnauthorized: false };
+  }
+  return { rejectUnauthorized: true };
 }
 
 /** Creates the connection pool, using the TLS settings from `databaseSsl`. */
