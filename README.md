@@ -280,6 +280,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Uniform laptop dimensions (`src/index.css`):** locked `.app-page` to a consistent `max-width: 1200px` centered container with fixed `32px` desktop page headings, made `.app-area` a full-height flex column so workspace footers align evenly, and lowered the tablet sidebar-collapse breakpoint from `1050px` to `960px` so 13"/14" laptops at 125%–150% display scaling render the same desktop layout as wider laptops.
+
 - **Vercel deployment support (`api/index.ts`, `vercel.json`, `server/src/db.ts`):** added a Vercel Serverless Function entrypoint (`api/index.ts`) and `vercel.json` rewrites so `/api/*` routes run through Express on Vercel alongside the static Vite frontend in `dist/`. Extended `server/src/db.ts` to support inline `DATABASE_CA_CERT` (or `DATABASE_SSL_REJECT_UNAUTHORIZED=false`) and small serverless pool sizing (`max: 3` on Vercel).
 
 - **Final UI polish pass (`src/index.css`):** vertically centered `<select>` text across Onboarding and modals, added clean spacing for the My Profile Skills input and helper text, and constrained `.messages-layout` height with internal scrolling so the message composer stays above the fold on desktop screens.
