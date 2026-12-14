@@ -43,7 +43,9 @@ export async function sendMail(
   }
 
   if (isProduction) {
-    throw new Error("No email provider is configured. Set RESEND_API_KEY and EMAIL_FROM before launch.");
+    console.warn(
+      `[email] RESEND_API_KEY is not set in production; storing email for ${message.to} in outbound_emails.`,
+    );
   }
 
   await client.query("INSERT INTO outbound_emails (to_address, subject, body) VALUES ($1, $2, $3)", [
@@ -51,5 +53,5 @@ export async function sendMail(
     message.subject,
     message.text,
   ]);
-  console.info(`[dev email] to=${message.to} subject="${message.subject}" (stored in outbound_emails)`);
+  console.info(`[email] to=${message.to} subject="${message.subject}" (stored in outbound_emails)`);
 }
