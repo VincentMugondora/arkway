@@ -280,6 +280,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Vercel deployment support (`api/index.ts`, `vercel.json`, `server/src/db.ts`):** added a Vercel Serverless Function entrypoint (`api/index.ts`) and `vercel.json` rewrites so `/api/*` routes run through Express on Vercel alongside the static Vite frontend in `dist/`. Extended `server/src/db.ts` to support inline `DATABASE_CA_CERT` (or `DATABASE_SSL_REJECT_UNAUTHORIZED=false`) and small serverless pool sizing (`max: 3` on Vercel).
+
 - **Final UI polish pass (`src/index.css`):** vertically centered `<select>` text across Onboarding and modals, added clean spacing for the My Profile Skills input and helper text, and constrained `.messages-layout` height with internal scrolling so the message composer stays above the fold on desktop screens.
 
 - **Workspace credits footer, metadata, and Job Detail category fix:** added `CreditsFooter` (`Designed by Munyaradzi Mamu · Developed by Vincent Mugondora (vincentmugondora.com · zimnovate.co.zw)`) to both `AppShell` and `EmployerShell` in `src/App.tsx`, added author metadata and `index, follow` to `index.html`, and fixed the hardcoded `"Product & Design"` chip on `JobDetail` to render `job.category`.
