@@ -58,12 +58,14 @@ import {
 import { suggestCvHandler } from "./cv-ai.js";
 import { requireAuth, requireRole } from "./session.js";
 import {
+  closeExpiredJobs,
   createJobHandler,
   employerJobsHandler,
   jobDetailHandler,
   listJobsHandler,
   updateJobStatusHandler,
 } from "./jobs.js";
+import { syncExternalJobs } from "./external-jobs.js";
 
 export interface AppDeps {
   pool: Pool;
@@ -90,6 +92,23 @@ export function createApp(deps: AppDeps) {
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // Scheduled job feed sync & expired-deadline cleanup (invoked by Vercel Cron or an authorized trigger).
+  app.get("/api/cron/sync-jobs", async (req, res) => {
+    const cronSecret = process.env.CRON_SECRET?.trim();
+    if (cronSecret) {
+      const auth = req.headers.authorization;
+      if (auth !== `Bearer ${cronSecret}`) {
+        res.status(401).json({ error: "Unauthorized." });
+        return;
+      }
+    }
+    const expiredClosed = await closeExpiredJobs(deps.pool);
+    const reports = await syncExternalJobs(deps.pool);
+    const imported = reports.reduce((sum, r) => sum + (r.ok ? r.imported : 0), 0);
+    const externalClosed = reports.reduce((sum, r) => sum + (r.ok ? r.closed : 0), 0);
+    res.json({ ok: true, expiredClosed, imported, externalClosed, reports });
   });
 
   app.use("/api/auth", createAuthRouter(deps));
