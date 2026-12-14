@@ -545,7 +545,7 @@ const faqItems = [
 
 function Landing({ go, goSignIn }: { go: (page: Page) => void; goSignIn: () => void }) {
   return (
-    <div className="flex min-h-[1024px] w-full flex-col overflow-x-hidden bg-light-surface font-body text-light-on-surface antialiased selection:bg-light-primary-container selection:text-light-primary">
+    <div className="landing-root flex min-h-screen w-full flex-col overflow-x-hidden bg-light-surface font-body text-light-on-surface antialiased selection:bg-light-primary-container selection:text-light-primary">
       <div className="relative overflow-hidden bg-light-surface">
         {/* Subtle top-right ambient circle */}
         <div
