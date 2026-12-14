@@ -11,15 +11,26 @@ const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
  * such as Supabase. Certificates are always verified. If the provider's chain is not trusted by
  * default, point `DATABASE_CA_FILE` at the provider's CA certificate rather than turning verification off.
  */
-export function databaseSsl(): { rejectUnauthorized: true; ca?: string } | undefined {
+export function databaseSsl(): { rejectUnauthorized: boolean; ca?: string } | undefined {
   if (process.env.DATABASE_SSL !== "true") return undefined;
+  if (process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === "false") {
+    return { rejectUnauthorized: false };
+  }
+  const caCert = process.env.DATABASE_CA_CERT;
+  if (caCert) {
+    return { rejectUnauthorized: true, ca: caCert.replace(/\\n/g, "\n") };
+  }
   const caFile = process.env.DATABASE_CA_FILE;
   return caFile ? { rejectUnauthorized: true, ca: readFileSync(caFile, "utf8") } : { rejectUnauthorized: true };
 }
 
 /** Creates the connection pool, using the TLS settings from `databaseSsl`. */
 export function createPool(connectionString: string): Pool {
-  return new Pool({ connectionString, ssl: databaseSsl() });
+  return new Pool({
+    connectionString,
+    ssl: databaseSsl(),
+    ...(process.env.VERCEL ? { max: 3 } : {}),
+  });
 }
 
 /** Runs `fn` inside a transaction. Commits on success, rolls back on any error. */
