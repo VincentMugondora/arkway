@@ -280,6 +280,8 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Uniform Home page scaling across laptops (`src/App.tsx`, `src/index.css`):** added `.landing-root` (`min-h-screen`) to the Home page and included it in the `@media (min-width: 1680px)` (`zoom: 1.14`) and `@media (min-width: 2200px)` (`zoom: 1.25`) scaling rules so the Home page renders at the same visual proportions on 1920x1080+ laptops as on 1440px laptops.
+
 - **Consistent proportions across 1280px, 1440px, and 1920px laptops (`src/index.css`):**
   - Tightened `.auth-shell` height/padding and locked Auth heading sizes (`42px` / `32px`) so role selection and sign-up fit cleanly without vertical clipping on `1280x800` and `1440x900` screens.
   - Widened Onboarding to `700px` and raised Onboarding/modal input & label font sizes (`13px–15px`) so forms are never tiny on high-resolution screens.
