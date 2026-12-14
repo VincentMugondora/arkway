@@ -205,7 +205,19 @@ const EXTERNAL_COLUMNS = `
   NULL::integer AS salary_min, NULL::integer AS salary_max, NULL::integer AS positions,
   NULL::text AS responsibilities, NULL::text AS qualifications, NULL::text AS additional_instructions`;
 
-/** GET /api/jobs: active listings from employers and other job sites, newest first. Public. */
+/** Marks any Active employer listings whose deadline is in the past as Closed. */
+export async function closeExpiredJobs(pool: Pool): Promise<number> {
+  const result = await pool.query(
+    `UPDATE jobs
+        SET status = 'Closed'
+      WHERE status = 'Active'
+        AND deadline IS NOT NULL
+        AND deadline < CURRENT_DATE`,
+  );
+  return result.rowCount ?? 0;
+}
+
+/** GET /api/jobs: active listings (not past their deadline) from employers and other job sites, newest first. Public. */
 export function listJobsHandler(pool: Pool) {
   return async (req: Request, res: Response) => {
     const [result, candidate] = await Promise.all([
@@ -214,6 +226,7 @@ export function listJobsHandler(pool: Pool) {
            SELECT ${JOB_COLUMNS}
              FROM jobs j JOIN organisations o ON o.id = j.organisation_id
             WHERE j.status = 'Active'
+              AND (j.deadline IS NULL OR j.deadline >= CURRENT_DATE)
            UNION ALL
            SELECT ${EXTERNAL_COLUMNS}
              FROM external_jobs e
@@ -228,7 +241,7 @@ export function listJobsHandler(pool: Pool) {
   };
 }
 
-/** GET /api/jobs/:id: one active listing, from employers or from another job site. */
+/** GET /api/jobs/:id: one active listing (not past its deadline), from employers or from another job site. */
 export function jobDetailHandler(pool: Pool) {
   return async (req: Request, res: Response) => {
     const id = Number(req.params.id);
@@ -248,7 +261,9 @@ export function jobDetailHandler(pool: Pool) {
         : pool.query(
             `SELECT ${JOB_COLUMNS}
                FROM jobs j JOIN organisations o ON o.id = j.organisation_id
-              WHERE j.id = $1 AND j.status = 'Active'`,
+              WHERE j.id = $1
+                AND j.status = 'Active'
+                AND (j.deadline IS NULL OR j.deadline >= CURRENT_DATE)`,
             [id],
           ),
       optionalCandidateProfile(pool, req),
