@@ -968,8 +968,7 @@ textarea:focus-visible {
   color: var(--ink);
 }
 .auth-shell {
-  width: min(1180px, 100%);
-  min-height: min(760px, calc(100dvh - 140px));
+  width: min(1140px, 100%);
   margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(360px, 0.9fr) minmax(480px, 1.1fr);
@@ -982,7 +981,7 @@ textarea:focus-visible {
 .auth-brand-panel {
   position: relative;
   min-height: 100%;
-  padding: clamp(44px, 5vw, 72px);
+  padding: 40px 44px;
   overflow: hidden;
   color: white;
   background:
@@ -1029,11 +1028,11 @@ textarea:focus-visible {
   letter-spacing: 0.13em;
 }
 .auth-brand-panel h1 {
-  margin: 24px 0 20px;
+  margin: 18px 0 14px;
   font-family: "Space Grotesk:Regular", "Space Grotesk", sans-serif;
   font-weight: 400;
-  font-size: clamp(44px, 4vw, 58px);
-  line-height: 1.04;
+  font-size: 42px;
+  line-height: 1.08;
 }
 .auth-brand-panel h1 em {
   color: #a7f3d0;
@@ -1046,7 +1045,7 @@ textarea:focus-visible {
   line-height: 1.65;
 }
 .auth-journey {
-  margin: 54px 0;
+  margin: 28px 0;
 }
 .auth-journey-step {
   display: flex;
@@ -1099,7 +1098,7 @@ textarea:focus-visible {
 }
 .auth-form-panel {
   position: relative;
-  padding: clamp(44px, 6vw, 78px);
+  padding: 40px 48px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1110,7 +1109,7 @@ textarea:focus-visible {
 }
 .auth-mode-tabs {
   width: min(430px, 100%);
-  margin: 0 auto 40px;
+  margin: 0 auto 24px;
   padding: 4px;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1122,7 +1121,7 @@ textarea:focus-visible {
   height: 38px;
   border-radius: 8px;
   color: var(--slate);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
 }
 .auth-mode-tabs button.active {
@@ -1133,19 +1132,19 @@ textarea:focus-visible {
 .auth-kicker {
   color: var(--indigo);
   font-family: "Inter:Bold", "Inter", sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.13em;
 }
 .auth-form-panel h2 {
-  margin: 12px 0 9px;
+  margin: 10px 0 8px;
   font-family: "Space Grotesk:Regular", "Space Grotesk", sans-serif;
   font-weight: 400;
-  font-size: clamp(30px, 3vw, 38px);
-  line-height: 1.2;
+  font-size: 32px;
+  line-height: 1.18;
 }
 .auth-form-panel form > p:not(.auth-error):not(.auth-notice) {
-  margin-bottom: 28px;
+  margin-bottom: 22px;
   color: var(--slate);
   font-family: "Inter:Regular", "Inter", sans-serif;
   font-size: 14px;
@@ -1156,9 +1155,9 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   font-family: "Inter:Bold", "Inter", sans-serif;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
 }
 .auth-password-label {
@@ -1269,7 +1268,7 @@ textarea:focus-visible {
 }
 .onboarding header > button {
   color: var(--slate);
-  font-size: 12px;
+  font-size: 13px;
 }
 .onboarding-progress {
   height: 3px;
@@ -1282,28 +1281,30 @@ textarea:focus-visible {
   transition: width 0.3s ease;
 }
 .onboarding > section {
-  width: min(620px, 90vw);
+  width: min(700px, 92vw);
   margin: auto;
-  padding: 75px 0;
+  padding: 48px 0 64px;
 }
 .step-count {
   color: var(--indigo);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.13em;
 }
 .onboarding h1 {
-  margin: 17px 0 10px;
-  font-size: 44px;
+  margin: 12px 0 8px;
+  font-size: 36px;
+  line-height: 1.15;
 }
 .onboarding section > p {
-  margin-bottom: 34px;
+  margin-bottom: 28px;
   color: var(--slate);
+  font-size: 15px;
 }
 .onboard-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 15px;
+  gap: 16px;
 }
 .upload-option {
   width: 100%;
@@ -3677,13 +3678,13 @@ textarea:focus-visible {
 .application-detail-modal select,
 .application-detail-modal textarea {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 13px;
+  min-height: 46px;
+  padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 9px;
   color: var(--ink);
   background: white;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.35;
   vertical-align: middle;
   outline: none;
@@ -6160,5 +6161,14 @@ button.profile-score {
   }
   .modal-button-row {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Keep high-resolution 1920x1080+ laptops at the same visual density as 1440px laptops */
+@media (min-width: 1680px) {
+  .onboarding,
+  .auth-page,
+  .app-shell {
+    zoom: 1.14;
   }
 }
