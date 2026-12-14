@@ -59,9 +59,9 @@ export function dashboardHandler(pool: Pool) {
 
     const { rows: countRows } = await pool.query<{ open_jobs: number; new_jobs: number }>(
       `SELECT
-         (SELECT count(*) FROM jobs WHERE status = 'Active')
+         (SELECT count(*) FROM jobs WHERE status = 'Active' AND (deadline IS NULL OR deadline >= CURRENT_DATE))
          + (SELECT count(*) FROM external_jobs WHERE status = 'Active') AS open_jobs,
-         (SELECT count(*) FROM jobs WHERE status = 'Active' AND created_at >= now() - interval '7 days')
+         (SELECT count(*) FROM jobs WHERE status = 'Active' AND (deadline IS NULL OR deadline >= CURRENT_DATE) AND created_at >= now() - interval '7 days')
          + (SELECT count(*) FROM external_jobs WHERE status = 'Active' AND created_at >= now() - interval '7 days')
          AS new_jobs`,
     );
