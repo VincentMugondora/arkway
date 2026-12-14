@@ -280,6 +280,11 @@ Current status against the Product Requirements Document (Phase 1: Core Marketpl
 
 ## Changelog
 
+- **Consistent proportions across 1280px, 1440px, and 1920px laptops (`src/index.css`):**
+  - Tightened `.auth-shell` height/padding and locked Auth heading sizes (`42px` / `32px`) so role selection and sign-up fit cleanly without vertical clipping on `1280x800` and `1440x900` screens.
+  - Widened Onboarding to `700px` and raised Onboarding/modal input & label font sizes (`13px–15px`) so forms are never tiny on high-resolution screens.
+  - Added `@media (min-width: 1680px)` scaling (`zoom: 1.14`) on `.onboarding`, `.auth-page`, and `.app-shell` so `1920x1080` 100%-DPI laptops match the visual density of `1440px` laptops (while keeping Landing untouched and `@media print` at `zoom: 1`).
+
 - **Automatic job sync on Vercel Cron & deadline expiry (`server/src/jobs.ts`, `server/src/dashboard.ts`, `server/src/app.ts`, `vercel.json`):**
   - Filtered expired jobs (`deadline < CURRENT_DATE`) out of `GET /api/jobs`, `GET /api/jobs/:id`, and `GET /api/dashboard` so listings past their due date are never shown to job seekers.
   - Added `GET /api/cron/sync-jobs` (secured by `CRON_SECRET` when set) and scheduled it daily (`0 6 * * *`) in `vercel.json` to close expired employer jobs and sync fresh external job feeds automatically.
